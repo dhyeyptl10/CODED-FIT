@@ -26,7 +26,7 @@ export default function JarvisScreen() {
   ]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<any>(null);
 
   function localIntent(t: string): string | null {
     const s = t.toLowerCase();

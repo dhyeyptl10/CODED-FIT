@@ -13,7 +13,7 @@ CODED FIT is a full-stack monorepo fashion platform with three tightly integrate
 |-------|-------|---------|
 | **Web (Next.js)** | Next.js 15, React 19, TypeScript, Tailwind | Storefront, Bespoke Studio, Try-On, Checkout |
 | **Backend (Express)** | Node.js, Express, MongoDB, Mongoose, Razorpay | REST API, auth, orders, payments, AI tools |
-| **Mobile (Expo)** | Expo 54, React Native 0.86, Expo Router | iOS & Android app with native try-on |
+| **Mobile (Expo)** | Expo 58, React Native 0.88, Expo Router | iOS & Android app with native try-on |
 
 ---
 
@@ -77,7 +77,7 @@ CF-CODED FIT/
 │   ├── public/             # Brand assets, studio-catalog SVGs, campaign video
 │   └── legacy/             # Archived original HTML/CSS/JS static site
 │
-├── mobile-app/             # Expo 54 / React Native app
+├── mobile-app/             # Expo 58 / React Native app
 │   ├── app/                # Expo Router screens and tabs
 │   ├── assets/             # App icon, splash screen, adaptive icon, brand logo
 │   ├── components/         # Storefront webview bridge, native widgets
