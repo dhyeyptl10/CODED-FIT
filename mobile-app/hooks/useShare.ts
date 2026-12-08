@@ -3,7 +3,8 @@
  * Implements native sharing via expo-sharing + React Native Share and Clipboard integration
  */
 
-import { Share, Platform } from 'react-native';
+import { useState, useCallback } from 'react';
+import { Share } from 'react-native';
 import * as Sharing from 'expo-sharing';
 import * as Haptics from 'expo-haptics';
 import * as Clipboard from 'expo-clipboard';
@@ -11,7 +12,9 @@ import * as Clipboard from 'expo-clipboard';
 export function useShare() {
   const shareProduct = async (product: { name: string; price: number; url?: string }) => {
     try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      try {
+        await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      } catch (_) {}
       await Share.share({
         title: `${product.name} | NOVA STREET`,
         message: `✦ Check out the ${product.name} (₹${product.price.toLocaleString('en-IN')}) on CODED-FIT! Made from GOTS organic Ahmedabad cotton with 3D AI Try-On. Use code NOVA10 for 10% off!`,
