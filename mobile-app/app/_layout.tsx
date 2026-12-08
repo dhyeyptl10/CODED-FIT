@@ -54,6 +54,18 @@ export default function RootLayout() {
             headerBackTitle: 'Back',
           }}
         />
+        <Stack.Screen
+          name="native-hub"
+          options={{
+            headerShown: true,
+            headerTitle: 'DEVICE NATIVE HUB',
+            headerStyle: { backgroundColor: '#FFFFFF' },
+            headerTintColor: '#111111',
+            headerTitleStyle: { fontSize: 13, fontWeight: '900' },
+            headerShadowVisible: false,
+            headerBackTitle: 'Back',
+          }}
+        />
       </Stack>
     </>
   );
