@@ -4,7 +4,7 @@
  * Secures 1-touch high-value checkout and personalized sizing profiles
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as Haptics from 'expo-haptics';
 
