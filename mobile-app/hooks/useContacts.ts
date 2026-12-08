@@ -20,43 +20,69 @@ export function useContacts() {
   const [contacts, setContacts] = useState<PhoneContact[]>([]);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const loadContacts = async () => {
+  const loadContacts = useCallback(async (): Promise<PhoneContact[]> => {
     try {
       setIsLoading(true);
-      const { status } = await Contacts.requestPermissionsAsync();
-      setHasPermission(status === 'granted');
+      setErrorMsg(null);
+      try {
+        await Haptics.selectionAsync();
+      } catch (_) {}
 
-      if (status === 'granted') {
-        const { data } = await Contacts.getContactsAsync({
-          fields: [Contacts.Fields.PhoneNumbers, Contacts.Fields.Emails],
-          sort: Contacts.SortTypes.FirstName,
-        });
+      const { status, canAskAgain } = await Contacts.requestPermissionsAsync();
+      const granted = status === 'granted';
+      setHasPermission(granted);
 
-        if (data.length > 0) {
-          const formatted: PhoneContact[] = data
-            .filter(c => c.name && (c.phoneNumbers?.length || c.emails?.length))
-            .slice(0, 30)
-            .map(c => ({
-              id: c.id,
-              name: c.name || 'Friend',
-              phoneNumber: c.phoneNumbers?.[0]?.number || undefined,
-              email: c.emails?.[0]?.email || undefined,
-            }));
-          setContacts(formatted);
+      if (!granted) {
+        setErrorMsg('Contacts permission was denied.');
+        if (!canAskAgain) {
+          Alert.alert(
+            'Contacts Permission Required',
+            'Please enable Contacts access in your device settings to invite friends.',
+            [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Open Settings', onPress: () => Linking.openSettings() },
+            ]
+          );
         }
+        return [];
       }
-    } catch (e) {
+
+      const { data } = await Contacts.getContactsAsync({
+        fields: [Contacts.Fields.Name, Contacts.Fields.PhoneNumbers, Contacts.Fields.Emails],
+        sort: Contacts.SortTypes.FirstName,
+      });
+
+      const formatted: PhoneContact[] = (data || [])
+        .filter((c) => c.name && (c.phoneNumbers?.length || c.emails?.length))
+        .slice(0, 50)
+        .map((c, idx) => ({
+          id: c.id || `contact-${idx}`,
+          name: c.name || 'Friend',
+          phoneNumber: c.phoneNumbers?.[0]?.number || undefined,
+          email: c.emails?.[0]?.email || undefined,
+        }));
+
+      setContacts(formatted);
+      if (formatted.length === 0) {
+        setErrorMsg('No contacts with a phone number or email were found on this device.');
+      }
+      return formatted;
+    } catch (e: any) {
       console.error('[useContacts] Error loading contacts:', e);
+      setErrorMsg(e?.message || 'Failed to load contacts');
+      return [];
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   return {
     contacts,
     hasPermission,
     isLoading,
+    errorMsg,
     loadContacts,
   };
 }
