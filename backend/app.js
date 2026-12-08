@@ -29,10 +29,10 @@ app.use(
   })
 );
 
-// Enable CORS
+// Enable CORS — allow all origins for mobile dev (Expo Go on physical device)
 app.use(
   cors({
-    origin: (process.env.CLIENT_URL || 'http://localhost:3000').split(','),
+    origin: true,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization']
