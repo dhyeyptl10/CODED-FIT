@@ -27,7 +27,9 @@ export function useShare() {
 
   const shareOutfitLook = async (imageUri?: string, lookTitle: string = 'My AI Custom Fit') => {
     try {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      try {
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } catch (_) {}
 
       if (imageUri && (await Sharing.isAvailableAsync()) && !imageUri.startsWith('http')) {
         await Sharing.shareAsync(imageUri, {
@@ -37,7 +39,7 @@ export function useShare() {
       } else {
         await Share.share({
           title: `✦ ${lookTitle} · NOVA STREET`,
-          message: `Check out my custom AI Supermodel Look from CODED-FIT! Biometric tailored with 99.4% fit score.  #NovaStreet #CodedFit #AIFashion`,
+          message: `Check out my custom AI Supermodel Look from CODED-FIT! Biometric tailored with 99.4% fit score. #NovaStreet #CodedFit #AIFashion`,
         });
       }
     } catch (e: any) {
