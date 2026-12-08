@@ -92,5 +92,25 @@ No framework migration: the multi-page vanilla app works, deploys with the API a
 
 **Payments**: Razorpay Standard Checkout. Server creates the Razorpay order from server-computed totals, verifies `razorpay_signature` with HMAC-SHA256, and processes `payment.captured` / `payment.failed` / `refund.processed` webhooks with `RAZORPAY_WEBHOOK_SECRET`. Without keys checkout returns a clear "payments not configured" error — it never marks an order paid.
 
-## 7. Blockers
+## 7. Mobile app (`mobile-app/`) — the product being built in this milestone
+
+**Stack:** Expo SDK 57, React Native 0.86, React 19.2, Expo Router 57 (typed routes), TypeScript 6 strict (`tsc --noEmit` clean at baseline), AsyncStorage, expo-camera / image-picker / haptics / local-authentication / location / notifications / sharing, react-native-web (so `expo start --web` runs the same code).
+
+**Routes:** `(tabs)/index` Home, `(tabs)/shop`, `(tabs)/bespoke` (7-step bespoke flow), `(tabs)/tryon` (camera/gallery → `/api/try-on`), `(tabs)/profile`, `(tabs)/cart` (hidden tab), `product/[id]`, `design-studio`, `jarvis` (rule-based command assistant), `login`.
+
+**Findings**
+| Area | State |
+|---|---|
+| Auth (`login.tsx`) | **Fake.** Any email/password logs in; admin credentials `admin@codedfit.com / admin123` are hard-coded in the bundle; user stored in AsyncStorage. No API call, no token, no logout. |
+| Catalogue (`services/products.ts`) | 16 hard-coded products; several images don't match the product name (e.g. "Tactical Cargo Trousers" shows a pile of jeans). |
+| Cart (`services/cart.ts`) | AsyncStorage only; promo codes evaluated on the device (`NOVA10`, `CODED500`, `FIRSTTRIAL`). Tab badge polls storage every 2.5 s. |
+| Checkout (`(tabs)/cart.tsx`) | Biometric prompt then writes an order to AsyncStorage. **No payment, no server order.** `useAuth.authenticate()` returns **success on devices without biometrics** (fake). |
+| Orders / profile | Device-local list only. |
+| Wishlist, addresses, order tracking, cancel/return, admin | Not present. |
+| Try-on (`services/youcam.ts`) | Calls `/api/try-on`, but **returns `success: true` with the garment photo when the backend fails** (fake result), and sends a local `file://` URI the server cannot read. `executeBodyReshape` is a no-op that reports success. |
+| Uncommitted local change | `(tabs)/_layout.tsx` registers `login` as a tab screen, but `login.tsx` lives in the root stack, so Expo Router warns about a missing route. |
+
+**Mobile plan:** keep Expo Router and the existing studio screens (bespoke, design studio, try-on, Jarvis). Add `lib/api.ts` (typed client, JWT in `expo-secure-store` on native), `context/` providers for session, cart and wishlist backed by the API, a reference-based design system in `constants/theme.ts` + `components/ui/*`, and new screens: auth (login/register/forgot/reset), checkout, addresses, orders + order detail (tracking, cancel, return), wishlist, edit profile, and an admin area (dashboard, products, categories, inventory, orders, customers, returns/refunds) gated by the server role. New dependencies, only where Expo has no built-in: `expo-secure-store` (token storage), `expo-video` (product video previews), `expo-image` (cached images with crossfade).
+
+## 8. Blockers
 None critical. Needs from the owner: Razorpay test keys + webhook secret, an SMTP/email provider for password-reset delivery, and real product photography/video (see `assets/REQUIRED.md`).
