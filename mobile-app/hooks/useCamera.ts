@@ -131,7 +131,7 @@ export function useCamera() {
       }
 
       const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: ['images'],
         allowsEditing: false, // Disabling allowsEditing prevents Android OEM crop crashes (MIUI, Samsung, Oppo)
         quality: 0.85,
       });
