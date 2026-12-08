@@ -1,80 +1,308 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
-import * as THREE from 'three';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import type {StudioDesign,PrintLayer,PrintSide} from './types';
+import React, { useEffect, useRef, useState } from 'react';
+import type { GarmentType } from '@coded-fit/shared';
+import type { StudioDesign, PrintLayer, PrintSide } from './types';
 
-function outline(type:string){
- const s=new THREE.Shape();
- if(type==='pants'){
-  s.moveTo(-.66,1);s.lineTo(.66,1);s.lineTo(.61,-1.15);s.lineTo(.12,-1.15);s.lineTo(0,.05);s.lineTo(-.12,-1.15);s.lineTo(-.61,-1.15);s.closePath();return s;
- }
- const long=['hoodie','shirt','jacket'].includes(type),wide=type==='oversized-tee'?1.1:1;
- s.moveTo(-.28,1);s.quadraticCurveTo(0,.69,.28,1);s.lineTo(.72*wide,.90);
- s.lineTo(long?1.22:1.40,long?-.65:.53);s.lineTo(long?.88:1.13,long?-.78:.10);
- s.lineTo(.68*wide,.27);s.lineTo(.72*wide,-.95);s.quadraticCurveTo(0,-1.03,-.72*wide,-.95);
- s.lineTo(-.68*wide,.27);s.lineTo(long?-.88:-1.13,long?-.78:.10);s.lineTo(long?-1.22:-1.40,long?-.65:.53);s.lineTo(-.72*wide,.90);s.closePath();return s;
-}
-function release(group:THREE.Object3D){group.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material]){if(m.map)m.map.dispose();m.dispose();}}});}
-function texture(color:string,layers:PrintLayer[],side:PrintSide){
- const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=1024;const ctx=canvas.getContext('2d')!;
- const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
- const images=new Map<string,HTMLImageElement>();let cancelled=false;
- const draw=()=>{
-  if(cancelled)return;ctx.clearRect(0,0,1024,1024);ctx.fillStyle=color;ctx.fillRect(0,0,1024,1024);
-  ctx.fillStyle='rgba(128,128,128,.05)';for(let x=0;x<1024;x+=4)ctx.fillRect(x,0,1,1024);
-  const shading=ctx.createLinearGradient(200,0,824,0);shading.addColorStop(0,'#00000014');shading.addColorStop(.35,'#ffffff05');shading.addColorStop(.8,'#00000000');shading.addColorStop(1,'#00000018');ctx.fillStyle=shading;ctx.fillRect(0,0,1024,1024);
-  for(const l of layers.filter(l=>l.side===side)){
-   ctx.save();ctx.translate(512+(l.x-50)*3.3,530+(l.y-50)*5);ctx.rotate(l.rotation*Math.PI/180);ctx.fillStyle=l.color;ctx.textAlign='center';ctx.textBaseline='middle';const width=l.scale*5;
-   if(l.kind==='image'){const image=images.get(l.id);if(image){const ratio=image.naturalHeight/image.naturalWidth;const w=width/Math.max(1,ratio),h=width*Math.min(1,ratio);ctx.drawImage(image,-w/2,-h/2,w,h);}}
-   else{ctx.font=`900 ${l.kind==='art'?width:width/Math.max(l.text.length*.57,2)}px ${l.font}`;ctx.fillText(l.text,0,0,width);}
-   ctx.restore();
-  }map.needsUpdate=true;
- };
- for(const l of layers.filter(l=>l.side===side&&l.kind==='image'&&l.image)){const image=new Image();image.onload=()=>{images.set(l.id,image);draw();};image.src=l.image!;}
- draw();return {map,cancel:()=>{cancelled=true;}};
-}
-export function GarmentPreview({design,side,rotate,captureRef}:{design:StudioDesign;side:PrintSide;rotate:boolean;captureRef:React.MutableRefObject<null|(()=>string)>}){
- const mount=useRef<HTMLDivElement>(null),scene=useRef<THREE.Scene|null>(null),root=useRef<THREE.Group|null>(null),controls=useRef<OrbitControls|null>(null),camera=useRef<THREE.PerspectiveCamera|null>(null),rotateRef=useRef(rotate);
- const [error,setError]=useState('');
- useEffect(()=>{rotateRef.current=rotate;},[rotate]);
- useEffect(()=>{
-  const host=mount.current;if(!host)return;let renderer:THREE.WebGLRenderer;
-  try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});}catch{setError('3D isn’t available in this browser. Your design controls still work; try a browser with WebGL enabled.');return;}
-  const world=new THREE.Scene();world.background=new THREE.Color('#f4f4f4');scene.current=world;
-  const cam=new THREE.PerspectiveCamera(36,1,.1,50);cam.position.set(0,.1,5.6);camera.current=cam;
-  const orbit=new OrbitControls(cam,renderer.domElement);controls.current=orbit;orbit.enableDamping=true;orbit.enablePan=false;orbit.minDistance=3.5;orbit.maxDistance=8;orbit.minPolarAngle=.5;orbit.maxPolarAngle=2.5;orbit.target.set(0,0,0);
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;host.appendChild(renderer.domElement);renderer.domElement.setAttribute('aria-label','Interactive 3D garment preview. Drag to rotate and pinch to zoom.');
-  world.add(new THREE.HemisphereLight('#ffffff','#b1b1b1',2.4));const light=new THREE.DirectionalLight('#fff',3);light.position.set(2,4,5);world.add(light);const rim=new THREE.DirectionalLight('#fff',2);rim.position.set(-3,2,-4);world.add(rim);
-  const resize=()=>{const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1);renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();};const observer=new ResizeObserver(resize);observer.observe(host);resize();
-  renderer.setAnimationLoop(()=>{orbit.autoRotate=rotateRef.current&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;orbit.autoRotateSpeed=1.2;orbit.update();renderer.render(world,cam);});
-  captureRef.current=()=>{renderer.render(world,cam);return renderer.domElement.toDataURL('image/png');};
-  const lost=(e:Event)=>{e.preventDefault();setError('The 3D preview paused. Reload the page to restore it; save your draft first.');};renderer.domElement.addEventListener('webglcontextlost',lost);
-  return()=>{renderer.setAnimationLoop(null);observer.disconnect();orbit.dispose();release(world);renderer.dispose();renderer.domElement.remove();captureRef.current=null;scene.current=null;};
- },[captureRef]);
- useEffect(()=>{const cam=camera.current,orbit=controls.current;if(!cam||!orbit)return;cam.position.set(0,.1,side==='front'?5.6:-5.6);orbit.target.set(0,0,0);orbit.update();},[side]);
- useEffect(()=>{
-  if(!scene.current)return;if(root.current){scene.current.remove(root.current);release(root.current);}const group=new THREE.Group();root.current=group;scene.current.add(group);
-  const front=texture(design.colorHex,design.layers,'front'),back=texture(design.colorHex,design.layers,'back');
-  const materials=[new THREE.MeshStandardMaterial({map:front.map,roughness:.96}),new THREE.MeshStandardMaterial({map:back.map,roughness:.96}),new THREE.MeshStandardMaterial({color:design.colorHex,roughness:1})];
-  const geometry=new THREE.ExtrudeGeometry(outline(design.garmentType),{depth:.16,bevelEnabled:true,bevelSize:.055,bevelThickness:.075,bevelSegments:5,steps:1,curveSegments:28});geometry.translate(0,0,-.08);geometry.computeBoundingBox();
-  const pos=geometry.attributes.position,norm=geometry.attributes.normal,uv=geometry.attributes.uv,bounds=geometry.boundingBox!;geometry.clearGroups();
-  for(let i=0;i<pos.count;i+=3){const z=norm.getZ(i);const material=z>.9?0:z<-.9?1:2;geometry.addGroup(i,3,material);for(let j=i;j<i+3;j++){let u=(pos.getX(j)-bounds.min.x)/(bounds.max.x-bounds.min.x);if(material===1)u=1-u;uv.setXY(j,u,(pos.getY(j)-bounds.min.y)/(bounds.max.y-bounds.min.y));}}
-  const body=new THREE.Mesh(geometry,materials);group.add(body);
-  const detail=new THREE.MeshStandardMaterial({color:design.colorHex,roughness:.96});
-  if(design.garmentType==='hoodie'){
-   const hood=new THREE.Mesh(new THREE.SphereGeometry(.39,40,24,0,Math.PI*2,0,Math.PI*.65),detail);hood.position.set(0,1.04,-.10);hood.scale.set(1,1,.65);group.add(hood);
-   const pocket=new THREE.Mesh(new THREE.BoxGeometry(.70,.31,.045),detail.clone());pocket.position.set(0,-.63,.17);group.add(pocket);
-   for(const x of [-.15,.15]){const cord=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.35,12),new THREE.MeshStandardMaterial({color:'#dddddd'}));cord.position.set(x,.58,.22);group.add(cord);}
-  }
-  if(['shirt','jacket'].includes(design.garmentType)){
-   const seam=new THREE.Mesh(new THREE.BoxGeometry(.035,1.65,.02),detail.clone());seam.position.set(0,-.07,.164);group.add(seam);
-   for(let i=0;i<7;i++){const button=new THREE.Mesh(new THREE.SphereGeometry(.026,16,12),new THREE.MeshStandardMaterial({color:'#b4b4b4',metalness:.3,roughness:.6}));button.position.set(0,.60-i*.22,.185);button.scale.z=.35;group.add(button);}
-   for(const x of [-1,1]){const collar=new THREE.Mesh(new THREE.BoxGeometry(.25,.24,.04),detail.clone());collar.position.set(x*.19,.87,.17);collar.rotation.z=x*.45;group.add(collar);}
-  }
-  const ease=design.fit==='oversized'?1.13:design.fit==='relaxed'?1.06:design.fit==='slim'?.94:1;group.scale.x=ease;
-  return()=>{front.cancel();back.cancel();};
- },[design]);
- return <div className="studio-preview" ref={mount}>{error&&<p role="alert" className="studio-render-error">{error}</p>}</div>;
+// Real studio garment photography (white/neutral bases tint cleanly to any colour)
+const REAL_GARMENTS: Record<GarmentType, { front: string; back: string; printBox: { top: number; left: number; width: number; height: number } }> = {
+  tshirt: {
+    front: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=1000&q=85',
+    back: 'https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=1000&q=85',
+    printBox: { top: 24, left: 28, width: 44, height: 48 },
+  },
+  'oversized-tee': {
+    front: 'https://images.unsplash.com/photo-1622445275576-721325763afe?w=1000&q=85',
+    back: 'https://images.unsplash.com/photo-1503341504253-dff4815485f1?w=1000&q=85',
+    printBox: { top: 24, left: 26, width: 48, height: 50 },
+  },
+  hoodie: {
+    front: 'https://images.unsplash.com/photo-1578768079052-aa76e52ff62e?w=1000&q=85',
+    back: 'https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=1000&q=85',
+    printBox: { top: 28, left: 29, width: 42, height: 42 },
+  },
+  shirt: {
+    front: 'https://images.unsplash.com/photo-1596755094514-f87e34085b2c?w=1000&q=85',
+    back: 'https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?w=1000&q=85',
+    printBox: { top: 25, left: 29, width: 42, height: 46 },
+  },
+  jacket: {
+    front: 'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=1000&q=85',
+    back: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?w=1000&q=85',
+    printBox: { top: 26, left: 28, width: 44, height: 44 },
+  },
+  pants: {
+    front: 'https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?w=1000&q=85',
+    back: 'https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?w=1000&q=85',
+    printBox: { top: 26, left: 28, width: 44, height: 48 },
+  },
+};
+
+interface GarmentPreviewProps {
+  design: StudioDesign;
+  side: PrintSide;
+  rotate: boolean;
+  captureRef: React.MutableRefObject<null | (() => string)>;
+  selectedLayerId?: string;
+  onSelectLayer?: (id: string) => void;
+  onMoveLayer?: (id: string, x: number, y: number) => void;
 }
 
+export function GarmentPreview({
+  design,
+  side,
+  rotate,
+  captureRef,
+  selectedLayerId,
+  onSelectLayer,
+  onMoveLayer,
+}: GarmentPreviewProps) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const [zoom, setZoom] = useState(1);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+
+  const garmentConfig = REAL_GARMENTS[design.garmentType] || REAL_GARMENTS.tshirt;
+  const imageUrl = side === 'back' ? garmentConfig.back : garmentConfig.front;
+  const sideLayers = design.layers.filter((l) => l.side === side);
+  const isWhiteBase = design.colorHex.toLowerCase() === '#ffffff';
+  const fitScale =
+    design.fit === 'oversized' ? 1.07 : design.fit === 'relaxed' ? 1.03 : design.fit === 'slim' ? 0.96 : 1;
+
+  // High-resolution PNG export (real garment + color tint + all layers)
+  useEffect(() => {
+    captureRef.current = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1000;
+      canvas.height = 1200;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return '';
+
+      ctx.fillStyle = '#f5f5f5';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const baseImg = imgRef.current;
+      if (baseImg && baseImg.complete && baseImg.naturalWidth > 0) {
+        try {
+          const ratio = Math.min(canvas.width / baseImg.naturalWidth, canvas.height / baseImg.naturalHeight);
+          const drawW = baseImg.naturalWidth * ratio;
+          const drawH = baseImg.naturalHeight * ratio;
+          const drawX = (canvas.width - drawW) / 2;
+          const drawY = (canvas.height - drawH) / 2;
+          ctx.drawImage(baseImg, drawX, drawY, drawW, drawH);
+
+          if (!isWhiteBase) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'multiply';
+            ctx.globalAlpha = 0.65;
+            ctx.fillStyle = design.colorHex;
+            ctx.fillRect(drawX, drawY, drawW, drawH);
+            ctx.restore();
+          }
+        } catch {
+          ctx.fillStyle = design.colorHex;
+          ctx.fillRect(100, 100, 800, 1000);
+        }
+      }
+
+      const box = garmentConfig.printBox;
+      const boxX = (box.left / 100) * canvas.width;
+      const boxY = (box.top / 100) * canvas.height;
+      const boxW = (box.width / 100) * canvas.width;
+      const boxH = (box.height / 100) * canvas.height;
+
+      for (const layer of sideLayers) {
+        ctx.save();
+        const lx = boxX + ((layer.x - 20) / 60) * boxW;
+        const ly = boxY + ((layer.y - 20) / 60) * boxH;
+        ctx.translate(lx, ly);
+        ctx.rotate((layer.rotation * Math.PI) / 180);
+        const sizePx = (layer.scale / 100) * boxW * 1.1;
+
+        if (layer.kind === 'image' && layer.image) {
+          const artImg = new Image();
+          artImg.src = layer.image;
+          if (artImg.complete && artImg.naturalWidth > 0) {
+            const aspect = artImg.naturalHeight / artImg.naturalWidth;
+            const w = sizePx;
+            const h = sizePx * aspect;
+            ctx.drawImage(artImg, -w / 2, -h / 2, w, h);
+          }
+        } else {
+          ctx.fillStyle = layer.color;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const fontSize = layer.kind === 'art' ? sizePx * 0.9 : Math.max(22, sizePx * 0.42);
+          ctx.font = `900 ${fontSize}px ${layer.font}`;
+          ctx.fillText(layer.text, 0, 0, boxW * 0.95);
+        }
+        ctx.restore();
+      }
+
+      return canvas.toDataURL('image/png');
+    };
+    return () => {
+      captureRef.current = null;
+    };
+  }, [captureRef, design, garmentConfig, isWhiteBase, sideLayers]);
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!draggingId || !onMoveLayer || !stageRef.current) return;
+    const rect = stageRef.current.getBoundingClientRect();
+    const relX = ((e.clientX - rect.left) / rect.width) * 100;
+    const relY = ((e.clientY - rect.top) / rect.height) * 100;
+    const clampedX = Math.round(Math.max(20, Math.min(80, 20 + relX * 0.6)));
+    const clampedY = Math.round(Math.max(20, Math.min(80, 20 + relY * 0.6)));
+    onMoveLayer(draggingId, clampedX, clampedY);
+  };
+
+  return (
+    <div className="studio-preview relative w-full overflow-hidden rounded-xl bg-[#f4f4f6] border border-black/10 select-none">
+      {/* Top Studio Overlay Bar */}
+      <div className="absolute top-3 left-3 right-3 z-20 flex items-center justify-between pointer-events-none">
+        <span className="px-2.5 py-1 rounded bg-white/90 backdrop-blur text-[10px] font-mono font-bold tracking-wider uppercase text-black border border-black/10 shadow-xs">
+          {side.toUpperCase()} VIEW · {design.fit.toUpperCase()} FIT · {design.colorName.toUpperCase()}
+        </span>
+        <div className="flex items-center gap-1 pointer-events-auto">
+          <button
+            type="button"
+            onClick={() => setZoom((z) => Math.max(0.9, Number((z - 0.15).toFixed(2))))}
+            className="w-7 h-7 rounded bg-white/90 hover:bg-white text-black font-mono text-xs font-bold border border-black/10 shadow-xs"
+            title="Zoom out"
+          >
+            −
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoom(1)}
+            className="px-2 h-7 rounded bg-white/90 hover:bg-white text-black font-mono text-[10px] font-bold border border-black/10 shadow-xs"
+            title="Reset zoom"
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoom((z) => Math.min(1.6, Number((z + 0.15).toFixed(2))))}
+            className="w-7 h-7 rounded bg-white/90 hover:bg-white text-black font-mono text-xs font-bold border border-black/10 shadow-xs"
+            title="Zoom in"
+          >
+            +
+          </button>
+        </div>
+      </div>
+
+      {/* Photorealistic Garment Stage */}
+      <div
+        className="relative w-full h-[460px] sm:h-[520px] flex items-center justify-center overflow-hidden transition-transform duration-300"
+        style={{
+          transform: `scale(${zoom * fitScale}) ${rotate ? 'rotateY(12deg)' : ''}`,
+        }}
+      >
+        {/* Real Garment Image */}
+        <div className="relative w-full h-full flex items-center justify-center">
+          <img
+            ref={imgRef}
+            src={imageUrl}
+            crossOrigin="anonymous"
+            alt={`${design.garmentType} ${side} preview`}
+            className="w-full h-full object-contain pointer-events-none"
+          />
+
+          {/* Realistic Fabric Colorway Tint Layer */}
+          {!isWhiteBase && (
+            <div
+              className="absolute inset-0 pointer-events-none transition-colors duration-200"
+              style={{
+                backgroundColor: design.colorHex,
+                mixBlendMode: 'multiply',
+                opacity: 0.52,
+              }}
+            />
+          )}
+
+          {/* Interactive Print Zone (Shopify-style editable bounding area) */}
+          <div
+            ref={stageRef}
+            onPointerMove={handlePointerMove}
+            onPointerUp={() => setDraggingId(null)}
+            onPointerLeave={() => setDraggingId(null)}
+            className={`absolute transition-all ${
+              sideLayers.length > 0
+                ? 'border border-dashed border-black/30 bg-white/5'
+                : 'border border-dashed border-black/15'
+            }`}
+            style={{
+              top: `${garmentConfig.printBox.top}%`,
+              left: `${garmentConfig.printBox.left}%`,
+              width: `${garmentConfig.printBox.width}%`,
+              height: `${garmentConfig.printBox.height}%`,
+            }}
+          >
+            {sideLayers.length === 0 && (
+              <div className="w-full h-full flex items-center justify-center pointer-events-none">
+                <span className="px-2 py-1 rounded bg-white/80 text-[9px] font-mono uppercase tracking-widest text-gray-500">
+                  {side} print area
+                </span>
+              </div>
+            )}
+
+            {sideLayers.map((layer) => {
+              const isSelected = selectedLayerId === layer.id;
+              const leftPct = ((layer.x - 20) / 60) * 100;
+              const topPct = ((layer.y - 20) / 60) * 100;
+              const sizePct = Math.max(18, layer.scale);
+
+              return (
+                <div
+                  key={layer.id}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    onSelectLayer?.(layer.id);
+                    setDraggingId(layer.id);
+                  }}
+                  style={{
+                    position: 'absolute',
+                    left: `${leftPct}%`,
+                    top: `${topPct}%`,
+                    width: layer.kind === 'image' ? `${sizePct}%` : 'auto',
+                    maxWidth: '95%',
+                    transform: `translate(-50%, -50%) rotate(${layer.rotation}deg)`,
+                    cursor: onMoveLayer ? 'grab' : 'pointer',
+                    mixBlendMode: 'normal',
+                  }}
+                  className={`group select-none ${
+                    isSelected ? 'ring-2 ring-[#e5192b] ring-offset-2 rounded-sm' : 'hover:ring-1 hover:ring-black/40 rounded-sm'
+                  }`}
+                >
+                  {layer.kind === 'image' && layer.image ? (
+                    <img
+                      src={layer.image}
+                      alt={layer.text || 'Custom artwork'}
+                      className="w-full h-auto object-contain pointer-events-none drop-shadow-sm"
+                    />
+                  ) : (
+                    <span
+                      style={{
+                        color: layer.color,
+                        fontFamily: layer.font,
+                        fontWeight: 900,
+                        fontSize:
+                          layer.kind === 'art'
+                            ? `${Math.max(22, layer.scale * 0.9)}px`
+                            : `${Math.max(13, layer.scale * 0.44)}px`,
+                        lineHeight: 1.05,
+                        whiteSpace: 'nowrap',
+                        textShadow: '0 1px 2px rgba(0,0,0,0.18)',
+                      }}
+                    >
+                      {layer.text}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
