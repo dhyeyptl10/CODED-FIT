@@ -514,6 +514,17 @@ export const TryOnViewer: React.FC = () => {
                 <span>UPLOAD FILE</span>
                 <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
               </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setPhoto(SAMPLE_MODEL_URL);
+                  setResultPhoto(null);
+                }}
+                className="bg-white hover:bg-gray-100 text-obsidian border border-border-light px-4 py-2.5 rounded-lg text-xs font-mono font-bold tracking-wider transition-colors flex items-center gap-1.5"
+              >
+                <User size={14} />
+                <span>DEMO MODEL</span>
+              </button>
             </div>
           </div>
         )}
@@ -523,25 +534,113 @@ export const TryOnViewer: React.FC = () => {
       <div className="w-full lg:w-88 space-y-6">
         <div className="p-6 bg-porcelain rounded-2xl border border-border-light shadow-sm space-y-4">
           <span className="text-[10px] font-mono font-bold text-gray-500 uppercase tracking-widest block">
-            AI VIRTUAL FITTING PROTOCOL
+            INSTANT AI VIRTUAL FITTING
           </span>
           <h2 className="font-headline font-black text-xl text-obsidian tracking-tight uppercase">
-            LIVE AR DRAPE
+            ON-THE-SPOT TRY-ON
           </h2>
           <p className="text-xs text-gray-600 leading-relaxed font-body">
-            Our neural draping engine aligns garment seams to your shoulders and chest contours with millimeter accuracy.
+            {selectedProduct
+              ? `Selected: ${selectedProduct.name} (₹${selectedProduct.price.toLocaleString('en-IN')}). Auto-detects your shoulders and drapes instantly.`
+              : 'Select any garment above and click Generate for instant virtual draping.'}
           </p>
 
           {photo && (
             <div className="space-y-3 pt-2">
+              <div className="flex gap-1.5">
+                {(['slim', 'regular', 'oversized'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => {
+                      const next = { ...adjust, fitMode: mode };
+                      setAdjust(next);
+                      if (resultPhoto) void runInstantDrape(next);
+                    }}
+                    className={`flex-1 py-1.5 rounded-lg text-[10px] font-mono font-bold uppercase border transition-colors ${
+                      adjust.fitMode === mode
+                        ? 'bg-obsidian text-porcelain border-obsidian'
+                        : 'bg-alabaster text-gray-600 border-border-light'
+                    }`}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+
               <button
                 onClick={handleGenerateTryOn}
                 disabled={loading}
                 className="w-full bg-vermillion hover:bg-vermillion-glow text-porcelain py-3.5 rounded-xl font-mono font-bold text-xs tracking-wider uppercase transition-all flex items-center justify-center gap-2 shadow-md"
               >
                 <Sparkles size={16} />
-                <span>{loading ? 'DRAPING ONTO PHOTO...' : 'GENERATE AI TRY-ON'}</span>
+                <span>{loading ? 'DETECTING BODY & DRAPING...' : 'GENERATE INSTANT TRY-ON'}</span>
               </button>
+
+              {resultPhoto && (
+                <>
+                  <div className="p-3 bg-alabaster rounded-xl border border-border-light space-y-2.5">
+                    <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase text-obsidian">
+                      <SlidersHorizontal size={12} />
+                      <span>FINE-TUNE FIT ON SPOT</span>
+                    </div>
+                    <label className="block text-[10px] font-mono text-gray-600">
+                      Garment Size ({adjust.scale}%)
+                      <input
+                        type="range"
+                        min={70}
+                        max={135}
+                        value={adjust.scale}
+                        onChange={(e) => {
+                          const next = { ...adjust, scale: Number(e.target.value) };
+                          setAdjust(next);
+                          void runInstantDrape(next);
+                        }}
+                        className="w-full accent-vermillion"
+                      />
+                    </label>
+                    <label className="block text-[10px] font-mono text-gray-600">
+                      Vertical Position
+                      <input
+                        type="range"
+                        min={15}
+                        max={85}
+                        value={adjust.offsetY}
+                        onChange={(e) => {
+                          const next = { ...adjust, offsetY: Number(e.target.value) };
+                          setAdjust(next);
+                          void runInstantDrape(next);
+                        }}
+                        className="w-full accent-vermillion"
+                      />
+                    </label>
+                    <label className="block text-[10px] font-mono text-gray-600">
+                      Horizontal Position
+                      <input
+                        type="range"
+                        min={15}
+                        max={85}
+                        value={adjust.offsetX}
+                        onChange={(e) => {
+                          const next = { ...adjust, offsetX: Number(e.target.value) };
+                          setAdjust(next);
+                          void runInstantDrape(next);
+                        }}
+                        className="w-full accent-vermillion"
+                      />
+                    </label>
+                  </div>
+
+                  <a
+                    href={resultPhoto}
+                    download="coded-fit-tryon.jpg"
+                    className="w-full bg-obsidian text-porcelain py-2.5 rounded-lg font-mono text-xs font-bold flex items-center justify-center gap-2"
+                  >
+                    <Download size={14} />
+                    <span>DOWNLOAD TRY-ON LOOK</span>
+                  </a>
+                </>
+              )}
 
               <button
                 onClick={() => {
@@ -569,8 +668,8 @@ export const TryOnViewer: React.FC = () => {
           <span className="font-bold text-obsidian block uppercase">FOR OPTIMAL FITTING:</span>
           <ul className="list-disc pl-4 space-y-1 text-[11px]">
             <li>Stand in good frontal lighting with camera at chest height.</li>
-            <li>Wear fitted clothing (tee or tank) for accurate landmark detection.</li>
-            <li>Ensure entire upper body is visible in the viewfinder.</li>
+            <li>Switch between Slim / Regular / Oversized or fine-tune sliders anytime.</li>
+            <li>Drag the center split bar left/right to compare Before &amp; After.</li>
           </ul>
         </div>
       </div>
