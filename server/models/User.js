@@ -3,71 +3,43 @@ const bcrypt = require('bcryptjs');
 
 const userSchema = new mongoose.Schema(
   {
-    name: {
-      type: String,
-      required: [true, 'Name is required'],
-      trim: true
+    name: { type: String, required: true, trim: true, minlength: 2, maxlength: 60 },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 120 },
+    phone: { type: String, trim: true, maxlength: 15, default: '' },
+    passwordHash: { type: String, required: true, select: false },
+    role: { type: String, enum: ['customer', 'admin'], default: 'customer', index: true },
+    gender: { type: String, enum: ['', 'men', 'women', 'other'], default: '' },
+    isActive: { type: Boolean, default: true },
+    tokenVersion: { type: Number, default: 0 },
+    wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
+    reset: {
+      codeHash: { type: String, select: false },
+      expiresAt: { type: Date, select: false },
+      attempts: { type: Number, default: 0, select: false }
     },
-    email: {
-      type: String,
-      required: [true, 'Email is required'],
-      unique: true,
-      lowercase: true,
-      trim: true
-    },
-    phone: {
-      type: String,
-      trim: true,
-      default: ''
-    },
-    passwordHash: {
-      type: String,
-      required: [true, 'Password hash is required']
-    },
-    avatar: {
-      type: String,
-      default: ''
-    },
-    role: {
-      type: String,
-      enum: ['customer', 'admin', 'tailor'],
-      default: 'customer'
-    },
-    gender: {
-      type: String,
-      enum: ['men', 'women', 'unisex', 'other'],
-      default: 'unisex'
-    },
-    preferences: {
-      newsletter: { type: Boolean, default: true },
-      currency: { type: String, default: 'INR' },
-      theme: { type: String, default: 'dark' }
-    },
-    fitProfile: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'FitProfile'
-    },
-    wishlist: [
-      {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'Product'
-      }
-    ]
+    lastLoginAt: Date
   },
-  {
-    timestamps: true
-  }
+  { timestamps: true }
 );
 
-// Method to verify password
-userSchema.methods.comparePassword = async function (enteredPassword) {
-  return bcrypt.compare(enteredPassword, this.passwordHash);
+userSchema.methods.setPassword = async function (plain) {
+  this.passwordHash = await bcrypt.hash(plain, 12);
 };
 
-// Static helper to hash password
-userSchema.statics.hashPassword = async function (plainPassword) {
-  const salt = await bcrypt.genSalt(10);
-  return bcrypt.hash(plainPassword, salt);
+userSchema.methods.checkPassword = function (plain) {
+  return bcrypt.compare(plain, this.passwordHash || '');
+};
+
+userSchema.methods.toPublic = function () {
+  return {
+    id: String(this._id),
+    name: this.name,
+    email: this.email,
+    phone: this.phone || '',
+    role: this.role,
+    gender: this.gender || '',
+    createdAt: this.createdAt
+  };
 };
 
 module.exports = mongoose.model('User', userSchema);

@@ -1,65 +1,50 @@
 const { verifyToken } = require('../utils/jwt');
 const User = require('../models/User');
 
-const protect = async (req, res, next) => {
-  let token;
+function bearer(req) {
+  const h = req.headers.authorization || '';
+  return h.startsWith('Bearer ') ? h.slice(7).trim() : null;
+}
 
-  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-    token = req.headers.authorization.split(' ')[1];
-  } else if (req.cookies && req.cookies.token) {
-    token = req.cookies.token;
-  }
-
-  if (!token) {
-    return res.status(401).json({
-      success: false,
-      message: 'Authentication required. Please log in.'
-    });
-  }
-
+async function loadUser(token) {
   const decoded = verifyToken(token);
-  if (!decoded) {
-    return res.status(401).json({
-      success: false,
-      message: 'Invalid or expired session. Please log in again.'
-    });
-  }
+  if (!decoded) return null;
+  const user = await User.findById(decoded.id);
+  if (!user || !user.isActive) return null;
+  if ((user.tokenVersion || 0) !== (decoded.v || 0)) return null;
+  return user;
+}
 
+/** Requires a valid session. Database errors surface as errors, never as a guessed identity. */
+const protect = async (req, res, next) => {
   try {
-    const user = await User.findById(decoded.id).select('-passwordHash');
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        message: 'Account no longer exists.'
-      });
-    }
+    const token = bearer(req);
+    if (!token) return res.status(401).json({ success: false, message: 'Please sign in to continue.' });
+    const user = await loadUser(token);
+    if (!user) return res.status(401).json({ success: false, message: 'Your session has ended. Please sign in again.' });
     req.user = user;
     next();
   } catch (err) {
-    // If DB disconnected in fallback mode
-    req.user = { _id: decoded.id, role: decoded.role || 'customer' };
-    next();
+    next(err);
   }
 };
 
 const optionalAuth = async (req, res, next) => {
-  let token;
-  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-    token = req.headers.authorization.split(' ')[1];
-  }
-
-  if (token) {
-    const decoded = verifyToken(token);
-    if (decoded) {
-      try {
-        const user = await User.findById(decoded.id).select('-passwordHash');
-        if (user) req.user = user;
-      } catch (e) {
-        req.user = { _id: decoded.id, role: decoded.role || 'customer' };
-      }
+  try {
+    const token = bearer(req);
+    if (token) {
+      const user = await loadUser(token);
+      if (user) req.user = user;
     }
+    next();
+  } catch (err) {
+    next(err);
   }
-  next();
 };
 
-module.exports = { protect, optionalAuth };
+const adminOnly = (req, res, next) => {
+  if (req.user && req.user.role === 'admin') return next();
+  return res.status(403).json({ success: false, message: 'Admin access only.' });
+};
+
+module.exports = { protect, optionalAuth, adminOnly };

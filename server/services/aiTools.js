@@ -1,7 +1,9 @@
 const Product = require('../models/Product');
 const FitProfile = require('../models/FitProfile');
 const Order = require('../models/Order');
-const Inventory = require('../models/Inventory');
+const Category = require('../models/Category');
+const { escapeRegex } = require('../utils/http');
+const rx = v => new RegExp(escapeRegex(String(v).slice(0, 60)), 'i');
 const Fabric = require('../models/Fabric');
 
 const aiTools = {
@@ -9,8 +11,10 @@ const aiTools = {
   async searchProducts({ query, category, color, maxPrice, minPrice, gender, fabric, limit = 6 }) {
     const filter = { status: 'active' };
 
+    filter.studioType = { $exists: false };
     if (category) {
-      filter.category = new RegExp(category, 'i');
+      const cats = await Category.find({ $or: [{ slug: rx(category) }, { name: rx(category) }] }, { _id: 1 }).lean();
+      filter.category = { $in: cats.map(c => c._id) };
     }
     if (gender && gender !== 'all') {
       filter.gender = { $in: [gender, 'unisex'] };
@@ -21,23 +25,23 @@ const aiTools = {
       if (minPrice) filter.price.$gte = Number(minPrice);
     }
     if (color) {
-      filter['colors.name'] = new RegExp(color, 'i');
+      filter['colors.name'] = rx(color);
     }
     if (fabric) {
-      filter.fabric = new RegExp(fabric, 'i');
+      filter.fabric = rx(fabric);
     }
     if (query) {
       filter.$or = [
-        { name: new RegExp(query, 'i') },
-        { description: new RegExp(query, 'i') },
-        { fabric: new RegExp(query, 'i') }
+        { name: rx(query) },
+        { tags: rx(query) },
+        { fabric: rx(query) }
       ];
     }
 
     try {
       const products = await Product.find(filter)
         .limit(limit)
-        .select('name slug price compareAtPrice fabric category gender images colors sizes inventory badge');
+        .select('name slug price compareAtPrice fabric gender images colors sizes badge');
       return products;
     } catch (e) {
       console.error('[AI Tools] searchProducts error:', e.message);
@@ -48,8 +52,8 @@ const aiTools = {
   // 2. Get single product by slug or ID
   async getProduct({ id, slug }) {
     try {
-      const query = slug ? { slug } : { _id: id };
-      return await Product.findOne(query);
+      const query = slug ? { slug: String(slug) } : { _id: String(id) };
+      return await Product.findOne({ ...query, status: 'active' });
     } catch (e) {
       return null;
     }
@@ -89,13 +93,12 @@ const aiTools = {
 
   // 5. Get order status
   async getOrderStatus({ orderNumber, userId }) {
+    // Orders are only visible to their owner.
+    if (!userId || !orderNumber) return null;
     try {
-      const query = { orderNumber: orderNumber.trim() };
-      if (userId) query.userId = userId;
-      const order = await Order.findOne(query).select(
-        'orderNumber status productionStatus items totals createdAt tracking firstGarmentTrial'
+      return await Order.findOne({ orderNumber: String(orderNumber).trim().toUpperCase(), user: userId }).select(
+        'orderNumber status items.name items.qty totals.total createdAt tracking'
       );
-      return order;
     } catch (e) {
       return null;
     }
@@ -108,7 +111,7 @@ const aiTools = {
       if (gender && gender !== 'all') {
         filter.gender = { $in: [gender, 'unisex'] };
       }
-      return await Product.find(filter).limit(limit);
+      return await Product.find({ ...filter, studioType: { $exists: false } }).sort({ featured: -1 }).limit(limit);
     } catch (e) {
       return [];
     }
@@ -152,13 +155,11 @@ const aiTools = {
   // 8. Check real-time inventory
   async checkInventory({ productId, size, color }) {
     try {
-      const p = await Product.findById(productId);
+      const p = await Product.findOne({ _id: String(productId), status: 'active' }).lean();
       if (!p) return { inStock: false, available: 0 };
-      return {
-        inStock: p.inventory.available > 0,
-        available: p.inventory.available,
-        dispatchTime: p.dispatchTime
-      };
+      const vs = p.variants.filter(v => (!size || v.size === size) && (!color || v.color === color));
+      const available = vs.reduce((n, v) => n + Math.max(0, v.stock), 0);
+      return { inStock: available > 0, available };
     } catch (e) {
       return { inStock: false, available: 0 };
     }

@@ -1,101 +1,79 @@
 /**
- * CODED FIT — AI Virtual Try-On controller.
+ * Photo try-on.
+ * POST /api/try-on          → create a fitting (multipart `image` or JSON modelImageBase64)
+ * GET  /api/try-on/history  → the signed-in user's recent fittings
+ * GET  /api/try-on/:taskId  → poll a task (async providers)
  *
- * POST /api/try-on      → createTryOn (accepts multipart file or JSON base64/URL)
- * GET  /api/try-on/:id  → getTryOnStatus (polling for async providers)
- *
- * Privacy: uploaded photos are processed by the configured AI provider and
- * never persisted. Temp upload files are always deleted. Nothing is written
- * to the database unless the user explicitly saves the result client-side.
+ * The user's photo goes to the configured provider for this one request and is
+ * never stored. Without a provider the answer is 503 { unavailable: true }.
  */
 const fs = require('fs');
 const vto = require('../services/virtualTryOnService');
+const Product = require('../models/Product');
+const TryOnSession = require('../models/TryOnSession');
+const { AppError, ah, isId } = require('../utils/http');
 
-function cleanupUpload(file) {
-  if (!file || !file.path) return;
-  fs.unlink(file.path, () => {});
+const GARMENT_BY_CATEGORY = { trousers: 'bottom', denim: 'bottom', 'trousers-denim': 'bottom', jackets: 'jacket', outerwear: 'jacket', accessories: 'accessories' };
+const DATA_URL = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+
+function absolute(req, url) {
+  if (/^https?:\/\//.test(url)) return url;
+  return `${req.protocol}://${req.get('host')}${url}`;
 }
 
-exports.createTryOn = async (req, res, next) => {
+exports.createTryOn = ah(async (req, res) => {
+  let modelImage = null;
   try {
-    const { garmentImageUrl, garmentImageBase64, garmentType = 'top', garmentMeta, bodyParameters } = req.body || {};
-    let { modelImageUrl, modelImageBase64 } = req.body || {};
-
-    // Multipart photo upload → base64 (temp file is always removed below)
     if (req.file) {
-      try {
-        const buf = fs.readFileSync(req.file.path);
-        modelImageBase64 = `data:${req.file.mimetype};base64,${buf.toString('base64')}`;
-      } catch (e) {
-        return res.status(400).json({
-          success: false,
-          message: 'Could not read the uploaded photo. Please try a JPG, PNG, or WebP under 10MB.'
-        });
-      }
+      modelImage = `data:${req.file.mimetype};base64,${fs.readFileSync(req.file.path).toString('base64')}`;
+    } else if (typeof req.body.modelImageBase64 === 'string') {
+      if (!DATA_URL.test(req.body.modelImageBase64)) throw new AppError(400, 'Upload a JPG, PNG or WebP photo.');
+      modelImage = req.body.modelImageBase64;
     }
-
-    let meta = garmentMeta;
-    if (typeof garmentMeta === 'string') {
-      try {
-        meta = JSON.parse(garmentMeta);
-      } catch (e) {
-        meta = undefined;
-      }
-    }
-
-    const { task, unavailable } = await vto.createTryOnTask({
-      modelImage: modelImageBase64 || modelImageUrl,
-      garmentImage: garmentImageBase64 || garmentImageUrl,
-      garmentType,
-      garmentMeta: meta,
-      bodyParameters
-    });
-
-    if (unavailable || task.unavailable) {
-      return res.status(503).json({
-        success: false,
-        unavailable: true,
-        message: 'AI Try-On is currently unavailable.'
-      });
-    }
-
-    if (task.status === 'failed') {
-      return res.status(503).json({
-        success: false,
-        message: task.error || 'Virtual try-on is temporarily unavailable. Please try again in a few moments.'
-      });
-    }
-
-    // Synchronous provider: completed immediately. Envelope still carries the
-    // taskId so future async providers can return { status: 'processing' } and
-    // clients can poll GET /api/try-on/:taskId without any contract change.
-    return res.status(task.status === 'completed' ? 200 : 202).json({
-      success: true,
-      taskId: task.id,
-      status: task.status,
-      resultImageUrl: task.resultImageUrl,
-      fitScore: task.fitScore !== undefined ? task.fitScore : null,
-      biometricNodesDetected: task.biometricNodesDetected || null,
-      drapePrecision: task.fitScore ? `${task.fitScore}% Biometric Match` : 'Fit score unavailable',
-      message: task.message || 'AI try-on complete'
-    });
-  } catch (err) {
-    if (err.isOperational) {
-      return res.status(err.statusCode || 400).json({ success: false, message: err.message });
-    }
-    next(err);
   } finally {
-    cleanupUpload(req.file);
+    if (req.file) fs.unlink(req.file.path, () => {});
   }
-};
+  if (!modelImage) throw new AppError(400, 'Add a photo of yourself first.');
 
-exports.getTryOnStatus = async (req, res) => {
-  const status = vto.getTryOnStatus(req.params.taskId);
-  if (!status) {
-    return res.status(404).json({
-      success: false,
-      message: 'Try-on task not found or expired. Please generate a new fitting.'
-    });
+  const { productId } = req.body;
+  if (!isId(productId)) throw new AppError(400, 'Choose a piece to try on.');
+  const product = await Product.findOne({ _id: productId, status: 'active' }).populate('category', 'slug').lean();
+  if (!product) throw new AppError(404, 'This piece is no longer available.');
+  const garmentType = GARMENT_BY_CATEGORY[product.category?.slug] || 'top';
+
+  const { task, unavailable } = await vto.createTryOnTask({
+    modelImage,
+    garmentImage: absolute(req, product.images[0]),
+    garmentType,
+    garmentMeta: { name: product.name, productId: String(product._id) }
+  });
+
+  if (unavailable || task.unavailable) {
+    return res.status(503).json({ success: false, unavailable: true, message: 'Photo try-on is not switched on for this store yet.' });
   }
+  if (task.status === 'failed') {
+    return res.status(502).json({ success: false, message: task.error || 'The fitting could not be made. Please try again.' });
+  }
+  if (req.user && task.status === 'completed' && task.resultImageUrl) {
+    await TryOnSession.create({ user: req.user._id, product: product._id, provider: process.env.VTO_PROVIDER || 'youcam', resultImageUrl: task.resultImageUrl, fitScore: task.fitScore ?? undefined });
+  }
+  res.status(task.status === 'completed' ? 200 : 202).json({
+    success: true,
+    taskId: task.id,
+    status: task.status,
+    resultImageUrl: task.resultImageUrl,
+    fitScore: task.fitScore ?? null,
+    message: task.message || 'Fitting ready'
+  });
+});
+
+exports.history = ah(async (req, res) => {
+  const items = await TryOnSession.find({ user: req.user._id }).sort({ createdAt: -1 }).limit(20).populate('product', 'name images').lean();
+  res.json({ success: true, items });
+});
+
+exports.getTryOnStatus = (req, res) => {
+  const status = vto.getTryOnStatus(req.params.taskId);
+  if (!status) return res.status(404).json({ success: false, message: 'That fitting has expired. Make a new one.' });
   res.json({ success: true, task: status });
 };

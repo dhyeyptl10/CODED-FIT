@@ -1,44 +1,32 @@
+const config = require('../config/env');
+
+// eslint-disable-next-line no-unused-vars
 const errorHandler = (err, req, res, next) => {
-  console.error('[Error Logged]:', err.stack || err.message || err);
-
-  // Mongoose validation error
+  if (err.isOperational) {
+    return res.status(err.statusCode || 400).json({ success: false, message: err.message, ...(err.extra || {}) });
+  }
   if (err.name === 'ValidationError') {
-    const messages = Object.values(err.errors).map(val => val.message);
-    return res.status(400).json({
-      success: false,
-      message: messages.join(', ')
-    });
+    const messages = Object.values(err.errors).map(e => e.message);
+    return res.status(400).json({ success: false, message: messages.join(' ') });
   }
-
-  // Duplicate key error
+  if (err.name === 'CastError') {
+    return res.status(404).json({ success: false, message: 'That item could not be found.' });
+  }
   if (err.code === 11000) {
-    const field = Object.keys(err.keyValue)[0];
-    return res.status(400).json({
-      success: false,
-      message: `An account with this ${field} already exists.`
-    });
+    const field = Object.keys(err.keyValue || {})[0] || 'value';
+    return res.status(409).json({ success: false, message: `That ${field} is already in use.` });
   }
-
-  // Multer error
-  if (err.code === 'LIMIT_FILE_SIZE') {
-    return res.status(400).json({
-      success: false,
-      message: 'Uploaded file is too large. Maximum allowed size is 10MB.'
-    });
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ success: false, message: 'The request body is not valid JSON.' });
   }
-
-  // Multer fileFilter rejection (invalid image format)
-  if (err.message && /invalid image format/i.test(err.message)) {
-    return res.status(400).json({
-      success: false,
-      message: 'Invalid image format. Please upload a JPG, PNG, or WebP photo.'
-    });
+  if (err.type === 'entity.too.large' || err.code === 'LIMIT_FILE_SIZE') {
+    return res.status(413).json({ success: false, message: 'That upload is too large.' });
   }
-
-  res.status(err.statusCode || 500).json({
-    success: false,
-    message: err.isOperational ? err.message : 'Something went wrong. Please try again.'
-  });
+  if (err.code === 'BAD_UPLOAD') {
+    return res.status(400).json({ success: false, message: err.message });
+  }
+  console.error('[error]', req.method, req.originalUrl, config.isProd ? err.message : err.stack || err);
+  res.status(500).json({ success: false, message: 'Something went wrong on our side. Please try again.' });
 };
 
 module.exports = errorHandler;

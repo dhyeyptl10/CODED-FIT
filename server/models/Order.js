@@ -1,129 +1,77 @@
 const mongoose = require('mongoose');
+const { customSchema } = require('./Cart');
 
-const orderItemSchema = new mongoose.Schema({
-  product: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Product'
-  },
-  name: { type: String, required: true },
-  price: { type: Number, required: true },
-  qty: { type: Number, required: true, min: 1, default: 1 },
-  size: { type: String, required: true },
-  image: { type: String },
-  type: {
-    type: String,
-    enum: ['ready-to-wear', 'made-to-measure'],
-    default: 'ready-to-wear'
-  },
-  customization: {
-    fabric: String,
-    collar: String,
-    cuff: String,
-    button: String,
-    monogram: String,
-    fit: String,
-    fabricPriceAdd: { type: Number, default: 0 },
-    optionsPriceAdd: { type: Number, default: 0 }
-  },
-  measurementsSnapshot: {
-    heightCm: Number,
-    weightKg: Number,
-    chestIn: Number,
-    waistIn: Number,
-    hipIn: Number,
-    shoulderIn: Number,
-    sleeveIn: Number,
-    inseamIn: Number
-  }
+const itemSchema = new mongoose.Schema({
+  product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product' },
+  variantId: mongoose.Schema.Types.ObjectId,
+  name: String,
+  image: String,
+  size: String,
+  color: String,
+  qty: Number,
+  unitPrice: Number,
+  lineTotal: Number,
+  taxRate: Number,
+  kind: { type: String, enum: ['standard', 'custom'], default: 'standard' },
+  custom: { type: customSchema, default: undefined }
 });
+
+const STATUSES = ['pending_payment', 'confirmed', 'processing', 'shipped', 'out_for_delivery', 'delivered', 'cancelled', 'payment_failed', 'returned'];
 
 const orderSchema = new mongoose.Schema(
   {
-    orderNumber: {
-      type: String,
-      required: true,
-      unique: true
-    },
-    userId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User'
-    },
-    items: [orderItemSchema],
-    type: {
-      type: String,
-      enum: ['ready-to-wear', 'made-to-measure', 'hybrid'],
-      default: 'ready-to-wear'
-    },
+    orderNumber: { type: String, required: true, unique: true },
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    items: [itemSchema],
     shippingAddress: {
-      fullName: { type: String, required: true },
-      phone: { type: String, required: true },
-      street: { type: String, required: true },
-      city: { type: String, required: true },
-      state: { type: String, required: true },
-      postalCode: { type: String, required: true },
-      country: { type: String, default: 'India' }
-    },
-    payment: {
-      id: { type: String, default: '' },
-      orderId: { type: String, default: '' },
-      method: { type: String, default: 'razorpay' },
-      status: {
-        type: String,
-        enum: ['pending', 'paid', 'failed', 'refunded'],
-        default: 'pending'
-      },
-      signature: { type: String, default: '' },
-      paidAt: Date
-    },
-    status: {
-      type: String,
-      enum: ['placed', 'processing', 'completed', 'cancelled'],
-      default: 'placed'
-    },
-    productionStatus: {
-      type: String,
-      enum: [
-        'order_placed',
-        'fabric_reserved',
-        'pattern_created',
-        'cutting',
-        'stitching',
-        'quality_check',
-        'packed',
-        'shipped',
-        'delivered'
-      ],
-      default: 'order_placed'
-    },
-    firstGarmentTrial: {
-      isFirstTrial: { type: Boolean, default: false },
-      feedbackSubmitted: { type: Boolean, default: false },
-      fitRating: { type: String, enum: ['too_tight', 'perfect', 'too_loose', 'needs_adjustment', ''] },
-      areaFeedback: {
-        chest: { type: String, default: '' },
-        shoulder: { type: String, default: '' },
-        sleeve: { type: String, default: '' },
-        waist: { type: String, default: '' },
-        length: { type: String, default: '' }
-      },
-      notes: { type: String, default: '' }
-    },
-    tracking: {
-      carrier: { type: String, default: 'BlueDart Express' },
-      number: { type: String, default: '' },
-      estimatedDelivery: Date
+      fullName: String,
+      phone: String,
+      line1: String,
+      line2: String,
+      city: String,
+      state: String,
+      postalCode: String,
+      country: String
     },
     totals: {
-      subtotal: { type: Number, required: true },
-      shipping: { type: Number, default: 0 },
-      discount: { type: Number, default: 0 },
-      tax: { type: Number, default: 0 },
-      total: { type: Number, required: true }
-    }
+      subtotal: Number,
+      discount: Number,
+      shipping: Number,
+      tax: Number,
+      total: Number,
+      couponCode: String,
+      freeShippingThreshold: Number
+    },
+    couponReserved: { type: Boolean, default: false },
+    status: { type: String, enum: STATUSES, default: 'pending_payment', index: true },
+    payment: {
+      method: { type: String, enum: ['razorpay', 'cod'], required: true },
+      status: { type: String, enum: ['pending', 'paid', 'failed', 'refunded', 'partially_refunded'], default: 'pending' },
+      razorpayOrderId: { type: String, index: true },
+      razorpayPaymentId: String,
+      paidAt: Date,
+      failureReason: String
+    },
+    expiresAt: Date,
+    stockReleased: { type: Boolean, default: false },
+    tracking: { carrier: String, number: String, url: String },
+    deliveredAt: Date,
+    timeline: [{ status: String, note: String, at: { type: Date, default: Date.now } }],
+    cancellation: { reason: String, details: String, at: Date, by: String },
+    refund: {
+      status: { type: String, enum: ['none', 'pending', 'processed', 'failed', 'manual'], default: 'none' },
+      amount: Number,
+      reference: String,
+      razorpayRefundId: String,
+      note: String,
+      at: Date
+    },
+    returnRequest: { type: mongoose.Schema.Types.ObjectId, ref: 'ReturnRequest' }
   },
-  {
-    timestamps: true
-  }
+  { timestamps: true }
 );
 
+orderSchema.index({ status: 1, expiresAt: 1 });
+
 module.exports = mongoose.model('Order', orderSchema);
+module.exports.STATUSES = STATUSES;
