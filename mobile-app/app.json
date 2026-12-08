@@ -94,11 +94,7 @@
       "typedRoutes": true
     },
     "extra": {
-      "router": {},
-      "eas": {
-        "projectId": "7908809f-ad73-4ab0-9087-a9223f978205"
-      }
-    },
-    "owner": "dhyeyptl_10"
+      "router": {}
+    }
   }
 }
