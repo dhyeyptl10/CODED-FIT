@@ -98,18 +98,20 @@ export function useAuth() {
     } else if (biometricTypes.includes(LocalAuthentication.AuthenticationType.IRIS)) {
       return 'Iris Scanner';
     }
-    return 'Biometric Touch';
+    return 'Biometric / PIN';
   };
 
   useEffect(() => {
     checkBiometricSupport();
-  }, []);
+  }, [checkBiometricSupport]);
 
   return {
     isSupported,
     isEnrolled,
     biometricTypes,
     isLoading,
+    isAuthenticated,
+    lastError,
     biometricLabel: getBiometricLabel(),
     authenticate,
     checkBiometricSupport,
