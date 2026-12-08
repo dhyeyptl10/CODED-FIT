@@ -49,9 +49,11 @@ export function useShare() {
 
   const shareWithFriend = async (friendName: string, promoCode: string = 'NOVA10') => {
     try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      try {
+        await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      } catch (_) {}
       await Share.share({
-        message: `Hey ${friendName}! I found this insane AI 3D Fashion app CODED-FIT. Use my VIP Code: ${promoCode} for 10% off bespoke clothes! `,
+        message: `Hey ${friendName}! Check out CODED-FIT AI 3D Fashion. Use my VIP Code: ${promoCode} for 10% off bespoke clothes!`,
       });
     } catch (e) {
       console.error('[useShare] Error:', e);
@@ -66,26 +68,33 @@ export function useShare() {
 }
 
 export function useClipboard() {
-  const copyToClipboard = async (text: string, successMessage: string = 'Copied to Clipboard!'): Promise<boolean> => {
+  const [lastCopied, setLastCopied] = useState<string | null>(null);
+
+  const copyToClipboard = useCallback(async (text: string, _successMessage: string = 'Copied to Clipboard!'): Promise<boolean> => {
     try {
       await Clipboard.setStringAsync(text);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setLastCopied(text);
+      try {
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } catch (_) {}
       return true;
     } catch (e) {
       console.error('[useClipboard] Error copying:', e);
       return false;
     }
-  };
+  }, []);
 
-  const readFromClipboard = async (): Promise<string> => {
+  const readFromClipboard = useCallback(async (): Promise<string> => {
     try {
       return await Clipboard.getStringAsync();
     } catch (e) {
+      console.error('[useClipboard] Error reading clipboard:', e);
       return '';
     }
-  };
+  }, []);
 
   return {
+    lastCopied,
     copyToClipboard,
     readFromClipboard,
   };
