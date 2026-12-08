@@ -4,7 +4,8 @@
  * Lets users share custom try-on outfits or invite friends with VIP promo credits
  */
 
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
+import { Alert, Linking } from 'react-native';
 import * as Contacts from 'expo-contacts';
 import * as Haptics from 'expo-haptics';
 
