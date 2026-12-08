@@ -13,8 +13,10 @@ export function useAuth() {
   const [isEnrolled, setIsEnrolled] = useState<boolean>(false);
   const [biometricTypes, setBiometricTypes] = useState<LocalAuthentication.AuthenticationType[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [lastError, setLastError] = useState<string | null>(null);
 
-  const checkBiometricSupport = async () => {
+  const checkBiometricSupport = useCallback(async () => {
     try {
       setIsLoading(true);
       const hasHardware = await LocalAuthentication.hasHardwareAsync();
@@ -24,44 +26,69 @@ export function useAuth() {
       setIsSupported(hasHardware);
       setIsEnrolled(enrolled);
       setBiometricTypes(types);
-    } catch (e) {
+      return { hasHardware, enrolled, types };
+    } catch (e: any) {
       console.error('[useAuth] Error checking biometrics:', e);
       setIsSupported(false);
+      setIsEnrolled(false);
+      setLastError(e?.message || 'Biometric check failed');
+      return { hasHardware: false, enrolled: false, types: [] };
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   /**
-   * Prompt Biometric Face ID / Fingerprint Auth
+   * Prompt Biometric Face ID / Fingerprint / Device Passcode Auth
    */
-  const authenticate = async (promptMessage: string = 'Verify identity for CODED-FIT Checkout'): Promise<boolean> => {
-    try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  const authenticate = useCallback(
+    async (promptMessage: string = 'Verify identity for CODED-FIT Checkout'): Promise<boolean> => {
+      try {
+        setLastError(null);
+        try {
+          await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        } catch (_) {}
 
-      if (!isSupported || !isEnrolled) {
+        const hasHardware = await LocalAuthentication.hasHardwareAsync();
+        const enrolled = await LocalAuthentication.isEnrolledAsync();
+        setIsSupported(hasHardware);
+        setIsEnrolled(enrolled);
+
+        if (!hasHardware) {
+          setLastError('This device does not have biometric hardware.');
+          return false;
+        }
+
+        const result = await LocalAuthentication.authenticateAsync({
+          promptMessage,
+          cancelLabel: 'Cancel',
+          fallbackLabel: 'Use Device PIN',
+          disableDeviceFallback: false,
+        });
+
+        if (result.success) {
+          setIsAuthenticated(true);
+          try {
+            await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          } catch (_) {}
+          return true;
+        } else {
+          setIsAuthenticated(false);
+          setLastError(result.error || 'Authentication cancelled or failed');
+          try {
+            await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+          } catch (_) {}
+          return false;
+        }
+      } catch (e: any) {
+        console.error('[useAuth] Authentication error:', e);
+        setIsAuthenticated(false);
+        setLastError(e?.message || 'Authentication error');
         return false;
       }
-
-      const result = await LocalAuthentication.authenticateAsync({
-        promptMessage,
-        cancelLabel: 'Cancel',
-        fallbackLabel: 'Use PIN',
-        disableDeviceFallback: false,
-      });
-
-      if (result.success) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        return true;
-      } else {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        return false;
-      }
-    } catch (e) {
-      console.error('[useAuth] Authentication error:', e);
-      return false;
-    }
-  };
+    },
+    []
+  );
 
   const getBiometricLabel = (): string => {
     if (biometricTypes.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION)) {
