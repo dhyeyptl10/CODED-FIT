@@ -1,307 +1,307 @@
 /**
- * CODED-FIT / NOVA STREET — Mobile Shop & Collection Screen
- * Ultra-Luxury Haute Couture: Gold Segmented Controls, Pill Badges, Dynamic Filtering & Product Grid
+ * Shop — catalogue with search, category chips, filters and sorting.
+ * Everything is server-side (/api/products) so results match stock and pricing.
  */
-
-import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  StyleSheet,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { PRODUCTS, Product } from '../../services/products';
-import { CartService } from '../../services/cart';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Feather } from '@expo/vector-icons';
+import { AppHeader } from '../../components/AppHeader';
 import { ProductCard } from '../../components/ProductCard';
-import { COLORS, RADIUS, SHADOWS } from '../../constants/theme';
+import { QuickAddSheet } from '../../components/QuickAddSheet';
+import { Sheet } from '../../components/ui/Sheet';
+import { Button, Chip, T } from '../../components/ui/primitives';
+import { EmptyState, ErrorState, ProductGridSkeleton } from '../../components/ui/states';
+import { COLORS, TYPE } from '../../constants/theme';
+import { api, errorMessage } from '../../lib/api';
+import { useApi } from '../../lib/useApi';
+import { GAP, GUTTER, MAX_WIDTH, useGrid } from '../../lib/layout';
+import type { Category, Paged, Product } from '../../lib/types';
 
-const CATEGORIES = ['All', 'T-Shirts', 'Tops', 'Hoodies', 'Jackets', 'Bottoms', 'Dresses', 'Kids'];
+const SORTS = [
+  { id: 'featured', label: 'Featured' },
+  { id: 'newest', label: 'Newest' },
+  { id: 'price-asc', label: 'Price: low to high' },
+  { id: 'price-desc', label: 'Price: high to low' },
+  { id: 'rating', label: 'Top rated' },
+];
+const GENDERS = [
+  { id: '', label: 'All' },
+  { id: 'men', label: 'Men' },
+  { id: 'women', label: 'Women' },
+  { id: 'unisex', label: 'Unisex' },
+];
+const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '28', '30', '32', '34', '36', 'One size'];
+const PRICES = [
+  { id: '', label: 'Any price', min: undefined, max: undefined },
+  { id: 'u1500', label: 'Under ₹1,500', min: undefined, max: 1500 },
+  { id: '1500-3000', label: '₹1,500 – ₹3,000', min: 1500, max: 3000 },
+  { id: 'o3000', label: 'Over ₹3,000', min: 3000, max: undefined },
+];
+
+interface Filters {
+  gender: string;
+  size: string;
+  price: string;
+  sort: string;
+  inStock: boolean;
+}
+const DEFAULTS: Filters = { gender: '', size: '', price: '', sort: 'featured', inStock: false };
 
 export default function ShopScreen() {
-  const [selectedCategory, setSelectedCategory] = useState('All');
-  const [genderFilter, setGenderFilter] = useState<'all' | 'men' | 'women' | 'kids'>('all');
-  const [funnelFilter, setFunnelFilter] = useState<'all' | 'rtw' | 'custom-made'>('all');
+  const router = useRouter();
+  const params = useLocalSearchParams<{ category?: string; sort?: string; focus?: string; q?: string }>();
+  const { content, cardWidth, columns } = useGrid();
+  const searchRef = useRef<TextInput>(null);
 
-  const filteredProducts = PRODUCTS.filter(p => {
-    const matchCategory =
-      selectedCategory === 'All' ||
-      p.category === selectedCategory ||
-      (selectedCategory === 'Kids' && p.gender === 'kids');
-    const matchGender =
-      genderFilter === 'all' ||
-      p.gender === genderFilter ||
-      ((genderFilter === 'men' || genderFilter === 'women') && p.gender === 'unisex');
-    const matchFunnel = funnelFilter === 'all' || p.funnel === funnelFilter;
-    return matchCategory && matchGender && matchFunnel;
-  });
+  const [category, setCategory] = useState(params.category ?? '');
+  const [query, setQuery] = useState(params.q ?? '');
+  const [debounced, setDebounced] = useState(query);
+  const [filters, setFilters] = useState<Filters>({ ...DEFAULTS, sort: params.sort ?? 'featured' });
+  const [draft, setDraft] = useState<Filters>(filters);
+  const [sheet, setSheet] = useState(false);
+  const [quick, setQuick] = useState<Product | null>(null);
 
-  const handleQuickAdd = async (product: Product) => {
-    await CartService.addItem(product, product.sizes[0] || 'M', 1);
+  const [items, setItems] = useState<Product[]>([]);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [moreLoading, setMoreLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const reqId = useRef(0);
+
+  // Follow deep links like /shop?category=hoodies from the home panels.
+  useEffect(() => {
+    if (params.category !== undefined) setCategory(params.category);
+    if (params.sort) setFilters(f => ({ ...f, sort: params.sort as string }));
+    if (params.focus === 'search') setTimeout(() => searchRef.current?.focus(), 250);
+  }, [params.category, params.sort, params.focus]);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(query.trim()), 300);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  const cats = useApi(() => api.get<{ categories: Category[] }>('/categories', undefined, false), []);
+
+  const queryParams = useMemo(() => {
+    const price = PRICES.find(p => p.id === filters.price);
+    return {
+      category: category || undefined,
+      search: debounced || undefined,
+      gender: filters.gender || undefined,
+      size: filters.size || undefined,
+      minPrice: price?.min,
+      maxPrice: price?.max,
+      sort: filters.sort,
+      inStock: filters.inStock || undefined,
+      limit: columns * 6,
+    };
+  }, [category, debounced, filters, columns]);
+
+  const load = async (nextPage: number) => {
+    const id = ++reqId.current;
+    if (nextPage === 1) {
+      setLoading(true);
+      setError(null);
+    } else setMoreLoading(true);
+    try {
+      const res = await api.get<Paged<Product>>('/products', { ...queryParams, page: nextPage }, false);
+      if (id !== reqId.current) return;
+      setItems(prev => (nextPage === 1 ? res.items : [...prev, ...res.items]));
+      setPage(res.page);
+      setPages(res.pages);
+      setTotal(res.total);
+    } catch (e) {
+      if (id === reqId.current) setError(errorMessage(e));
+    } finally {
+      if (id === reqId.current) {
+        setLoading(false);
+        setMoreLoading(false);
+      }
+    }
   };
 
-  return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      {/* ── Top Header ── */}
-      <View style={styles.header}>
-        <Text style={styles.title}>COLLECTION <Text style={styles.titleGold}>RELEASES</Text></Text>
-        <Text style={styles.subTitle}>
-          {filteredProducts.length} Pieces Available · Ahmedabad Ateliers
-        </Text>
-      </View>
+  useEffect(() => {
+    load(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queryParams]);
 
-      {/* ── Gender & Funnel Switchers ── */}
-      <View style={styles.filterBar}>
-        {/* Gender Toggle */}
-        <View style={styles.segmentedControl}>
-          {(['all', 'men', 'women', 'kids'] as const).map(g => (
-            <TouchableOpacity
-              key={g}
-              onPress={() => setGenderFilter(g)}
-              style={[
-                styles.segmentBtn,
-                genderFilter === g && styles.segmentBtnActive,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.segmentText,
-                  genderFilter === g && styles.segmentTextActive,
-                ]}
-              >
-                {g.toUpperCase()}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+  const activeCount = (filters.gender ? 1 : 0) + (filters.size ? 1 : 0) + (filters.price ? 1 : 0) + (filters.inStock ? 1 : 0);
+  const currentCat = cats.data?.categories.find(c => c.slug === category);
 
-        {/* Funnel Toggle */}
-        <View style={styles.funnelPills}>
-          <TouchableOpacity
-            onPress={() => setFunnelFilter(current => (current === 'rtw' ? 'all' : 'rtw'))}
-            style={[styles.funnelPill, funnelFilter === 'rtw' && styles.funnelPillActive]}
-          >
-            <Text style={[styles.funnelPillText, funnelFilter === 'rtw' && styles.funnelPillTextActive]}>
-              24H RTW
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => setFunnelFilter(current => (current === 'custom-made' ? 'all' : 'custom-made'))}
-            style={[styles.funnelPill, funnelFilter === 'custom-made' && styles.funnelPillActive]}
-          >
-            <Text style={[styles.funnelPillText, funnelFilter === 'custom-made' && styles.funnelPillTextActive]}>
-              BESPOKE
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* ── Categories Horizontal Scroll ── */}
-      <View style={styles.categoriesWrap}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catScroll}>
-          {CATEGORIES.map(cat => (
-            <TouchableOpacity
-              key={cat}
-              onPress={() => setSelectedCategory(cat)}
-              style={[
-                styles.catPill,
-                selectedCategory === cat && styles.catPillActive,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.catPillText,
-                  selectedCategory === cat && styles.catPillTextActive,
-                ]}
-              >
-                {cat}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </View>
-
-      {/* ── Products Grid ── */}
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        <View style={styles.productsGrid}>
-          {filteredProducts.map(product => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              onQuickAdd={handleQuickAdd}
-            />
-          ))}
-        </View>
-
-        {filteredProducts.length === 0 && (
-          <View style={styles.emptyState}>
-            <Text style={styles.emptyEmoji}>✦</Text>
-            <Text style={styles.emptyTitle}>NO PIECES FOUND</Text>
-            <Text style={styles.emptySub}>Try adjusting your filters.</Text>
-          </View>
+  const header = (
+    <View>
+      <View style={s.searchWrap}>
+        <Feather name="search" size={17} color={COLORS.textMuted} />
+        <TextInput
+          ref={searchRef}
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search tees, hoodies, denim…"
+          placeholderTextColor={COLORS.textLight}
+          style={s.search}
+          returnKeyType="search"
+          accessibilityLabel="Search products"
+          autoCorrect={false}
+        />
+        {!!query && (
+          <Pressable onPress={() => setQuery('')} hitSlop={10} accessibilityLabel="Clear search">
+            <Feather name="x" size={17} color={COLORS.textMuted} />
+          </Pressable>
         )}
+      </View>
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
+        <Chip label="All" active={!category} onPress={() => setCategory('')} />
+        {(cats.data?.categories ?? []).map(c => (
+          <Chip key={c._id} label={c.name} active={category === c.slug} onPress={() => setCategory(c.slug)} />
+        ))}
       </ScrollView>
-    </SafeAreaView>
+
+      <View style={s.toolbar}>
+        <T variant="small" accessibilityLiveRegion="polite">
+          {loading ? 'Loading…' : `${total} ${total === 1 ? 'item' : 'items'}${currentCat ? ` in ${currentCat.name}` : ''}`}
+        </T>
+        <Pressable
+          onPress={() => {
+            setDraft(filters);
+            setSheet(true);
+          }}
+          style={s.filterBtn}
+          accessibilityRole="button"
+          accessibilityLabel={`Filter and sort${activeCount ? `, ${activeCount} active` : ''}`}
+        >
+          <Feather name="sliders" size={15} color={COLORS.textPrimary} />
+          <Text style={s.filterText}>Filter & sort{activeCount ? ` (${activeCount})` : ''}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: COLORS.bgSecondary }}>
+      <AppHeader onSearch={() => searchRef.current?.focus()} />
+      <View style={{ flex: 1, width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', backgroundColor: '#fff' }}>
+        {error && !items.length ? (
+          <>
+            {header}
+            <ErrorState message={error} onRetry={() => load(1)} />
+          </>
+        ) : (
+          <FlatList
+            key={columns}
+            data={loading ? [] : items}
+            keyExtractor={p => p._id}
+            numColumns={columns}
+            ListHeaderComponent={header}
+            columnWrapperStyle={{ gap: GAP, paddingHorizontal: GUTTER }}
+            contentContainerStyle={{ paddingBottom: 40, rowGap: 22 }}
+            renderItem={({ item }) => <ProductCard product={item} width={cardWidth} onQuickAdd={setQuick} />}
+            onEndReachedThreshold={0.4}
+            onEndReached={() => {
+              if (!loading && !moreLoading && page < pages) load(page + 1);
+            }}
+            ListEmptyComponent={
+              loading ? (
+                <ProductGridSkeleton width={cardWidth} count={columns * 3} />
+              ) : (
+                <EmptyState
+                  icon="search"
+                  title="No matches"
+                  body={debounced ? `Nothing found for "${debounced}". Try a different word or clear the filters.` : 'No products match these filters.'}
+                  action="Clear filters"
+                  onAction={() => {
+                    setFilters(DEFAULTS);
+                    setQuery('');
+                    setCategory('');
+                  }}
+                />
+              )
+            }
+            ListFooterComponent={moreLoading ? <ActivityIndicator style={{ marginTop: 20 }} color={COLORS.textPrimary} /> : null}
+          />
+        )}
+      </View>
+
+      <Sheet
+        visible={sheet}
+        onClose={() => setSheet(false)}
+        title="Filter & sort"
+        footer={
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button label="Reset" kind="secondary" onPress={() => setDraft(DEFAULTS)} style={{ flex: 1 }} />
+            <Button
+              label="Show results"
+              onPress={() => {
+                setFilters(draft);
+                setSheet(false);
+              }}
+              style={{ flex: 2 }}
+            />
+          </View>
+        }
+      >
+        <FilterGroup title="Sort by">
+          {SORTS.map(o => (
+            <Chip key={o.id} label={o.label} active={draft.sort === o.id} onPress={() => setDraft({ ...draft, sort: o.id })} />
+          ))}
+        </FilterGroup>
+        <FilterGroup title="For">
+          {GENDERS.map(o => (
+            <Chip key={o.id || 'all'} label={o.label} active={draft.gender === o.id} onPress={() => setDraft({ ...draft, gender: o.id })} />
+          ))}
+        </FilterGroup>
+        <FilterGroup title="Size">
+          {SIZES.map(sz => (
+            <Chip key={sz} label={sz} active={draft.size === sz} onPress={() => setDraft({ ...draft, size: draft.size === sz ? '' : sz })} />
+          ))}
+        </FilterGroup>
+        <FilterGroup title="Price">
+          {PRICES.map(o => (
+            <Chip key={o.id || 'any'} label={o.label} active={draft.price === o.id} onPress={() => setDraft({ ...draft, price: o.id })} />
+          ))}
+        </FilterGroup>
+        <FilterGroup title="Availability">
+          <Chip label="In stock only" active={draft.inStock} onPress={() => setDraft({ ...draft, inStock: !draft.inStock })} />
+        </FilterGroup>
+      </Sheet>
+
+      <QuickAddSheet product={quick} onClose={() => setQuick(null)} />
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  header: {
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#1A1A1A',
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#111111',
-    letterSpacing: 2.5,
-    fontFamily: 'System',
-  },
-  titleGold: {
-    color: '#D71920',
-  },
-  subTitle: {
-    fontSize: 9.5,
-    color: '#8A8580',
-    letterSpacing: 0.8,
-    marginTop: 3,
-  },
-  filterBar: {
+function FilterGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={{ paddingVertical: 16, gap: 10 }}>
+      <T variant="label">{title}</T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{children}</View>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  searchWrap: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    backgroundColor: '#F7F7F7',
-    borderBottomWidth: 1,
-    borderBottomColor: '#1A1A1A',
-  },
-  segmentedControl: {
-    flexDirection: 'row',
-    backgroundColor: '#141414',
-    borderWidth: 1,
-    borderColor: '#262626',
-    borderRadius: RADIUS.sm,
-    padding: 2,
-  },
-  segmentBtn: {
-    paddingVertical: 5,
-    paddingHorizontal: 12,
-    borderRadius: 2,
-  },
-  segmentBtnActive: {
-    backgroundColor: '#D71920',
-  },
-  segmentText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#737373',
-    letterSpacing: 0.8,
-  },
-  segmentTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '900',
-  },
-  funnelPills: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  funnelPill: {
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-    backgroundColor: '#121212',
-    borderWidth: 1,
-    borderColor: '#262626',
-    borderRadius: RADIUS.sm,
-  },
-  funnelPillActive: {
-    backgroundColor: 'rgba(212, 175, 55, 0.15)',
-    borderColor: '#D71920',
-  },
-  funnelPillText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#8A8580',
-    letterSpacing: 0.5,
-  },
-  funnelPillTextActive: {
-    color: '#D71920',
-    fontWeight: '900',
-  },
-  categoriesWrap: {
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#1A1A1A',
-    paddingVertical: 10,
-  },
-  catScroll: {
-    paddingHorizontal: 16,
-    gap: 8,
-  },
-  catPill: {
-    paddingVertical: 6,
+    gap: 10,
+    margin: GUTTER,
+    marginBottom: 10,
     paddingHorizontal: 14,
-    backgroundColor: '#111111',
-    borderWidth: 1,
-    borderColor: '#222222',
-    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.bgSecondary,
+    minHeight: 48,
   },
-  catPillActive: {
-    backgroundColor: '#D71920',
-    borderColor: '#D71920',
-  },
-  catPillText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#A3A3A3',
-    letterSpacing: 0.5,
-  },
-  catPillTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '900',
-  },
-  scrollContent: {
-    paddingTop: 16,
-    paddingBottom: 40,
-  },
-  productsGrid: {
+  search: { flex: 1, fontFamily: TYPE.body, fontSize: 15, color: COLORS.textPrimary, paddingVertical: 12 },
+  chips: { gap: 8, paddingHorizontal: GUTTER, paddingBottom: 4 },
+  toolbar: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: 16,
-    justifyContent: 'space-between',
-  },
-  emptyState: {
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 60,
+    justifyContent: 'space-between',
+    paddingHorizontal: GUTTER,
+    paddingVertical: 14,
   },
-  emptyEmoji: {
-    fontSize: 48,
-    marginBottom: 12,
-    opacity: 0.4,
-  },
-  emptyTitle: {
-    fontFamily: 'System',
-    fontSize: 16,
-    fontWeight: '900',
-    color: '#111111',
-    letterSpacing: 1.5,
-  },
-  emptySub: {
-    fontSize: 12,
-    color: '#737373',
-    marginTop: 4,
-  },
+  filterBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 12, borderWidth: 1, borderColor: COLORS.border },
+  filterText: { fontFamily: TYPE.bodyMedium, fontSize: 13, color: COLORS.textPrimary },
 });

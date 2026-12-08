@@ -30,7 +30,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { CartService } from '../services/cart';
+import { useCart } from '../context/CartContext';
+import { useSession } from '../context/SessionContext';
+import { useToast } from '../context/ToastContext';
+import { api, errorMessage } from '../lib/api';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../constants/theme';
 
 const { width: W, height: H } = Dimensions.get('window');
@@ -41,10 +44,9 @@ const CANVAS_H = CANVAS_W * 1.2;
 const GARMENT_IMAGES: Record<string,string> = {
   tee: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=900&q=85',
   hoodie: 'https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=900&q=85',
-  jacket: 'https://images.unsplash.com/photo-1551537482-f2075a1d41f2?w=900&q=85',
-  jogger: 'https://images.unsplash.com/photo-1542272604-787c3835535d?w=900&q=85',
+  jacket: 'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=900&q=85',
+  jogger: 'https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?w=900&q=85',
   cap: 'https://images.unsplash.com/photo-1521369909029-2afed882baee?w=900&q=85',
-  tote: 'https://images.unsplash.com/photo-1590874103328-eac38a683ce7?w=900&q=85',
 };
 
 const GARMENT_TYPES = [
@@ -53,7 +55,6 @@ const GARMENT_TYPES = [
   { id: 'jacket', label: 'JACKET', emoji: '🥻', price: 3499 },
   { id: 'jogger', label: 'JOGGER', emoji: '👖', price: 1999 },
   { id: 'cap', label: 'CAP', emoji: '🧢', price: 799 },
-  { id: 'tote', label: 'TOTE', emoji: '👜', price: 699 },
 ];
 
 // ─── Fabric Color Swatches ────────────────────────────────────
@@ -137,6 +138,10 @@ interface GraphicLayer {
 
 export default function StudioScreen() {
   const router = useRouter();
+  const { user } = useSession();
+  const { addCustom } = useCart();
+  const toast = useToast();
+  const [saving, setSaving] = useState(false);
 
   // ── Core State ──
   const [garmentType, setGarmentType] = useState(GARMENT_TYPES[0]);
@@ -149,7 +154,7 @@ export default function StudioScreen() {
   // ── Layer State ──
   const [textLayers, setTextLayers] = useState<TextLayer[]>([
     { id: 'l1', text: 'CODED FIT', color: '#111111', fontId: 'serif', size: 22, x: 0.5, y: 0.35, face: 'front' },
-    { id: 'l2', text: '[BLR-ATELIER]', color: '#D71920', fontId: 'mono', size: 10, x: 0.5, y: 0.44, face: 'front' },
+    { id: 'l2', text: '[BLR-ATELIER]', color: '#6B6B67', fontId: 'mono', size: 10, x: 0.5, y: 0.44, face: 'front' },
   ]);
   const [graphicLayers, setGraphicLayers] = useState<GraphicLayer[]>([]);
   const [selectedLayer, setSelectedLayer] = useState<string | null>(null);
@@ -312,7 +317,7 @@ export default function StudioScreen() {
                 left: layer.x * CANVAS_W - 60,
                 top: layer.y * CANVAS_H - 20,
                 borderWidth: isSelected ? 1 : 0,
-                borderColor: '#D71920',
+                borderColor: COLORS.textPrimary,
                 borderStyle: 'dashed',
               },
             ]}
@@ -343,7 +348,7 @@ export default function StudioScreen() {
                 left: layer.x * CANVAS_W - 30,
                 top: layer.y * CANVAS_H - 30,
                 borderWidth: isSelected ? 1 : 0,
-                borderColor: '#D71920',
+                borderColor: COLORS.textPrimary,
                 borderStyle: 'dashed',
               },
             ]}
@@ -389,30 +394,65 @@ export default function StudioScreen() {
     setShowGraphicModal(false);
   };
 
-  // ── Add to Cart ───────────────────────────────────────────────
+  // ── Save + add to bag ──
+  // The design is saved to the account (/outfits); the server picks the blank
+  // base product for this garment type and prices the line from its own data.
+  const saveDesign = async () => {
+    const res = await api.post<{ outfit: { _id: string; baseProduct: { _id: string } } }>('/outfits', {
+      source: 'design-studio',
+      studioType: garmentType.id,
+      title: `Custom ${garmentType.label.toLowerCase()} in ${fabricColor.label}`,
+      color: fabricColor.label,
+      colorHex: fabricColor.hex,
+      size: selectedSize,
+      design: {
+        text: textLayers.map(({ text, color, fontId, size, x, y, face }) => ({ text, color, fontId, size, x, y, face })),
+        graphics: graphicLayers.map(({ graphicId, symbol, color, size, x, y, face }) => ({ graphicId, symbol, color, size, x, y, face })),
+      },
+    });
+    return res.outfit;
+  };
+
+  const requireUser = () => {
+    if (user) return true;
+    router.push({ pathname: '/login', params: { next: '/design-studio' } });
+    return false;
+  };
+
+  const handleSave = async () => {
+    if (!requireUser()) return;
+    setSaving(true);
+    try {
+      await saveDesign();
+      toast.show('Design saved', { action: { label: 'My designs', onPress: () => router.push('/designs') } });
+    } catch (e) {
+      toast.show(errorMessage(e), { tone: 'error' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleAddToCart = async () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    const customProduct = {
-      id: `custom-${garmentType.id}-${Date.now()}`,
-      name: `Custom ${garmentType.label} — ${fabricColor.label}`,
-      category: 'T-Shirts' as const,
-      price: garmentType.price + (textLayers.length * 150) + (graphicLayers.length * 100),
-      mrp: garmentType.price * 1.5,
-      badge: 'BESPOKE OPTION' as const,
-      fabric: '280 GSM GOTS Organic Cotton',
-      dispatch: 'Ships in 5–7 Days',
-      stockLeft: 99,
-      hypeRating: 100,
-      sizes: SIZES,
-      outOfStock: [],
-      funnel: 'custom-made' as const,
-      gender: 'unisex' as const,
-      images: [],
-      description: `Bespoke ${garmentType.label} in ${fabricColor.label}. ${textLayers.length} text layers + ${graphicLayers.length} graphic layers. Designed in CODED FIT Design Studio.`,
-    };
-    await CartService.addItem(customProduct, selectedSize, qty);
-    setAddedToCart(true);
-    setTimeout(() => setAddedToCart(false), 2500);
+    if (!requireUser()) return;
+    setSaving(true);
+    try {
+      const outfit = await saveDesign();
+      await addCustom({
+        productId: outfit.baseProduct._id,
+        size: selectedSize,
+        color: fabricColor.label,
+        qty,
+        custom: { outfitId: outfit._id },
+      });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      setAddedToCart(true);
+      setTimeout(() => setAddedToCart(false), 2500);
+      toast.show('Added to your bag', { action: { label: 'View bag', onPress: () => router.push('/cart') } });
+    } catch (e) {
+      toast.show(errorMessage(e), { tone: 'error' });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -423,7 +463,7 @@ export default function StudioScreen() {
           <Text style={styles.headerEye}>CODED FIT [BLR-ATELIER]</Text>
           <Text style={styles.headerTitle}>DESIGN STUDIO</Text>
         </View>
-        <TouchableOpacity onPress={() => router.push('/(tabs)/cart')} style={styles.cartBtn}>
+        <TouchableOpacity onPress={() => router.push('/cart')} style={styles.cartBtn}>
           <Text style={styles.cartBtnText}>BAG</Text>
         </TouchableOpacity>
       </View>
@@ -441,7 +481,7 @@ export default function StudioScreen() {
               <Text style={[styles.typeLabel, garmentType.id === gt.id && styles.typeLabelActive]}>
                 {gt.label}
               </Text>
-              <Text style={styles.typePrice}>₹{gt.price.toLocaleString()}</Text>
+              <Text style={[styles.typePrice, garmentType.id === gt.id && { color: 'rgba(255,255,255,0.7)' }]}>₹{gt.price.toLocaleString()}</Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
@@ -628,15 +668,22 @@ export default function StudioScreen() {
               Base ₹{garmentType.price.toLocaleString()} + {textLayers.length} text + {graphicLayers.length} graphic layers
             </Text>
           </View>
-          <TouchableOpacity
-            style={[styles.addToCartBtn, addedToCart && styles.addedBtn]}
-            onPress={handleAddToCart}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.addToCartText}>
-              {addedToCart ? 'ADDED ✓' : 'ADD TO BAG'}
-            </Text>
-          </TouchableOpacity>
+          <View style={{ gap: 8 }}>
+            <TouchableOpacity
+              style={[styles.addToCartBtn, addedToCart && styles.addedBtn, saving && { opacity: 0.5 }]}
+              onPress={handleAddToCart}
+              disabled={saving}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+            >
+              <Text style={styles.addToCartText}>
+                {addedToCart ? 'ADDED' : saving ? 'SAVING…' : 'ADD TO BAG'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={handleSave} disabled={saving} accessibilityRole="button" style={{ alignItems: 'center', paddingVertical: 6 }}>
+              <Text style={{ textDecorationLine: 'underline', color: COLORS.textPrimary }}>Save design</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         <View style={{ height: 40 }} />
@@ -792,7 +839,7 @@ const styles = StyleSheet.create({
   typeChip: { paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card, marginRight: 8 },
   typeChipActive: { borderColor: COLORS.textPrimary, backgroundColor: COLORS.textPrimary },
   typeLabel: { fontSize: 11, fontWeight: '900', color: COLORS.textSecondary, letterSpacing: 1 },
-  typeLabelActive: { color: '#111111' },
+  typeLabelActive: { color: '#FFFFFF' },
   typePrice: { fontSize: 9, color: COLORS.textMuted, fontWeight: '600', marginTop: 2 },
 
   // Canvas
@@ -801,7 +848,7 @@ const styles = StyleSheet.create({
   faceBtn: { paddingHorizontal: 24, paddingVertical: 8 },
   faceBtnActive: { backgroundColor: COLORS.textPrimary },
   faceBtnText: { fontSize: 11, fontWeight: '900', color: COLORS.textMuted, letterSpacing: 2 },
-  faceBtnTextActive: { color: '#111111' },
+  faceBtnTextActive: { color: '#FFFFFF' },
 
   canvas: {
     width: CANVAS_W,
@@ -869,7 +916,7 @@ const styles = StyleSheet.create({
   toolTab: { flex: 1, paddingVertical: 10, alignItems: 'center' },
   toolTabActive: { backgroundColor: COLORS.textPrimary },
   toolTabText: { fontSize: 9, fontWeight: '900', color: COLORS.textMuted, letterSpacing: 1 },
-  toolTabTextActive: { color: '#111111' },
+  toolTabTextActive: { color: '#FFFFFF' },
 
   // Panels
   panel: { marginHorizontal: 16, marginTop: 16, padding: 16, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
@@ -898,7 +945,7 @@ const styles = StyleSheet.create({
   sizeChip: { width: 52, height: 52, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center' },
   sizeChipActive: { backgroundColor: COLORS.textPrimary, borderColor: COLORS.textPrimary },
   sizeChipText: { fontSize: 13, fontWeight: '900', color: COLORS.textSecondary },
-  sizeChipTextActive: { color: '#111111' },
+  sizeChipTextActive: { color: '#FFFFFF' },
 
   // Qty
   qtyRow: { flexDirection: 'row', alignItems: 'center', gap: 20, marginTop: 12 },
@@ -913,7 +960,7 @@ const styles = StyleSheet.create({
   priceSub: { fontSize: 9, color: COLORS.textMuted, marginTop: 2 },
   addToCartBtn: { backgroundColor: COLORS.textPrimary, paddingHorizontal: 20, paddingVertical: 16 },
   addedBtn: { backgroundColor: COLORS.success },
-  addToCartText: { fontSize: 11, fontWeight: '900', color: '#111111', letterSpacing: 2 },
+  addToCartText: { fontSize: 11, fontWeight: '900', color: '#FFFFFF', letterSpacing: 2 },
 
   // Modals
   modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.6)' },
@@ -936,14 +983,14 @@ const styles = StyleSheet.create({
   modalCancel: { flex: 1, borderWidth: 1, borderColor: COLORS.border, paddingVertical: 14, alignItems: 'center' },
   modalCancelText: { fontSize: 11, fontWeight: '900', color: COLORS.textSecondary, letterSpacing: 2 },
   modalConfirm: { flex: 2, backgroundColor: COLORS.textPrimary, paddingVertical: 14, alignItems: 'center' },
-  modalConfirmText: { fontSize: 11, fontWeight: '900', color: '#111111', letterSpacing: 2 },
+  modalConfirmText: { fontSize: 11, fontWeight: '900', color: '#FFFFFF', letterSpacing: 2 },
 
   // Graphic modal
   packTabs: { flexDirection: 'row', borderWidth: 1, borderColor: COLORS.border, marginBottom: 12 },
   packTab: { flex: 1, paddingVertical: 8, alignItems: 'center' },
   packTabActive: { backgroundColor: COLORS.textPrimary },
   packTabText: { fontSize: 10, fontWeight: '900', color: COLORS.textMuted, letterSpacing: 1 },
-  packTabTextActive: { color: '#111111' },
+  packTabTextActive: { color: '#FFFFFF' },
   graphicsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 16 },
   graphicTile: { width: (W - 80) / 4, aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: COLORS.border },
   graphicTileSymbol: { fontSize: 22, fontWeight: '900' },

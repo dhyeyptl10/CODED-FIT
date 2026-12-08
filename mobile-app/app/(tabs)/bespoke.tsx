@@ -1,560 +1,458 @@
 /**
- * CODED FIT — Bespoke Studio (touch-first 7-step flow)
- * Garment → Fabric → Colour → Fit → Measure → Preview → Try-On
- * Prices mirror the web bespoke catalogue (base + fabric atelier surcharge).
+ * Customise — made-to-measure flow backed by the API.
+ * Piece (customisable products) → Fabric (/fabrics) → Colour & fit →
+ * Measurements (the account's body profile) → Review → add to bag.
+ * The server prices the line (product price + fabric surcharge + monogram);
+ * the figure shown here is an estimate from the same inputs.
  */
-import React, { useState, useMemo } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  Image,
-  TouchableOpacity,
-  StyleSheet,
-  Dimensions,
-  Alert,
-} from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useLocalSearchParams } from 'expo-router';
-import * as Haptics from 'expo-haptics';
-import { PRODUCTS, Product } from '../../services/products';
-import { CartService } from '../../services/cart';
-import { saveMeasurements } from '../../services/orders';
-import { COLORS, RADIUS } from '../../constants/theme';
+import { Image } from 'expo-image';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { AppHeader } from '../../components/AppHeader';
+import { Button, Chip, Field, T, Tap } from '../../components/ui/primitives';
+import { EmptyState, ErrorState, Skeleton } from '../../components/ui/states';
+import { COLORS, TYPE } from '../../constants/theme';
+import { api, errorMessage, mediaUrl } from '../../lib/api';
+import { inr } from '../../lib/format';
+import { GUTTER, MAX_WIDTH } from '../../lib/layout';
+import { useApi } from '../../lib/useApi';
+import type { Fabric, FitProfile, Paged, Product } from '../../lib/types';
+import { useSession } from '../../context/SessionContext';
+import { useCart } from '../../context/CartContext';
+import { useToast } from '../../context/ToastContext';
 
-const { width: W } = Dimensions.get('window');
-
-interface BespokeGarment {
-  id: string;
-  name: string;
-  blurb: string;
-  productId: string;
-  vtoCategory: string;
-}
-
-const GARMENTS: BespokeGarment[] = [
-  { id: 'tee', name: 'Classic T-Shirt', blurb: 'Clean everyday block', productId: 'm1', vtoCategory: 'Tops' },
-  { id: 'oversized', name: 'Oversized Hoodie', blurb: 'Boxy volume, heavy drape', productId: 'u1', vtoCategory: 'Tops' },
-  { id: 'hoodie', name: 'Heavy Hoodie', blurb: 'Double-lined winter weight', productId: 'm4', vtoCategory: 'Tops' },
-  { id: 'shirt', name: 'Camp Shirt', blurb: 'Breezy structured collar', productId: 'u2', vtoCategory: 'Tops' },
-  { id: 'pants', name: 'Cargo Pants', blurb: 'Relaxed utility taper', productId: 'm2', vtoCategory: 'Bottoms' },
-];
-
-const FABRICS = [
-  { id: 'gots_cotton', name: 'GOTS Organic Cotton', desc: '280 GSM · soft everyday', add: 0 },
-  { id: 'french_terry', name: 'Heavy French Terry', desc: '450 GSM · structured', add: 800 },
-  { id: 'selvedge_denim', name: 'Selvedge Denim', desc: '14.5oz Okayama · rigid', add: 1200 },
-  { id: 'italian_linen', name: 'Italian Linen', desc: '210 GSM · breathable', add: 1500 },
-  { id: 'tencel_blend', name: 'TENCEL Blend', desc: '240 GSM · fluid drape', add: 1000 },
-];
-
-const COLOURS = [
-  { name: 'Obsidian', hex: '#111215' },
-  { name: 'Chalk', hex: '#F4F3EE' },
-  { name: 'Olive', hex: '#3B4237' },
-  { name: 'Navy', hex: '#1B2232' },
-  { name: 'Crimson', hex: '#D71920' },
-  { name: 'Sand', hex: '#D4C5B5' },
-  { name: 'Sky', hex: '#75C8EE' },
-  { name: 'Forest', hex: '#324D3D' },
-];
-
+const STEPS = ['Piece', 'Fabric', 'Colour and fit', 'Measurements', 'Review'];
 const FITS = [
-  { id: 'slim', name: 'SLIM', desc: 'Close through chest and waist' },
-  { id: 'regular', name: 'REGULAR', desc: 'Balanced, true to size' },
-  { id: 'relaxed', name: 'RELAXED', desc: 'Room to move, soft drape' },
-  { id: 'oversized', name: 'OVERSIZED', desc: 'Dropped, boxy volume' },
+  { id: 'slim', name: 'Slim', desc: 'Close through chest and waist' },
+  { id: 'regular', name: 'Regular', desc: 'Balanced, true to size' },
+  { id: 'relaxed', name: 'Relaxed', desc: 'Room to move, soft drape' },
+  { id: 'oversized', name: 'Oversized', desc: 'Dropped shoulder, boxy' },
+];
+const MONOGRAM_PRICE = 299;
+const MEASURES: { key: keyof FitProfile; label: string; unit: string; min: number; max: number }[] = [
+  { key: 'heightCm', label: 'Height', unit: 'cm', min: 120, max: 230 },
+  { key: 'weightKg', label: 'Weight', unit: 'kg', min: 35, max: 200 },
+  { key: 'chestIn', label: 'Chest', unit: 'in', min: 25, max: 65 },
+  { key: 'waistIn', label: 'Waist', unit: 'in', min: 20, max: 60 },
+  { key: 'hipIn', label: 'Hips', unit: 'in', min: 25, max: 65 },
 ];
 
-const STEPS = ['Garment', 'Fabric', 'Colour', 'Fit', 'Measure', 'Preview', 'Try-On'];
-
-function Stepper({
-  label,
-  value,
-  unit,
-  onMinus,
-  onPlus,
-}: {
-  label: string;
-  value: number;
-  unit: string;
-  onMinus: () => void;
-  onPlus: () => void;
-}) {
-  return (
-    <View style={styles.measureCard}>
-      <Text style={styles.measureLabel}>{label}</Text>
-      <Text style={styles.measureVal}>
-        {value}
-        <Text style={styles.measureUnit}> {unit}</Text>
-      </Text>
-      <View style={styles.stepRow}>
-        <TouchableOpacity onPress={onMinus} style={styles.stepBtn} hitSlop={8}>
-          <Text style={styles.stepBtnText}>−</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={onPlus} style={styles.stepBtn} hitSlop={8}>
-          <Text style={styles.stepBtnText}>＋</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-}
-
-export default function BespokeScreen() {
+export default function CustomiseScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ productId?: string }>();
+  const { user } = useSession();
+  const { addCustom } = useCart();
+  const toast = useToast();
 
-  const initialGarment = useMemo(() => {
-    if (params.productId) {
-      const hit = GARMENTS.find(g => g.productId === params.productId);
-      if (hit) return hit;
-    }
-    return GARMENTS[0];
-  }, []);
+  const products = useApi(() => api.get<Paged<Product>>('/products', { customizable: true, limit: 24 }), []);
+  const fabrics = useApi(() => api.get<{ fabrics: Fabric[] }>('/fabrics'), []);
 
   const [step, setStep] = useState(0);
-  const [garment, setGarment] = useState<BespokeGarment>(initialGarment);
-  const [fabric, setFabric] = useState(FABRICS[0]);
-  const [colour, setColour] = useState(COLOURS[0]);
-  const [fit, setFit] = useState(FITS[1]);
-  const [heightCm, setHeightCm] = useState(172);
-  const [weightKg, setWeightKg] = useState(70);
-  const [chestIn, setChestIn] = useState(40);
-  const [waistIn, setWaistIn] = useState(32);
-  const [hipIn, setHipIn] = useState(38);
-  const [added, setAdded] = useState(false);
+  const [productId, setProductId] = useState<string | null>(params.productId ?? null);
+  const [fabricId, setFabricId] = useState<string | null>(null);
+  const [color, setColor] = useState<string | null>(null);
+  const [fit, setFit] = useState('regular');
+  const [size, setSize] = useState<string | null>(null);
+  const [monogram, setMonogram] = useState('');
+  const [notes, setNotes] = useState('');
+  const [measures, setMeasures] = useState<Record<string, string>>({});
+  const [measureErrors, setMeasureErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
 
-  const product: Product | undefined = PRODUCTS.find(p => p.id === garment.productId) ?? PRODUCTS[0];
-  const total = (product?.price ?? 0) + fabric.add;
-  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-  const tap = () => {
-    try {
-      Haptics.selectionAsync();
-    } catch (_) {}
+  const list = products.data?.items ?? [];
+  const product = list.find(p => p._id === productId) ?? null;
+  const fabricList = fabrics.data?.fabrics ?? [];
+  const fabric = fabricList.find(f => f._id === fabricId) ?? null;
+
+  // Default the first piece and fabric once data arrives.
+  useEffect(() => {
+    if (!productId && list.length) setProductId(list[0]._id);
+  }, [list, productId]);
+  useEffect(() => {
+    const first = fabricList.find(f => f.inStock);
+    if (!fabricId && first) setFabricId(first._id);
+  }, [fabricList, fabricId]);
+  useEffect(() => {
+    if (product) {
+      setColor(c => (c && product.colors.some(x => x.name === c) ? c : product.colors[0]?.name ?? null));
+      setSize(s => (s && product.sizes.includes(s) ? s : null));
+    }
+  }, [product]);
+
+  // Prefill measurements from the saved body profile.
+  useEffect(() => {
+    if (!user) return;
+    api
+      .get<{ fitProfile: FitProfile | null }>('/fit-profile')
+      .then(res => {
+        const fp = res.fitProfile;
+        if (!fp) return;
+        const v: Record<string, string> = {};
+        MEASURES.forEach(m => {
+          const n = fp[m.key];
+          if (n !== undefined && n !== null) v[m.key] = String(n);
+        });
+        setMeasures(prev => ({ ...v, ...prev }));
+        if (fp.recommendedSize) setSize(s => s ?? fp.recommendedSize ?? null);
+      })
+      .catch(() => {});
+  }, [user]);
+
+  const estimate = useMemo(() => {
+    if (!product) return 0;
+    return product.price + (fabric?.priceAdd ?? 0) + (monogram.trim() ? MONOGRAM_PRICE : 0);
+  }, [product, fabric, monogram]);
+
+  const validateMeasures = () => {
+    const e: Record<string, string> = {};
+    MEASURES.forEach(m => {
+      const n = Number(measures[m.key]);
+      if (!measures[m.key]) e[m.key] = 'Required';
+      else if (!Number.isFinite(n) || n < m.min || n > m.max) e[m.key] = `Between ${m.min} and ${m.max} ${m.unit}`;
+    });
+    setMeasureErrors(e);
+    return Object.keys(e).length === 0;
   };
 
+  const canNext =
+    (step === 0 && !!product) ||
+    (step === 1 && !!fabric) ||
+    (step === 2 && !!color && !!size) ||
+    step === 3;
+
   const next = async () => {
-    tap();
-    if (step === 4) {
-      await saveMeasurements({ heightCm, weightKg, chestIn, waistIn, hipIn });
+    if (step === 3) {
+      if (!validateMeasures()) return;
+      if (user) {
+        // Keep the account's body profile in step with what was entered here.
+        const body: Record<string, number> = {};
+        MEASURES.forEach(m => (body[m.key] = Number(measures[m.key])));
+        api.post('/fit-profile', body).catch(() => {});
+      }
     }
     setStep(s => Math.min(STEPS.length - 1, s + 1));
   };
-  const back = () => {
-    tap();
-    setStep(s => Math.max(0, s - 1));
-  };
 
-  const handleAddToBag = async () => {
-    if (!product) return;
+  const addToBag = async () => {
+    if (!product || !fabric || !size) return;
+    if (!user) {
+      router.push({ pathname: '/login', params: { next: '/bespoke' } });
+      return;
+    }
+    setBusy(true);
     try {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch (_) {}
-    await CartService.addItem(
-      product,
-      'M',
-      1,
-      colour.name,
-      { heightCm, weightKg, chest: chestIn, waist: waistIn }
-    );
-    await saveMeasurements({ heightCm, weightKg, chestIn, waistIn, hipIn });
-    setAdded(true);
-    setTimeout(() => setAdded(false), 2500);
+      const measurements: Record<string, number> = {};
+      MEASURES.forEach(m => (measurements[m.key] = Number(measures[m.key])));
+      await addCustom({
+        productId: product._id,
+        size,
+        color: color ?? undefined,
+        custom: {
+          title: `Made to measure ${product.name}`,
+          fabricId: fabric._id,
+          fabricName: fabric.name,
+          fit,
+          monogram: monogram.trim() || undefined,
+          notes: notes.trim() || undefined,
+          measurements,
+          previewImage: product.images[0],
+        },
+      });
+      toast.show('Added to your bag', { action: { label: 'View bag', onPress: () => router.push('/cart') } });
+    } catch (e) {
+      toast.show(errorMessage(e), { tone: 'error' });
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const openTryOn = () => {
-    tap();
-    router.push({
-      pathname: '/(tabs)/tryon',
-      params: {
-        heightCm: String(heightCm),
-        weightKg: String(weightKg),
-        chestIn: String(chestIn),
-        waistIn: String(waistIn),
-        hipIn: String(hipIn),
-        vtoCategory: garment.vtoCategory,
-      },
-    } as any);
+  const saveDesign = async () => {
+    if (!product || !fabric || !size) return;
+    if (!user) {
+      router.push({ pathname: '/login', params: { next: '/bespoke' } });
+      return;
+    }
+    setBusy(true);
+    try {
+      const measurements: Record<string, number> = {};
+      MEASURES.forEach(m => (measurements[m.key] = Number(measures[m.key])));
+      await api.post('/outfits', {
+        source: 'bespoke',
+        productId: product._id,
+        title: `Made to measure ${product.name}`,
+        size,
+        color: color ?? undefined,
+        fabricId: fabric._id,
+        fit,
+        monogram: monogram.trim() || undefined,
+        notes: notes.trim() || undefined,
+        measurements,
+      });
+      toast.show('Design saved', { action: { label: 'My designs', onPress: () => router.push('/designs') } });
+    } catch (e) {
+      toast.show(errorMessage(e), { tone: 'error' });
+    } finally {
+      setBusy(false);
+    }
   };
+
+  const loading = products.loading || fabrics.loading;
+  const loadError = products.error || fabrics.error;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.eye}>CODED FIT · BESPOKE STUDIO</Text>
-          <Text style={styles.title}>MAKE IT YOURS</Text>
+    <SafeAreaView style={s.safe} edges={['top']}>
+      <AppHeader />
+      <ScrollView contentContainerStyle={s.scroll}>
+        <View style={s.wrap}>
+          <T variant="display" style={{ marginTop: 8 }}>Made to measure</T>
+          <T variant="body" style={s.lead}>
+            Choose a piece, a cloth and your fit. We cut it to your measurements.
+          </T>
+
+          <View style={s.progress}>
+            {STEPS.map((label, i) => (
+              <Tap key={label} haptic={false} onPress={() => i < step && setStep(i)} style={s.progressItem} accessibilityLabel={`Step ${i + 1}: ${label}`}>
+                <View style={[s.bar, i <= step && s.barOn]} />
+                <T variant="caption" style={[s.progressLabel, i === step && s.progressLabelOn]} numberOfLines={1}>
+                  {label}
+                </T>
+              </Tap>
+            ))}
+          </View>
+
+          {loading ? (
+            <View style={{ gap: 12 }}>
+              <Skeleton style={{ height: 96 }} />
+              <Skeleton style={{ height: 96 }} />
+              <Skeleton style={{ height: 96 }} />
+            </View>
+          ) : loadError ? (
+            <ErrorState message={loadError} onRetry={() => { products.reload(); fabrics.reload(); }} />
+          ) : list.length === 0 ? (
+            <EmptyState icon="scissors" title="No pieces to customise yet" body="Check back soon, or browse the shop." action="Go to shop" onAction={() => router.push('/shop')} />
+          ) : (
+            <>
+              {step === 0 && (
+                <View style={{ gap: 10 }}>
+                  {list.map(p => (
+                    <OptionRow key={p._id} selected={p._id === productId} onPress={() => setProductId(p._id)}>
+                      <Image source={{ uri: mediaUrl(p.images[0]) }} style={s.thumb} contentFit="cover" />
+                      <View style={{ flex: 1 }}>
+                        <T variant="bodyStrong">{p.name}</T>
+                        <T variant="small" style={{ color: COLORS.textSecondary }} numberOfLines={2}>{p.description}</T>
+                        <T variant="small" style={{ marginTop: 4 }}>From {inr(p.price)}</T>
+                      </View>
+                    </OptionRow>
+                  ))}
+                </View>
+              )}
+
+              {step === 1 && (
+                <View style={{ gap: 10 }}>
+                  {fabricList.map(f => (
+                    <OptionRow key={f._id} selected={f._id === fabricId} disabled={!f.inStock} onPress={() => setFabricId(f._id)}>
+                      <View style={[s.swatch, { backgroundColor: f.previewColor }]} />
+                      <View style={{ flex: 1 }}>
+                        <T variant="bodyStrong">{f.name}</T>
+                        <T variant="small" style={{ color: COLORS.textSecondary }}>
+                          {[f.composition, f.gsm, f.origin].filter(Boolean).join(', ')}
+                        </T>
+                        {!f.inStock && <T variant="small" style={{ color: COLORS.error }}>Out of stock</T>}
+                      </View>
+                      <T variant="small">{f.priceAdd ? `+${inr(f.priceAdd)}` : 'Included'}</T>
+                    </OptionRow>
+                  ))}
+                </View>
+              )}
+
+              {step === 2 && product && (
+                <View style={{ gap: 20 }}>
+                  <View>
+                    <T variant="label" style={s.groupLabel}>Colour</T>
+                    <View style={s.chips}>
+                      {product.colors.map(c => (
+                        <Chip key={c.name} label={c.name} active={c.name === color} onPress={() => setColor(c.name)} />
+                      ))}
+                    </View>
+                  </View>
+                  <View>
+                    <T variant="label" style={s.groupLabel}>Base size</T>
+                    <T variant="small" style={s.hint}>We adjust the pattern from this size using your measurements.</T>
+                    <View style={s.chips}>
+                      {product.sizes.map(sz => (
+                        <Chip key={sz} label={sz} active={sz === size} onPress={() => setSize(sz)} />
+                      ))}
+                    </View>
+                  </View>
+                  <View>
+                    <T variant="label" style={s.groupLabel}>Fit</T>
+                    <View style={{ gap: 8 }}>
+                      {FITS.map(f => (
+                        <OptionRow key={f.id} selected={f.id === fit} onPress={() => setFit(f.id)}>
+                          <View style={{ flex: 1 }}>
+                            <T variant="bodyStrong">{f.name}</T>
+                            <T variant="small" style={{ color: COLORS.textSecondary }}>{f.desc}</T>
+                          </View>
+                        </OptionRow>
+                      ))}
+                    </View>
+                  </View>
+                </View>
+              )}
+
+              {step === 3 && (
+                <View style={{ gap: 4 }}>
+                  <T variant="small" style={[s.hint, { marginBottom: 8 }]}>
+                    {user ? 'Saved to your body profile when you continue.' : 'Sign in to save these to your body profile.'}
+                  </T>
+                  {MEASURES.map(m => (
+                    <Field
+                      key={m.key}
+                      label={`${m.label} (${m.unit})`}
+                      keyboardType="decimal-pad"
+                      value={measures[m.key] ?? ''}
+                      onChangeText={t => setMeasures(v => ({ ...v, [m.key]: t.replace(/[^0-9.]/g, '') }))}
+                      error={measureErrors[m.key]}
+                    />
+                  ))}
+                  <Field label="Monogram (optional)" hint={`Up to 3 letters, adds ${inr(MONOGRAM_PRICE)}`} maxLength={3} autoCapitalize="characters" value={monogram} onChangeText={t => setMonogram(t.replace(/[^A-Za-z]/g, '').toUpperCase())} />
+                  <Field label="Notes for the tailor (optional)" multiline maxLength={300} value={notes} onChangeText={setNotes} />
+                </View>
+              )}
+
+              {step === 4 && product && fabric && (
+                <View style={{ gap: 16 }}>
+                  <Image source={{ uri: mediaUrl(product.images[0]) }} style={s.preview} contentFit="cover" />
+                  <View style={s.spec}>
+                    <Spec k="Piece" v={product.name} />
+                    <Spec k="Fabric" v={fabric.name} />
+                    <Spec k="Colour" v={color ?? '-'} />
+                    <Spec k="Base size and fit" v={`${size}, ${FITS.find(f => f.id === fit)?.name}`} />
+                    <Spec k="Chest, waist, hips" v={`${measures.chestIn}, ${measures.waistIn}, ${measures.hipIn} in`} />
+                    {!!monogram.trim() && <Spec k="Monogram" v={monogram.trim()} />}
+                  </View>
+                  <T variant="small" style={s.hint}>
+                    Made-to-measure pieces are cut after payment and ship in 7 to 10 days. They can't be returned for size.
+                  </T>
+                  <Button label={user ? `Add to bag, ${inr(estimate)}` : 'Sign in to add to bag'} loading={busy} onPress={addToBag} />
+                  {user && <Button kind="secondary" label="Save design for later" disabled={busy} onPress={saveDesign} />}
+                  {product.images[0] && (
+                    <Button kind="secondary" label="Try it on with a photo" icon="camera" onPress={() => router.push({ pathname: '/tryon', params: { productId: product._id } })} />
+                  )}
+                </View>
+              )}
+            </>
+          )}
         </View>
-        <Text style={styles.stepCount}>
-          {step + 1} / {STEPS.length}
-        </Text>
-      </View>
-
-      {/* Progress */}
-      <View style={styles.progress}>
-        {STEPS.map((s, i) => (
-          <View key={s} style={styles.progressSeg}>
-            <View style={[styles.progressDot, i <= step && styles.progressDotOn]} />
-            <Text style={[styles.progressLabel, i === step && styles.progressLabelOn]}>{s}</Text>
-          </View>
-        ))}
-      </View>
-
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
-        {step === 0 && (
-          <View>
-            <Text style={styles.h2}>01 · Choose your garment</Text>
-            {GARMENTS.map(g => {
-              const p = PRODUCTS.find(x => x.id === g.productId);
-              const sel = garment.id === g.id;
-              return (
-                <TouchableOpacity
-                  key={g.id}
-                  onPress={() => {
-                    tap();
-                    setGarment(g);
-                  }}
-                  style={[styles.gCard, sel && styles.gCardSel]}
-                  activeOpacity={0.9}
-                >
-                  <Image source={{ uri: p?.images[0] }} style={styles.gImg} />
-                  <View style={styles.gInfo}>
-                    <Text style={styles.gName}>{g.name}</Text>
-                    <Text style={styles.gBlurb}>{g.blurb}</Text>
-                    <Text style={styles.gPrice}>From ₹{(p?.price ?? 0).toLocaleString('en-IN')}</Text>
-                  </View>
-                  <View style={[styles.tick, sel && styles.tickOn]}>
-                    <Text style={[styles.tickText, sel && styles.tickTextOn]}>✓</Text>
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        )}
-
-        {step === 1 && (
-          <View>
-            <Text style={styles.h2}>02 · Choose fabric</Text>
-            <Text style={styles.sub}>Only cloths tailored for the {garment.name}.</Text>
-            {FABRICS.map(f => {
-              const sel = fabric.id === f.id;
-              return (
-                <TouchableOpacity
-                  key={f.id}
-                  onPress={() => {
-                    tap();
-                    setFabric(f);
-                  }}
-                  style={[styles.optCard, sel && styles.optCardSel]}
-                  activeOpacity={0.9}
-                >
-                  <View style={styles.optInfo}>
-                    <Text style={styles.optName}>{f.name}</Text>
-                    <Text style={styles.optDesc}>{f.desc}</Text>
-                  </View>
-                  <Text style={[styles.optPrice, f.add === 0 && styles.optFree]}>
-                    {f.add === 0 ? 'INCLUDED' : '+₹' + f.add.toLocaleString('en-IN')}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        )}
-
-        {step === 2 && (
-          <View>
-            <Text style={styles.h2}>03 · Choose colour</Text>
-            <Text style={styles.sub}>
-              Selected: <Text style={{ fontWeight: '900', color: '#111' }}>{colour.name}</Text>
-            </Text>
-            <View style={styles.swatchGrid}>
-              {COLOURS.map(c => {
-                const sel = colour.name === c.name;
-                return (
-                  <TouchableOpacity
-                    key={c.name}
-                    onPress={() => {
-                      tap();
-                      setColour(c);
-                    }}
-                    style={[styles.swatch, { backgroundColor: c.hex }, sel && styles.swatchSel]}
-                    activeOpacity={0.85}
-                  >
-                    {sel && <Text style={styles.swatchCheck}>✓</Text>}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            <Image source={{ uri: product?.images[0] }} style={styles.previewImg} />
-            <Text style={styles.caption}>Preview shows the {garment.name} block — colour applies at tailoring.</Text>
-          </View>
-        )}
-
-        {step === 3 && (
-          <View>
-            <Text style={styles.h2}>04 · Choose fit</Text>
-            <View style={styles.fitGrid}>
-              {FITS.map(f => {
-                const sel = fit.id === f.id;
-                return (
-                  <TouchableOpacity
-                    key={f.id}
-                    onPress={() => {
-                      tap();
-                      setFit(f);
-                    }}
-                    style={[styles.fitCard, sel && styles.fitCardSel]}
-                    activeOpacity={0.9}
-                  >
-                    <Text style={styles.fitName}>{f.name}</Text>
-                    <Text style={styles.fitDesc}>{f.desc}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        )}
-
-        {step === 4 && (
-          <View>
-            <Text style={styles.h2}>05 · Your measurements</Text>
-            <Text style={styles.sub}>Saved to your fit profile. Edit anytime.</Text>
-            <View style={styles.measureGrid}>
-              <Stepper label="Height" value={heightCm} unit="cm" onMinus={() => setHeightCm(v => clamp(v - 1, 140, 210))} onPlus={() => setHeightCm(v => clamp(v + 1, 140, 210))} />
-              <Stepper label="Weight" value={weightKg} unit="kg" onMinus={() => setWeightKg(v => clamp(v - 1, 40, 150))} onPlus={() => setWeightKg(v => clamp(v + 1, 40, 150))} />
-              <Stepper label="Chest" value={chestIn} unit="in" onMinus={() => setChestIn(v => clamp(v - 0.5, 28, 56))} onPlus={() => setChestIn(v => clamp(v + 0.5, 28, 56))} />
-              <Stepper label="Waist" value={waistIn} unit="in" onMinus={() => setWaistIn(v => clamp(v - 0.5, 20, 50))} onPlus={() => setWaistIn(v => clamp(v + 0.5, 20, 50))} />
-              <Stepper label="Hips" value={hipIn} unit="in" onMinus={() => setHipIn(v => clamp(v - 0.5, 30, 56))} onPlus={() => setHipIn(v => clamp(v + 0.5, 30, 56))} />
-            </View>
-          </View>
-        )}
-
-        {step === 5 && (
-          <View>
-            <Text style={styles.h2}>06 · Preview</Text>
-            <Image source={{ uri: product?.images[0] }} style={styles.previewImg} />
-            <View style={styles.specBox}>
-              <SpecRow k="Garment" v={garment.name} />
-              <SpecRow k="Fabric" v={`${fabric.name}${fabric.add ? ` (+₹${fabric.add.toLocaleString('en-IN')})` : ''}`} />
-              <SpecRow k="Colour" v={colour.name} />
-              <SpecRow k="Fit" v={fit.name} />
-              <SpecRow k="Chest / Waist / Hips" v={`${chestIn}" / ${waistIn}" / ${hipIn}"`} />
-            </View>
-          </View>
-        )}
-
-        {step === 6 && (
-          <View>
-            <Text style={styles.h2}>07 · Try it on</Text>
-            <Text style={styles.sub}>Your spec travels with you — nothing is faked.</Text>
-            <TouchableOpacity style={styles.ctaDark} onPress={openTryOn} activeOpacity={0.9}>
-              <Text style={styles.ctaDarkText}>OPEN PHOTO TRY-ON →</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.ctaLight}
-              onPress={() => router.push('/design-studio' as any)}
-              activeOpacity={0.9}
-            >
-              <Text style={styles.ctaLightText}>OPEN DESIGN STUDIO</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.ctaRed, added && styles.ctaDone]}
-              onPress={handleAddToBag}
-              activeOpacity={0.9}
-            >
-              <Text style={styles.ctaRedText}>{added ? 'ADDED TO BAG ✓' : `ADD TO BAG · ₹${total.toLocaleString('en-IN')}`}</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        <View style={{ height: 120 }} />
       </ScrollView>
 
-      {/* Sticky bottom bar */}
-      <View style={styles.bottomBar}>
-        {step > 0 ? (
-          <TouchableOpacity onPress={back} style={styles.backBtn} activeOpacity={0.85}>
-            <Text style={styles.backText}>← BACK</Text>
-          </TouchableOpacity>
-        ) : (
-          <View style={{ width: 84 }} />
-        )}
-        <View style={styles.priceBox}>
-          <Text style={styles.priceLabel}>TOTAL</Text>
-          <Text style={styles.priceVal}>₹{total.toLocaleString('en-IN')}</Text>
+      {!loading && !loadError && list.length > 0 && (
+        <View style={s.bottom}>
+          <View style={s.bottomInner}>
+            {step > 0 ? (
+              <Button kind="secondary" full={false} label="Back" onPress={() => setStep(x => x - 1)} style={{ minWidth: 96 }} />
+            ) : (
+              <View style={{ minWidth: 96 }} />
+            )}
+            <View style={{ flex: 1, alignItems: 'center' }}>
+              <T variant="caption" style={{ color: COLORS.textSecondary }}>Estimate</T>
+              <T variant="bodyStrong">{inr(estimate)}</T>
+            </View>
+            {step < STEPS.length - 1 ? (
+              <Button full={false} label="Continue" disabled={!canNext} onPress={next} style={{ minWidth: 120 }} />
+            ) : (
+              <Button full={false} kind="secondary" label="View bag" onPress={() => router.push('/cart')} style={{ minWidth: 120 }} />
+            )}
+          </View>
         </View>
-        {step < STEPS.length - 1 ? (
-          <TouchableOpacity onPress={next} style={styles.nextBtn} activeOpacity={0.85}>
-            <Text style={styles.nextText}>NEXT →</Text>
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity onPress={() => router.push('/(tabs)/cart')} style={styles.nextBtn} activeOpacity={0.85}>
-            <Text style={styles.nextText}>BAG →</Text>
-          </TouchableOpacity>
-        )}
-      </View>
+      )}
     </SafeAreaView>
   );
 }
 
-function SpecRow({ k, v }: { k: string; v: string }) {
+function OptionRow({
+  selected,
+  disabled,
+  onPress,
+  children,
+}: {
+  selected: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+  children: React.ReactNode;
+}) {
   return (
-    <View style={styles.specRow}>
-      <Text style={styles.specK}>{k}</Text>
-      <Text style={styles.specV}>{v}</Text>
+    <Tap
+      onPress={disabled ? undefined : onPress}
+      disabled={disabled}
+      accessibilityRole="radio"
+      accessibilityState={{ selected, disabled: !!disabled }}
+      style={[s.option, selected && s.optionOn, disabled && { opacity: 0.5 }]}
+    >
+      {children}
+      <View style={[s.radio, selected && s.radioOn]} />
+    </Tap>
+  );
+}
+
+function Spec({ k, v }: { k: string; v: string }) {
+  return (
+    <View style={s.specRow}>
+      <T variant="small" style={{ color: COLORS.textSecondary }}>{k}</T>
+      <T variant="small" style={{ fontFamily: TYPE.bodyMedium, flexShrink: 1, textAlign: 'right' }}>{v}</T>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#FFFFFF' },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#EEEEEE',
-  },
-  eye: { fontSize: 9, fontWeight: '800', color: '#D71920', letterSpacing: 2 },
-  title: { fontSize: 20, fontWeight: '900', color: '#111111', letterSpacing: 1, marginTop: 2 },
-  stepCount: { fontSize: 12, fontWeight: '900', color: '#111111' },
-  progress: { flexDirection: 'row', paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#EEEEEE' },
-  progressSeg: { flex: 1, alignItems: 'center' },
-  progressDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#E4E4E4', marginBottom: 3 },
-  progressDotOn: { backgroundColor: '#D71920' },
-  progressLabel: { fontSize: 7, fontWeight: '800', color: '#AAAAAA', letterSpacing: 0.4 },
-  progressLabelOn: { color: '#111111' },
-  body: { padding: 16, paddingBottom: 8 },
-  h2: { fontSize: 16, fontWeight: '900', color: '#111111', letterSpacing: 1, marginBottom: 4 },
-  sub: { fontSize: 12, color: '#777777', marginBottom: 12, lineHeight: 18 },
-  gCard: {
+const s = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: COLORS.bg },
+  scroll: { paddingBottom: 140 },
+  wrap: { width: '100%', maxWidth: 760, alignSelf: 'center', paddingHorizontal: GUTTER },
+  lead: { color: COLORS.textSecondary, marginTop: 8, marginBottom: 20 },
+  progress: { flexDirection: 'row', gap: 6, marginBottom: 20 },
+  progressItem: { flex: 1, gap: 6 },
+  bar: { height: 3, backgroundColor: COLORS.border },
+  barOn: { backgroundColor: COLORS.textPrimary },
+  progressLabel: { color: COLORS.textLight },
+  progressLabelOn: { color: COLORS.textPrimary },
+  option: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E5E5E5',
-    backgroundColor: '#FFFFFF',
-    padding: 10,
-    marginBottom: 10,
-    minHeight: 84,
-  },
-  gCardSel: { borderColor: '#D71920', borderWidth: 1.5 },
-  gImg: { width: 64, height: 80, backgroundColor: '#F1F1F3' },
-  gInfo: { flex: 1, marginLeft: 12 },
-  gName: { fontSize: 14, fontWeight: '800', color: '#111111' },
-  gBlurb: { fontSize: 11, color: '#777777', marginTop: 2 },
-  gPrice: { fontSize: 12, fontWeight: '900', color: '#111111', marginTop: 4 },
-  tick: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 1,
-    borderColor: '#CCCCCC',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tickOn: { backgroundColor: '#D71920', borderColor: '#D71920' },
-  tickText: { color: 'transparent', fontSize: 14, fontWeight: '900' },
-  tickTextOn: { color: '#FFFFFF' },
-  optCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: '#E5E5E5',
-    padding: 14,
-    marginBottom: 10,
-    minHeight: 64,
-  },
-  optCardSel: { borderColor: '#D71920', borderWidth: 1.5 },
-  optInfo: { flex: 1, paddingRight: 10 },
-  optName: { fontSize: 13, fontWeight: '800', color: '#111111' },
-  optDesc: { fontSize: 11, color: '#777777', marginTop: 2 },
-  optPrice: { fontSize: 11, fontWeight: '900', color: '#111111' },
-  optFree: { color: '#16A34A' },
-  swatchGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 },
-  swatch: {
-    width: (W - 32 - 24) / 4,
-    height: 64,
-    marginRight: 8,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: '#DDDDDD',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  swatchSel: { borderColor: '#D71920', borderWidth: 2.5 },
-  swatchCheck: { fontSize: 20, fontWeight: '900', color: '#FFFFFF', textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 4 },
-  fitGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  fitCard: {
-    width: (W - 32 - 8) / 2,
-    borderWidth: 1,
-    borderColor: '#E5E5E5',
-    padding: 14,
-    marginBottom: 8,
-    minHeight: 96,
-  },
-  fitCardSel: { borderColor: '#D71920', borderWidth: 1.5 },
-  fitName: { fontSize: 13, fontWeight: '900', color: '#111111', letterSpacing: 1 },
-  fitDesc: { fontSize: 11, color: '#777777', marginTop: 4, lineHeight: 16 },
-  measureGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  measureCard: {
-    width: (W - 32 - 8) / 2,
-    borderWidth: 1,
-    borderColor: '#E5E5E5',
+    gap: 12,
     padding: 12,
-    marginBottom: 8,
-    alignItems: 'center',
-  },
-  measureLabel: { fontSize: 9, fontWeight: '800', color: '#888888', letterSpacing: 1, textTransform: 'uppercase' },
-  measureVal: { fontSize: 22, fontWeight: '900', color: '#111111', marginVertical: 6 },
-  measureUnit: { fontSize: 12, fontWeight: '700', color: '#888888' },
-  stepRow: { flexDirection: 'row', width: '100%' },
-  stepBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    alignItems: 'center',
-    backgroundColor: '#F5F5F5',
     borderWidth: 1,
-    borderColor: '#E5E5E5',
-    marginHorizontal: 2,
+    borderColor: COLORS.border,
+    backgroundColor: '#fff',
   },
-  stepBtnText: { fontSize: 18, fontWeight: '900', color: '#111111' },
-  previewImg: { width: '100%', height: 320, backgroundColor: '#F1F1F3', marginTop: 8 },
-  caption: { fontSize: 11, color: '#888888', marginTop: 6, textAlign: 'center' },
-  specBox: { borderWidth: 1, borderColor: '#E5E5E5', marginTop: 12, padding: 12 },
-  specRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#F2F2F2' },
-  specK: { fontSize: 10, fontWeight: '800', color: '#888888', letterSpacing: 1 },
-  specV: { fontSize: 11, fontWeight: '800', color: '#111111', textAlign: 'right', flex: 1, marginLeft: 12 },
-  ctaDark: { backgroundColor: '#111111', paddingVertical: 16, alignItems: 'center', marginTop: 12 },
-  ctaDarkText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900', letterSpacing: 1.5 },
-  ctaLight: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#111111',
-    paddingVertical: 14,
-    alignItems: 'center',
-    marginTop: 10,
+  optionOn: { borderColor: COLORS.textPrimary },
+  radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: COLORS.border },
+  radioOn: { borderColor: COLORS.textPrimary, borderWidth: 6 },
+  thumb: { width: 72, height: 88, backgroundColor: COLORS.bgSecondary },
+  swatch: { width: 44, height: 44, borderWidth: 1, borderColor: COLORS.border },
+  groupLabel: { marginBottom: 8 },
+  hint: { color: COLORS.textSecondary, marginBottom: 8 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  preview: { width: '100%', aspectRatio: 4 / 5, backgroundColor: COLORS.bgSecondary },
+  spec: { borderTopWidth: 1, borderColor: COLORS.border },
+  specRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderColor: COLORS.border },
+  bottom: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderTopWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: '#fff',
   },
-  ctaLightText: { color: '#111111', fontSize: 11, fontWeight: '900', letterSpacing: 1.5 },
-  ctaRed: { backgroundColor: '#D71920', paddingVertical: 16, alignItems: 'center', marginTop: 10 },
-  ctaDone: { backgroundColor: '#16A34A' },
-  ctaRedText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900', letterSpacing: 1.5 },
-  bottomBar: {
+  bottomInner: {
+    width: '100%',
+    maxWidth: MAX_WIDTH,
+    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#E5E5E5',
-    backgroundColor: '#FFFFFF',
+    gap: 12,
+    padding: 12,
   },
-  backBtn: { paddingVertical: 14, paddingHorizontal: 12, minWidth: 84 },
-  backText: { fontSize: 11, fontWeight: '900', color: '#555555', letterSpacing: 1 },
-  priceBox: { alignItems: 'center' },
-  priceLabel: { fontSize: 8, fontWeight: '800', color: '#888888', letterSpacing: 1.5 },
-  priceVal: { fontSize: 20, fontWeight: '900', color: '#111111' },
-  nextBtn: { backgroundColor: '#111111', paddingVertical: 14, paddingHorizontal: 22, minWidth: 84, alignItems: 'center' },
-  nextText: { fontSize: 11, fontWeight: '900', color: '#FFFFFF', letterSpacing: 1 },
 });
