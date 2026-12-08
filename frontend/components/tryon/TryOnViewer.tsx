@@ -485,7 +485,7 @@ export const TryOnViewer: React.FC = () => {
                 />
               </div>
             ) : (
-              <img src={photo} alt="Raw Input" className="w-full h-full object-cover" />
+              <img src={photo} alt="Raw Input" className="w-full h-[520px] object-cover" />
             )}
           </div>
         ) : (
@@ -498,10 +498,10 @@ export const TryOnViewer: React.FC = () => {
                 NO PHOTO LOADED
               </h3>
               <p className="text-xs font-mono text-gray-500 mt-1 max-w-sm">
-                Take a photo with your webcam or upload a full-body portrait for AI neural garment draping.
+                Take a photo, upload your portrait, or try with our instant sample model.
               </p>
             </div>
-            <div className="flex gap-3 justify-center">
+            <div className="flex flex-wrap gap-2.5 justify-center">
               <button
                 onClick={startCamera}
                 className="bg-obsidian hover:bg-gold text-porcelain hover:text-obsidian px-4 py-2.5 rounded-lg text-xs font-mono font-bold tracking-wider transition-colors flex items-center gap-1.5"
