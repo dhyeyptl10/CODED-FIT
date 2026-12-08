@@ -449,9 +449,13 @@ export const TryOnViewer: React.FC = () => {
         ) : photo ? (
           <div className="relative w-full h-full min-h-[520px] select-none">
             {resultPhoto ? (
-              // Split Slider
-              <div className="relative w-full h-full overflow-hidden">
+              <div className="relative w-full h-[520px] overflow-hidden">
                 <img src={resultPhoto} alt="Tailored Result" className="w-full h-full object-cover" />
+                {fitScore && (
+                  <span className="absolute top-3 right-3 z-10 px-3 py-1 rounded-full bg-obsidian/85 text-porcelain text-[10px] font-mono font-bold tracking-wider">
+                    ✦ {fitScore}% BIOMETRIC FIT
+                  </span>
+                )}
                 <div
                   className="absolute inset-y-0 left-0 overflow-hidden"
                   style={{ width: `${splitPos}%` }}
@@ -463,7 +467,6 @@ export const TryOnViewer: React.FC = () => {
                     style={{ width: '100%' }}
                   />
                 </div>
-                {/* Divider bar */}
                 <div
                   className="absolute inset-y-0 w-1 bg-porcelain shadow-lg cursor-ew-resize"
                   style={{ left: `${splitPos}%` }}
@@ -472,7 +475,6 @@ export const TryOnViewer: React.FC = () => {
                     <ArrowLeftRight size={14} />
                   </div>
                 </div>
-                {/* Invisible input range */}
                 <input
                   type="range"
                   min={0}
