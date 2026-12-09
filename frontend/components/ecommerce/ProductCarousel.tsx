@@ -29,11 +29,11 @@ export const ProductCarousel: React.FC<Props> = ({ title, subtitle, products }) 
     <section className="py-12">
       <div className="flex justify-between items-end mb-6">
         <div>
-          <h2 className="font-headline font-black text-2xl tracking-tight text-obsidian uppercase">
+          <h2 className="font-headline font-black text-3xl tracking-tight text-obsidian uppercase">
             {title}
           </h2>
           {subtitle && (
-            <p className="text-xs font-mono text-gray-500 mt-1">{subtitle}</p>
+            <p className="text-sm text-gray-500 mt-1">{subtitle}</p>
           )}
         </div>
 
@@ -63,7 +63,7 @@ export const ProductCarousel: React.FC<Props> = ({ title, subtitle, products }) 
         style={{ scrollbarWidth: 'none' }}
       >
         {products.map((product) => (
-          <div key={product.id} className="w-68 sm:w-72 shrink-0 snap-start">
+          <div key={product.id} className="w-64 sm:w-72 shrink-0 snap-start">
             <ProductCard product={product} />
           </div>
         ))}
