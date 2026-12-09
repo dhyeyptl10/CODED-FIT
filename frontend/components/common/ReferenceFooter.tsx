@@ -1,8 +1,82 @@
 'use client';
 import Link from 'next/link';
-import {BrandLogo} from './BrandLogo';
-import {useState} from 'react';
-export function ReferenceFooter(){const [message,setMessage]=useState('');const [busy,setBusy]=useState(false);return <footer className="bg-[#ffffff] border-t border-stone-200"><div className="grid grid-cols-2 md:grid-cols-4 px-6 py-4 bg-[#f4f4f4] gap-4 font-headline font-bold text-sm"><span>⌖ PERSONAL FIT PROFILE</span><span>⌗ 3D CUSTOM STUDIO</span><span>↻ SAVE YOUR OUTFITS</span><span>◉ TRACK YOUR ORDERS</span></div><div className="max-w-7xl mx-auto px-6 py-16 grid lg:grid-cols-[2fr_1fr_1fr_1fr_1fr] sm:grid-cols-2 gap-9"><div><Link href="/" className="inline-block"><BrandLogo className="cf-brand-footer"/></Link><p className="text-xs text-stone-500 leading-relaxed mt-4 max-w-xs">Streetwear, personal measurements and your own 3D wardrobe. Built around the way you want to dress.</p><h3 className="text-lg mt-6">JOIN THE FIT CLUB</h3><form onSubmit={async e=>{e.preventDefault();const email=new FormData(e.currentTarget).get('email');setBusy(true);try{const r=await fetch('/api/v1/newsletter',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,consent:true})});const d=await r.json();if(!r.ok)throw new Error(d.message);setMessage('Your subscription request is saved.');}catch(e:any){setMessage(e.message);}finally{setBusy(false);}}} className="flex mt-3"><input className="bg-white p-3 min-w-0 w-full font-mono text-[9px]" required name="email" type="email" aria-label="Newsletter email" placeholder="ENTER YOUR EMAIL"/><button disabled={busy} className="bg-vermillion text-white font-headline px-4">{busy?'…':'SUBSCRIBE'}</button></form><p role="status" className="text-xs mt-2">{message}</p></div>{[{title:'SHOP CATALOG',links:[['Men’s Archive','/shop?gender=men'],['Women’s Archive','/shop?gender=women'],['Heavyweight Tees','/shop?category=T-Shirts'],['Tailored Shirts','/shop?category=Shirts'],['Bespoke Trousers','/shop?category=Bottoms']]},{title:'MAKE IT YOURS',links:[['3D Design Studio','/studio'],['AI Fit Profile','/visualizer'],['Virtual Photo Try-On','/try-on'],['Explore Collections','/shop']]},{title:'SUPPORT',links:[['Order Tracking','/account/orders'],['Returns & Alterations','/account?tab=returns'],['Address Book','/account?tab=addresses'],['Your Account','/account']]},{title:'BRAND & LAB',links:[['CODED FIT Atelier','/'],['Saved Outfits','/studio'],['Fit Preferences','/visualizer'],['Create an Account','/register']]}].map(group=><div key={group.title}><h3 className="text-base mb-4">{group.title}</h3><div className="flex flex-col gap-2 text-xs text-stone-500">{group.links.map(([label,href])=><Link key={label} href={href}>{label}</Link>)}</div></div>)}</div><div className="max-w-7xl mx-auto px-6 py-8 border-t border-stone-200 flex justify-between gap-4 font-mono text-[9px] text-stone-500"><span>© {new Date().getFullYear()} CODED FIT // ATELIER</span><span>YOUR SILHOUETTE. YOUR SIGNATURE.</span></div></footer>;}
+import { useState } from 'react';
+import { Ruler, Scissors, RotateCcw, Truck } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
+import { api, errorMessage } from '@/services/api';
 
+const GROUPS: { title: string; links: [string, string][] }[] = [
+  { title: 'Shop', links: [['Men', '/shop?gender=men'], ['Women', '/shop?gender=women'], ['T-shirts', '/shop?category=T-Shirts'], ['Shirts', '/shop?category=Shirts'], ['Trousers', '/shop?category=Bottoms'], ['All pieces', '/shop']] },
+  { title: 'Make it yours', links: [['Design studio', '/studio'], ['Made to measure', '/bespoke?mode=tailoring'], ['Find my size', '/visualizer'], ['Photo try-on', '/try-on']] },
+  { title: 'Help', links: [['Track an order', '/account?tab=orders'], ['Returns', '/account?tab=returns'], ['Addresses', '/account?tab=addresses'], ['My account', '/account']] }
+];
 
+const PROMISES: [typeof Truck, string][] = [
+  [Truck, 'Free delivery over ₹1,999'],
+  [RotateCcw, '7-day returns on ready-made pieces'],
+  [Scissors, 'Design or tailor your own'],
+  [Ruler, 'Sizes from your measurements']
+];
 
+export function ReferenceFooter() {
+  const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const subscribe = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const email = String(new FormData(form).get('email') || '');
+    setBusy(true);
+    setMessage(null);
+    try {
+      const r = await api.subscribe(email);
+      setMessage({ text: r.message || 'You’re subscribed.', ok: true });
+      form.reset();
+    } catch (err) {
+      setMessage({ text: errorMessage(err), ok: false });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <footer className="bg-white border-t border-neutral-200 mt-16">
+      <ul className="grid grid-cols-2 md:grid-cols-4 bg-[#f4f4f4]">
+        {PROMISES.map(([Icon, text]) => (
+          <li key={text} className="flex items-center gap-3 px-5 sm:px-8 py-5 font-headline font-bold text-[15px] sm:text-base uppercase text-obsidian">
+            <Icon size={18} className="text-vermillion shrink-0" /> {text}
+          </li>
+        ))}
+      </ul>
+
+      <div className="max-w-7xl mx-auto px-6 py-14 grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr]">
+        <div>
+          <Link href="/" className="inline-block" aria-label="CODED FIT home"><BrandLogo className="cf-brand-footer" /></Link>
+          <p className="text-sm text-gray-600 leading-relaxed mt-4 max-w-xs">Streetwear and tailoring, made to your measurements and your ideas.</p>
+          <h3 className="font-headline font-extrabold text-xl uppercase mt-7">Get new drops first</h3>
+          <form onSubmit={subscribe} className="flex mt-3 max-w-sm">
+            <input className="cf-input !rounded-r-none min-w-0" required name="email" type="email" autoComplete="email" aria-label="Email address" placeholder="Your email" />
+            <button disabled={busy} className="cf-btn cf-btn-primary !rounded-l-none shrink-0">{busy ? '…' : 'Subscribe'}</button>
+          </form>
+          <p className="text-[11px] text-gray-500 mt-2">One or two emails a month. Unsubscribe any time.</p>
+          {message && <p role="status" className={`text-sm mt-2 ${message.ok ? 'text-emerald-700' : 'text-vermillion'}`}>{message.text}</p>}
+        </div>
+        {GROUPS.map(group => (
+          <nav key={group.title} aria-label={group.title}>
+            <h3 className="font-headline font-extrabold text-xl uppercase mb-4">{group.title}</h3>
+            <ul className="flex flex-col gap-2.5 text-sm text-gray-600">
+              {group.links.map(([label, href]) => (
+                <li key={label}><Link href={href} className="hover:text-obsidian hover:underline underline-offset-4">{label}</Link></li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+      </div>
+
+      <div className="max-w-7xl mx-auto px-6 py-6 border-t border-neutral-200 flex flex-wrap justify-between gap-3 text-xs text-gray-500">
+        <span>© {new Date().getFullYear()} CODED FIT</span>
+        <span className="font-mono uppercase tracking-[0.12em]">Your fit. Your rules.</span>
+      </div>
+    </footer>
+  );
+}
