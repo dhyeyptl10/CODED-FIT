@@ -2,8 +2,7 @@
 
 import React, { useState } from 'react';
 import { Sparkles, MessageSquare, X, Send, Bot, Check } from 'lucide-react';
-import { api } from '@/services/api';
-import { useCustomizerStore } from '@/store/customizerStore';
+import { api, errorMessage } from '@/services/api';
 import { VoiceButton } from './VoiceButton';
 
 interface Message {
@@ -16,13 +15,12 @@ export const AIChat: React.FC = () => {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      content: 'Namaste! I am Astra, your atelier AI. Say things like "Black shirt bana do", "Isko oversized kar do", or ask for summer styling suggestions.'
+      content: 'Hi! I can find pieces in the shop, explain sizes, delivery and returns, or check your order. Try “black tee under 1500”.'
     }
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const { applyAIChanges } = useCustomizerStore();
 
   const handleSend = async (textToSend?: string) => {
     const query = textToSend || input;
@@ -34,31 +32,21 @@ export const AIChat: React.FC = () => {
     setLoading(true);
 
     try {
-      const res = await api.sendAICommand(query);
-
-      if (res.action === 'UPDATE_CUSTOMIZATION' && res.changes) {
-        applyAIChanges(res.changes);
-      }
-
-      setMessages((prev) => [
-        ...prev,
-        { role: 'assistant', content: res.reply }
-      ]);
+      const history = messages.slice(1).slice(-6).map(m => ({ role: m.role, content: m.content }));
+      const res = await api.chat(query, history);
+      setMessages((prev) => [...prev, { role: 'assistant', content: res.response }]);
     } catch (e) {
-      setMessages((prev) => [
-        ...prev,
-        { role: 'assistant', content: 'Apologies, I encountered an error. Please try again.' }
-      ]);
+      setMessages((prev) => [...prev, { role: 'assistant', content: errorMessage(e) }]);
     } finally {
       setLoading(false);
     }
   };
 
   const quickPrompts = [
-    'Black shirt bana do',
-    'Isko oversized kar do',
-    'White shirt with black buttons',
-    'Summer ke liye kuch suggest karo'
+    'Black tee under 1500',
+    'Which size am I?',
+    'How do returns work?',
+    'Where is my order?'
   ];
 
   return (
@@ -70,7 +58,7 @@ export const AIChat: React.FC = () => {
         title="Open Astra AI Concierge"
       >
         <Sparkles size={18} className="text-gold" />
-        <span className="hidden sm:inline">ASTRA AI</span>
+        <span className="hidden sm:inline">Help</span>
       </button>
 
       {/* Floating Panel */}
@@ -83,15 +71,13 @@ export const AIChat: React.FC = () => {
                 <Bot size={16} />
               </div>
               <div>
-                <h4 className="font-headline font-bold text-xs tracking-wider">ASTRA CONCIERGE</h4>
-                <span className="text-[9px] font-mono text-emerald-400 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  ONLINE ✦ GPT-ASTRA
-                </span>
+                <h4 className="font-headline font-bold text-lg uppercase leading-none">Shop help</h4>
+                <span className="text-[11px] text-gray-400">Answers from our shop and policies</span>
               </div>
             </div>
             <button
               onClick={() => setIsOpen(false)}
+              aria-label="Close help"
               className="text-gray-400 hover:text-white p-1"
             >
               <X size={18} />
@@ -125,7 +111,7 @@ export const AIChat: React.FC = () => {
                       : 'bg-alabaster text-obsidian rounded-bl-none border border-border-light font-body'
                   }`}
                 >
-                  {m.content}
+                  <span className="whitespace-pre-line">{m.content}</span>
                 </div>
               </div>
             ))}
@@ -133,7 +119,7 @@ export const AIChat: React.FC = () => {
               <div className="flex justify-start">
                 <div className="bg-alabaster p-3 rounded-xl text-xs font-mono text-gray-500 border border-border-light flex items-center gap-2">
                   <Sparkles size={13} className="animate-spin text-gold" />
-                  <span>Astra is calibrating tailoring...</span>
+                  <span>Looking that up…</span>
                 </div>
               </div>
             )}
