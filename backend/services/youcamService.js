@@ -45,8 +45,10 @@ class YouCamService {
             source: 'youcam_api'
           };
         }
+        return { success: false, unavailable: false, message: 'The try-on provider returned no image for this photo. Try a clearer, front-facing photo.' };
       } catch (err) {
-        console.warn('[YouCam API Proxy] External API call failed:', err.response?.data || err.message);
+        console.warn('[YouCam] request failed:', err.response?.status || '', err.message);
+        return { success: false, unavailable: false, message: 'The try-on provider could not process this photo right now. Please try again shortly.' };
       }
     }
 

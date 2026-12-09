@@ -1,107 +1,41 @@
 const mongoose = require('mongoose');
 
+const variantSchema = new mongoose.Schema({
+  sku: { type: String, required: true },
+  size: { type: String, required: true },
+  color: { type: String, required: true },
+  stock: { type: Number, default: 0, min: 0 }
+});
+
 const productSchema = new mongoose.Schema(
   {
-    name: {
-      type: String,
-      required: [true, 'Product name is required'],
-      trim: true
-    },
-    slug: {
-      type: String,
-      required: true,
-      unique: true,
-      lowercase: true,
-      trim: true
-    },
-    description: {
-      type: String,
-      required: [true, 'Description is required']
-    },
-    category: {
-      type: String,
-      required: true,
-      enum: ['T-Shirts', 'Shirts', 'Bottoms', 'Jackets', 'Hoodies', 'Tops', 'Dresses', 'Kids', 'Outerwear', 'Accessories'],
-      default: 'Shirts'
-    },
-    gender: {
-      type: String,
-      required: true,
-      enum: ['men', 'women', 'kids', 'unisex'],
-      default: 'unisex'
-    },
-    price: {
-      type: Number,
-      required: [true, 'Price is required'],
-      min: 0
-    },
-    compareAtPrice: {
-      type: Number,
-      default: 0
-    },
-    images: {
-      type: [String],
-      validate: [v => v.length > 0, 'At least one image is required']
-    },
-    fabric: {
-      type: String,
-      required: true
-    },
-    fabricDetails: {
-      gsm: { type: String, default: '' },
-      origin: { type: String, default: 'Ahmedabad, India' },
-      composition: { type: String, default: '100% GOTS Organic Cotton' }
-    },
-    colors: [
-      {
-        name: { type: String, required: true },
-        hex: { type: String, required: true }
-      }
-    ],
-    sizes: {
-      type: [String],
-      default: ['S', 'M', 'L', 'XL', 'Custom Fit']
-    },
-    inventory: {
-      stock: { type: Number, default: 20 },
-      reserved: { type: Number, default: 0 },
-      available: { type: Number, default: 20 },
-      isLowStock: { type: Boolean, default: false }
-    },
-    customizationOptions: {
-      collars: [{ id: String, name: String, priceAdd: Number }],
-      cuffs: [{ id: String, name: String, priceAdd: Number }],
-      buttons: [{ id: String, name: String, priceAdd: Number }],
-      monogramAllowed: { type: Boolean, default: true }
-    },
-    type: {
-      type: String,
-      enum: ['ready-to-wear', 'made-to-measure', 'hybrid'],
-      default: 'ready-to-wear'
-    },
-    status: {
-      type: String,
-      enum: ['active', 'draft', 'archived'],
-      default: 'active'
-    },
-    badge: {
-      type: String,
-      default: ''
-    },
-    dispatchTime: {
-      type: String,
-      default: 'Ships in 24 Hours'
-    },
-    ratings: {
-      average: { type: Number, default: 0 },
-      count: { type: Number, default: 0 }
-    }
+    name: { type: String, required: true, trim: true, minlength: 3, maxlength: 120 },
+    slug: { type: String, required: true, unique: true, lowercase: true },
+    description: { type: String, default: '', maxlength: 3000 },
+    category: { type: mongoose.Schema.Types.ObjectId, ref: 'Category', required: true, index: true },
+    gender: { type: String, enum: ['men', 'women', 'unisex', 'kids'], default: 'unisex', index: true },
+    price: { type: Number, required: true, min: 1 },
+    compareAtPrice: { type: Number, default: 0, min: 0 },
+    images: { type: [String], validate: [v => v.length > 0, 'Add at least one image.'] },
+    videos: { type: [String], default: [] },
+    colors: [{ name: { type: String, required: true }, hex: { type: String, default: '#CCCCCC' } }],
+    sizes: { type: [String], default: [] },
+    variants: { type: [variantSchema], default: [] },
+    badge: { type: String, default: '', maxlength: 24 },
+    fabric: { type: String, default: '', maxlength: 200 },
+    care: { type: String, default: '', maxlength: 300 },
+    tags: { type: [String], default: [] },
+    status: { type: String, enum: ['active', 'draft', 'archived'], default: 'active', index: true },
+    featured: { type: Boolean, default: false },
+    customizable: { type: Boolean, default: false },
+    // Blank base used by the Design studio for one garment type (tee, hoodie…).
+    studioType: { type: String, default: undefined, index: { sparse: true } },
+    ratings: { average: { type: Number, default: 0 }, count: { type: Number, default: 0 } }
   },
-  {
-    timestamps: true
-  }
+  { timestamps: true }
 );
 
-productSchema.index({ name: 'text', description: 'text', fabric: 'text', category: 'text' });
+productSchema.index({ name: 'text', tags: 'text' });
+productSchema.index({ status: 1, featured: -1, createdAt: -1 });
 
 module.exports = mongoose.model('Product', productSchema);

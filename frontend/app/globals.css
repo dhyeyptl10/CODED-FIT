@@ -12,8 +12,8 @@
 }
 
 body {
-  background-color: #FAF8F5;
-  color: #0B0C0F;
+  background-color: #FFFFFF;
+  color: #111111;
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -26,16 +26,16 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1ede7;
+  background: #f4f4f4;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #c5c0b8;
+  background: #c4c4c4;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #0b0c0f;
+  background: #111111;
 }
 
 /* Shimmer animation */

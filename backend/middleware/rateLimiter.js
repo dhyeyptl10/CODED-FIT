@@ -1,32 +1,12 @@
 const rateLimit = require('express-rate-limit');
 
-const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 200, // limit each IP to 200 requests per windowMs
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    success: false,
-    message: 'Too many requests from this address. Please wait a moment.'
-  }
-});
+const make = (windowMs, max, message) =>
+  rateLimit({ windowMs, max, standardHeaders: true, legacyHeaders: false, message: { success: false, message } });
 
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 20, // limit login/register attempts
-  message: {
-    success: false,
-    message: 'Too many login attempts. Please try again in 15 minutes.'
-  }
-});
-
-const aiLimiter = rateLimit({
-  windowMs: 1 * 60 * 1000, // 1 minute
-  max: 30, // 30 AI requests per minute
-  message: {
-    success: false,
-    message: 'AI assistant is busy. Please try your request in a moment.'
-  }
-});
-
-module.exports = { apiLimiter, authLimiter, aiLimiter };
+module.exports = {
+  apiLimiter: make(15 * 60 * 1000, 1000, 'Too many requests. Please wait a moment.'),
+  authLimiter: make(15 * 60 * 1000, 30, 'Too many sign-in attempts. Try again in 15 minutes.'),
+  resetLimiter: make(60 * 60 * 1000, 10, 'Too many reset requests. Try again in an hour.'),
+  aiLimiter: make(60 * 1000, 20, 'The assistant is busy. Try again in a moment.'),
+  tryOnLimiter: make(60 * 60 * 1000, 30, 'You have made a lot of fittings. Try again later.')
+};

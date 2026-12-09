@@ -1,14 +1,45 @@
-require('dotenv').config();
+require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
+const crypto = require('crypto');
+
+const nodeEnv = process.env.NODE_ENV || 'development';
+const isProd = nodeEnv === 'production';
+
+// JWT secret: required in production. In development a missing secret gets a
+// random per-process value (sessions end on restart) rather than a guessable default.
+let jwtSecret = process.env.JWT_SECRET || '';
+if (!jwtSecret || jwtSecret.length < 32) {
+  if (isProd) throw new Error('JWT_SECRET (32+ characters) must be set in production.');
+  jwtSecret = crypto.randomBytes(48).toString('hex');
+  console.warn('[env] JWT_SECRET missing or short; using a random secret for this run.');
+}
+
+const list = v =>
+  String(v || '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
 
 module.exports = {
-  port: process.env.PORT || 5000,
-  nodeEnv: process.env.NODE_ENV || 'development',
+  port: Number(process.env.PORT) || 5000,
+  nodeEnv,
+  isProd,
   mongoUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/coded_fit',
-  jwtSecret: process.env.JWT_SECRET || 'coded_fit_jwt_secure_secret_key_change_in_production_2026',
+  jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  // Browser origins allowed by CORS. Native apps send no Origin header.
+  clientUrls: list(process.env.CLIENT_URL).filter(u => u !== '*'),
+  publicUrl: process.env.PUBLIC_URL || '',
   razorpay: {
     keyId: process.env.RAZORPAY_KEY_ID || '',
-    keySecret: process.env.RAZORPAY_KEY_SECRET || ''
+    keySecret: process.env.RAZORPAY_KEY_SECRET || '',
+    webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || ''
+  },
+  smtp: {
+    host: process.env.SMTP_HOST || '',
+    port: Number(process.env.SMTP_PORT) || 587,
+    user: process.env.SMTP_USER || '',
+    pass: process.env.SMTP_PASS || '',
+    from: process.env.MAIL_FROM || ''
   },
   youcam: {
     apiKey: process.env.YOUCAM_API_KEY || '',
@@ -20,5 +51,11 @@ module.exports = {
     model: process.env.OLLAMA_MODEL || 'qwen3:8b',
     visionModel: process.env.OLLAMA_VISION_MODEL || 'qwen3-vl:8b'
   },
-  clientUrl: process.env.CLIENT_URL || '*'
+  store: {
+    freeShippingThreshold: 1999,
+    shippingFee: 99,
+    codLimit: 10000,
+    paymentWindowMinutes: 30,
+    returnWindowDays: 7
+  }
 };

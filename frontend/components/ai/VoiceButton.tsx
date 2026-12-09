@@ -2,8 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { Mic, MicOff, Sparkles, Volume2 } from 'lucide-react';
-import { api } from '@/services/api';
-import { useCustomizerStore } from '@/store/customizerStore';
+import { api, errorMessage } from '@/services/api';
 
 interface Props {
   onFeedback?: (msg: string) => void;
@@ -14,7 +13,6 @@ export const VoiceButton: React.FC<Props> = ({ onFeedback }) => {
   const [transcript, setTranscript] = useState('');
   const [processing, setProcessing] = useState(false);
 
-  const { applyAIChanges } = useCustomizerStore();
   const recognitionRef = useRef<any>(null);
 
   useEffect(() => {
@@ -51,23 +49,17 @@ export const VoiceButton: React.FC<Props> = ({ onFeedback }) => {
       setProcessing(true);
       if (onFeedback) onFeedback(`Heard: "${text}"`);
 
-      const res = await api.sendAICommand(text);
+      const res = await api.chat(text);
+      if (onFeedback) onFeedback(res.response);
 
-      if (res.action === 'UPDATE_CUSTOMIZATION' && res.changes) {
-        applyAIChanges(res.changes);
-        if (onFeedback) onFeedback(res.reply);
-      } else if (onFeedback) {
-        onFeedback(res.reply);
-      }
-
-      // Speak aloud reply if browser supports SpeechSynthesis
-      if ('speechSynthesis' in window && res.spokenReply) {
-        const utterance = new SpeechSynthesisUtterance(res.spokenReply);
+      // Read the answer aloud when the browser can.
+      if ('speechSynthesis' in window && res.response) {
+        const utterance = new SpeechSynthesisUtterance(res.response);
         utterance.lang = 'en-IN';
         window.speechSynthesis.speak(utterance);
       }
     } catch (e: any) {
-      if (onFeedback) onFeedback('Could not process command. Please try again.');
+      if (onFeedback) onFeedback(errorMessage(e));
     } finally {
       setProcessing(false);
     }
@@ -75,7 +67,7 @@ export const VoiceButton: React.FC<Props> = ({ onFeedback }) => {
 
   const toggleListening = () => {
     if (!recognitionRef.current) {
-      alert('Speech recognition is not supported in this browser. Please use Chrome/Edge.');
+      if (onFeedback) onFeedback('Voice input isn’t supported in this browser. Type your question instead.');
       return;
     }
 

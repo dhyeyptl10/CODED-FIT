@@ -53,9 +53,10 @@ class OllamaService {
     // Category extraction
     if (lower.includes('shirt') && !lower.includes('t-shirt') && !lower.includes('tee')) params.category = 'Shirts';
     else if (lower.includes('t-shirt') || lower.includes('tee') || lower.includes('tshirt')) params.category = 'T-Shirts';
-    else if (lower.includes('pant') || lower.includes('cargo') || lower.includes('trouser') || lower.includes('chinos') || lower.includes('jeans')) params.category = 'Bottoms';
-    else if (lower.includes('jacket') || lower.includes('blazer') || lower.includes('hoodie')) params.category = 'Jackets';
-    else if (lower.includes('dress') || lower.includes('gown') || lower.includes('midi')) params.category = 'Dresses';
+    else if (lower.includes('pant') || lower.includes('cargo') || lower.includes('trouser') || lower.includes('chinos') || lower.includes('jeans') || lower.includes('denim') || lower.includes('shorts')) params.category = 'trousers';
+    else if (lower.includes('hoodie') || lower.includes('sweatshirt')) params.category = 'hoodies';
+    else if (lower.includes('jacket') || lower.includes('blazer')) params.category = 'Jackets';
+    else if (lower.includes('cap') || lower.includes('bag') || lower.includes('backpack')) params.category = 'accessories';
 
     // Color extraction
     const colors = ['black', 'white', 'navy', 'blue', 'purple', 'terracotta', 'peach', 'grey', 'slate', 'ivory', 'sand', 'charcoal'];
@@ -78,30 +79,26 @@ class OllamaService {
     const trimmed = message.trim();
     const lower = trimmed.toLowerCase();
 
-    // 1. Tool Check: Order Status query
-    const orderMatch = trimmed.match(/(?:cf|nova|order)[-#\s]*([a-z0-9]{4,10})/i);
+    // 1. Order status: only the signed-in customer's own orders.
+    const orderMatch = trimmed.match(/CF\d{6}[A-F0-9]{6}/i);
     if (orderMatch || lower.includes('kaha hai') || lower.includes('order status') || lower.includes('track')) {
-      const orderNum = orderMatch ? orderMatch[1].toUpperCase() : null;
-      let orderData = null;
-      if (orderNum) {
-        orderData = await aiTools.getOrderStatus({ orderNumber: `CF-${orderNum}` }) || await aiTools.getOrderStatus({ orderNumber: orderNum });
+      if (!userId) {
+        return { response: 'Sign in and open My account → Orders to see where your order is. Each order shows its status and tracking number once it ships.', toolsUsed: [] };
       }
+      const orderData = orderMatch ? await aiTools.getOrderStatus({ orderNumber: orderMatch[0], userId }) : null;
       if (orderData) {
-        return {
-          response: `Your order #${orderData.orderNumber} is currently at stage: ${orderData.productionStatus.replace(/_/g, ' ').toUpperCase()}. Production is on track with dispatch via ${orderData.tracking?.carrier || 'BlueDart Express'}.`,
-          toolsUsed: ['getOrderStatus'],
-          data: { order: orderData }
-        };
+        const status = orderData.status.replace(/_/g, ' ');
+        const track = orderData.tracking?.number ? ` Tracking: ${orderData.tracking.carrier || 'courier'} ${orderData.tracking.number}.` : '';
+        return { response: `Order ${orderData.orderNumber} is ${status}.${track}`, toolsUsed: ['getOrderStatus'], data: { order: orderData } };
       }
+      return { response: 'Open My account → Orders to see all your orders and their status. If you share an order number like CF241208ABC123, I can look it up.', toolsUsed: [] };
     }
 
-    // 2. Tool Check: Custom Pricing
-    if (lower.includes('price') && (lower.includes('custom') || lower.includes('bespoke') || lower.includes('tailor'))) {
-      const pricing = await aiTools.calculateCustomPrice({ fabricId: 'gots_cotton' });
+    // 2. Custom pricing, from the store's real price rules.
+    if (lower.includes('price') && (lower.includes('custom') || lower.includes('bespoke') || lower.includes('tailor') || lower.includes('print'))) {
       return {
-        response: `Our Made-to-Measure bespoke garments start at ₹${pricing.basePrice.toLocaleString('en-IN')}, including pattern making and laser cutting. Premium fabrics like Japanese Selvedge Denim or Pure Biella Linen add ₹800–₹1,500. Free monogramming is included.`,
-        toolsUsed: ['calculateCustomPrice'],
-        data: { pricing }
+        response: 'Custom pieces start from the price of the garment you choose. Printing adds ₹199 for each printed side (front or back). Tailoring adds ₹150 for a collar other than spread and ₹250 for a monogram. Some fabrics cost extra, shown next to each fabric in the studio.',
+        toolsUsed: []
       };
     }
 
@@ -148,40 +145,30 @@ class OllamaService {
       }
     }
 
-    // Resilience Fallback: Intelligent conversational responses in Hindi, Hinglish, and English
+    // Without a language model the helper answers from store data and fixed store policies only.
     if (matchedProducts.length > 0) {
-      const prodList = matchedProducts.map(p => `• ${p.name} — ₹${p.price.toLocaleString('en-IN')} (${p.fabric})`).join('\n');
-      const isHindi = lower.includes('chahiye') || lower.includes('dikhao') || lower.includes('kuch') || lower.includes('hai');
-      const greeting = isHindi
-        ? `Aapke liye CODED FIT collection me se ye best options available hain:\n\n${prodList}\n\nAap inko customize kar sakte hain ya directly standard sizes me order kar sakte hain.`
-        : `Here are the top pieces from the CODED FIT collection matching your request:\n\n${prodList}\n\nEach garment is crafted with sustainable Ahmedabad GOTS textiles and can be tailored to your digital Fit Profile.`;
-
-      return {
-        response: greeting,
-        toolsUsed: ['searchProducts'],
-        products: matchedProducts
-      };
+      const prodList = matchedProducts.map(p => `• ${p.name} — ₹${p.price.toLocaleString('en-IN')}`).join('\n');
+      return { response: `Here’s what matches in the shop right now:\n\n${prodList}`, toolsUsed: ['searchProducts'], products: matchedProducts };
+    }
+    if (searchParams.category || searchParams.color || searchParams.maxPrice) {
+      return { response: 'Nothing in the shop matches that right now. Try a different colour or price, or browse all pieces in the shop.', toolsUsed: ['searchProducts'] };
     }
 
-    // Fit Advice response
     if (lower.includes('size') || lower.includes('fit') || lower.includes('measurement')) {
       return {
-        response: `For optimal fit, CODED FIT uses your 3D digital Twin measurements. Based on standard sizing:\n• Chest 36-38": Size S\n• Chest 39-41": Size M\n• Chest 42-44": Size L\n• Chest 45-47": Size XL\n\nYou can also visit the /fit-profile page to save your exact measurements for zero-guesswork tailoring.`,
-        toolsUsed: ['getRecommendations']
-      };
-    }
-
-    // Fabric advice
-    if (lower.includes('fabric') || lower.includes('kapda') || lower.includes('summer')) {
-      return {
-        response: `For Indian climate and summer comfort, we recommend:\n1. Ahmedabad GOTS Organic Cotton (280 GSM) - Highly breathable, combed texture.\n2. Biella Organic Italian Linen (210 GSM) - Lightweight, natural airflow.\n3. TENCEL Lyocell Blend - Silky smooth drape with moisture absorption.\n\nAll fabrics are pre-shrunk and sourced from certified partner mills.`,
+        response: 'For tops, a rough guide by chest size: 36–38" is S, 39–41" is M, 42–44" is L and 45–47" is XL. For a closer suggestion, enter your measurements on the Find my size page.',
         toolsUsed: []
       };
     }
+    if (lower.includes('return') || lower.includes('refund') || lower.includes('exchange')) {
+      return { response: 'Ready-made pieces can be returned within 7 days of delivery from My account → Orders. Pieces made for you can’t be returned. Refunds go back to the original payment method once the return is received.', toolsUsed: [] };
+    }
+    if (lower.includes('delivery') || lower.includes('shipping') || lower.includes('cod') || lower.includes('cash')) {
+      return { response: 'Delivery is free on orders over ₹1,999; otherwise it’s ₹99. Cash on delivery is available for orders up to ₹10,000.', toolsUsed: [] };
+    }
 
-    // General fallback
     return {
-      response: `Welcome to CODED FIT. I can help you discover ready-to-wear garments, configure Made-to-Measure bespoke pieces, recommend sizes using your Fit Profile, or track existing orders. Tell me what you are looking for today.`,
+      response: 'I can find pieces in the shop (try “black tee under 1500”), explain sizes, delivery and returns, or check one of your orders when you’re signed in.',
       toolsUsed: []
     };
   }

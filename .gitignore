@@ -41,3 +41,6 @@ Thumbs.db
 .expo/
 backend/uploads/*
 !backend/uploads/.gitkeep
+
+# Copied from node_modules by frontend/scripts/copy-mediapipe.mjs
+frontend/public/mediapipe/

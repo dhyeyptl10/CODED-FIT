@@ -1,287 +1,281 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { ShieldCheck, Lock, CreditCard, CheckCircle2, ArrowRight, Truck } from 'lucide-react';
+import { ShieldCheck, Lock, CreditCard, CheckCircle2, Truck, Banknote, Plus, MapPin } from 'lucide-react';
 import { useCartStore } from '@/store/cartStore';
 import { useAuthStore } from '@/store/authStore';
 import { openCheckout } from '@/lib/checkout';
-import { api } from '@/services/api';
+import { api, errorMessage, type Address, type ApiOrder, type Totals } from '@/services/api';
+import AddressForm from '@/components/account/AddressForm';
+
+type Quote = { totals: Totals; codAvailable: boolean; codLimit: number; onlinePaymentsEnabled: boolean; hasIssues: boolean };
+const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 
 export default function CheckoutPage() {
-  const router = useRouter();
-  const { items, totals, clearCart } = useCartStore();
-  const { user, isAuthenticated, openLoginModal } = useAuthStore();
-  const pending = useRef<{key:string;order:any} | null>(null);
-  const [error, setError] = useState('');
+  const { items, refresh } = useCartStore();
+  const { user, isAuthenticated, ready, openLoginModal } = useAuthStore();
 
-  const [shipping, setShipping] = useState({
-    fullName: user?.name || '',
-    phone: user?.phone || '',
-    street: '',
-    city: 'Bengaluru',
-    state: 'Karnataka',
-    postalCode: '',
-    country: 'India'
-  });
-
-  const [paymentMethod, setPaymentMethod] = useState<'razorpay' | 'upi' | 'cod'>('razorpay');
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [addressId, setAddressId] = useState('');
+  const [addingAddress, setAddingAddress] = useState(false);
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [method, setMethod] = useState<'cod' | 'razorpay'>('cod');
+  const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(false);
-  const [orderComplete, setOrderComplete] = useState<any | null>(null);
+  const [error, setError] = useState('');
+  const [pendingOrder, setPendingOrder] = useState<ApiOrder | null>(null);
+  const [placed, setPlaced] = useState<ApiOrder | null>(null);
 
-  const handlePayAndPlaceOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!isAuthenticated) {openLoginModal('email');return;}
-    if (!items.length || processing) return;
+  const load = useCallback(async () => {
+    setLoading(true);
     setError('');
-    if (!shipping.fullName || !shipping.street || !shipping.phone || !shipping.postalCode) {
-      alert('Please fill in complete delivery details.');
-      return;
-    }
-
     try {
-      setProcessing(true);
+      const [a, q] = await Promise.all([api.getAddresses(), api.checkoutQuote()]);
+      setAddresses(a.addresses);
+      setAddressId(prev => prev && a.addresses.some(x => x._id === prev) ? prev : (a.addresses.find(x => x.isDefault) || a.addresses[0])?._id || '');
+      setAddingAddress(a.addresses.length === 0);
+      setQuote(q);
+      setMethod(m => (m === 'cod' && !q.codAvailable && q.onlinePaymentsEnabled ? 'razorpay' : m === 'razorpay' && !q.onlinePaymentsEnabled ? 'cod' : m));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-      const payload = {items, shippingAddress:shipping, discountCode:totals.appliedCoupon?.code};
-      const key = JSON.stringify(payload);
-      if (pending.current?.key !== key) {
-        const created = await api.createOrder(payload);
-        pending.current = {key,order:created.order};
+  useEffect(() => {
+    if (ready && isAuthenticated) load();
+    else if (ready) setLoading(false);
+  }, [ready, isAuthenticated, load, items.length]);
+
+  const payOnline = async (order: ApiOrder) => {
+    const session = await api.createPaymentSession(order._id);
+    const result = await openCheckout(session, {
+      name: session.prefill?.name || user?.name,
+      email: session.prefill?.email || user?.email,
+      contact: session.prefill?.contact || user?.phone
+    });
+    const verified = await api.verifyPayment({ orderId: order._id, ...result });
+    return verified.order;
+  };
+
+  const placeOrder = async () => {
+    if (processing) return;
+    if (!addressId) { setError('Choose or add a delivery address.'); return; }
+    setProcessing(true);
+    setError('');
+    try {
+      if (pendingOrder) {
+        // The order already exists and is waiting for payment: retry the payment only.
+        const paid = await payOnline(pendingOrder);
+        setPendingOrder(null);
+        setPlaced(paid);
+        return;
       }
-      const order = pending.current!.order;
-      const intent = await api.createPaymentIntent(order._id);
-      const result = await openCheckout(intent,{name:shipping.fullName,contact:shipping.phone});
-      await api.verifyPayment({orderId:order._id,razorpayPaymentId:result.razorpay_payment_id,razorpayOrderId:result.razorpay_order_id,razorpaySignature:result.razorpay_signature});
-      clearCart();
-      setOrderComplete(order);
-    } catch (e: any) {
-      setError(e.message || 'Payment or order placement failed.');
+      const { order } = await api.createOrder(addressId, method);
+      await refresh();
+      if (method === 'cod') { setPlaced(order); return; }
+      setPendingOrder(order);
+      const paid = await payOnline(order);
+      setPendingOrder(null);
+      setPlaced(paid);
+    } catch (e) {
+      setError(errorMessage(e));
+      if (!pendingOrder) load();
     } finally {
       setProcessing(false);
     }
   };
 
-  if (orderComplete) {
+  if (placed) {
+    const cod = placed.payment.method === 'cod';
     return (
-      <div className="max-w-2xl mx-auto px-4 py-20 text-center space-y-6">
-        <div className="w-20 h-20 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center">
+      <div className="max-w-2xl mx-auto px-4 py-20 text-center space-y-6 cf-fade">
+        <div className="w-20 h-20 rounded-full bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center">
           <CheckCircle2 size={40} />
         </div>
-        <span className="text-xs font-mono font-bold text-gold-dark tracking-widest uppercase block">
-          ATELIER ORDER CONFIRMED
-        </span>
-        <h1 className="font-headline font-black text-3xl text-obsidian tracking-tight uppercase">
-          ORDER #{orderComplete.orderNumber}
-        </h1>
-        <p className="text-sm font-body text-gray-600 max-w-md mx-auto leading-relaxed">
-          Payment confirmed. Your unit-of-one garment order has been entered into the atelier production queue.
+        <h1 className="font-headline font-black text-4xl text-obsidian tracking-tight uppercase">Order placed</h1>
+        <p className="text-base text-gray-600 max-w-md mx-auto leading-relaxed">
+          Thanks{user?.name ? `, ${user.name.split(' ')[0]}` : ''}. Your order <strong className="text-obsidian">{placed.orderNumber}</strong> is confirmed.{' '}
+          {cod ? `Please keep ${inr(placed.totals.total)} ready to pay when it arrives.` : `We’ve received your payment of ${inr(placed.totals.total)}.`}
         </p>
-
-        <div className="p-4 bg-alabaster rounded-xl border border-border-light max-w-md mx-auto text-xs font-mono text-left space-y-1.5">
-          <div className="flex justify-between">
-            <span className="text-gray-500">Dispatch Protocol:</span>
-            <strong className="text-obsidian">Standard delivery</strong>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-gray-500">Carrier:</span>
-            <strong className="text-obsidian">Assigned after fulfilment</strong>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-gray-500">Estimated Delivery:</span>
-            <strong className="text-obsidian">Confirmed after dispatch</strong>
-          </div>
+        <div className="p-5 bg-alabaster border border-border-light max-w-md mx-auto text-sm text-left space-y-2">
+          <div className="flex justify-between gap-4"><span className="text-gray-500">Payment</span><strong className="text-obsidian">{cod ? 'Cash on delivery' : 'Paid online'}</strong></div>
+          <div className="flex justify-between gap-4"><span className="text-gray-500">Delivering to</span><strong className="text-obsidian text-right">{placed.shippingAddress.fullName}, {placed.shippingAddress.city}</strong></div>
+          <div className="flex justify-between gap-4"><span className="text-gray-500">Tracking</span><strong className="text-obsidian text-right">Shared once your order ships</strong></div>
         </div>
-
-        <div className="pt-4 flex gap-4 justify-center">
-          <Link
-            href="/account/orders"
-            className="bg-obsidian hover:bg-gold text-porcelain hover:text-obsidian px-6 py-3.5 rounded-xl font-mono font-bold text-xs tracking-wider uppercase transition-colors"
-          >
-            TRACK LIVE PRODUCTION
-          </Link>
-          <Link
-            href="/shop"
-            className="bg-alabaster hover:bg-gray-200 text-obsidian px-6 py-3.5 rounded-xl font-mono font-bold text-xs tracking-wider uppercase border border-border-light transition-colors"
-          >
-            CONTINUE BROWSING
-          </Link>
+        <div className="pt-2 flex flex-wrap gap-3 justify-center">
+          <Link href={`/account/orders/${placed._id}`} className="cf-btn cf-btn-primary">View order</Link>
+          <Link href="/shop" className="cf-btn cf-btn-secondary">Continue shopping</Link>
         </div>
       </div>
     );
   }
 
+  const header = (
+    <div className="pb-5 border-b border-border-light">
+      <p className="cf-kicker mb-1">Checkout</p>
+      <h1 className="font-headline font-black text-4xl text-obsidian tracking-tight uppercase">Delivery and payment</h1>
+    </div>
+  );
+
+  if (!ready || (isAuthenticated && loading && !quote)) {
+    return <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">{header}<p className="text-gray-500">Loading your bag…</p></div>;
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-5">
+        <Lock className="mx-auto text-obsidian" size={32} />
+        <h1 className="font-headline font-black text-3xl uppercase text-obsidian">Sign in to check out</h1>
+        <p className="text-gray-600">Your bag is saved. Sign in or create an account and we’ll bring it with you.</p>
+        <button className="cf-btn cf-btn-primary" onClick={() => openLoginModal('signin')}>Sign in</button>
+      </div>
+    );
+  }
+
+  if (!items.length && !pendingOrder) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-5">
+        <h1 className="font-headline font-black text-3xl uppercase text-obsidian">Your bag is empty</h1>
+        <p className="text-gray-600">Add something you like and come back here to check out.</p>
+        <Link href="/shop" className="cf-btn cf-btn-primary">Shop all pieces</Link>
+      </div>
+    );
+  }
+
+  const totals = pendingOrder?.totals || quote?.totals;
+  const canPay = !!addressId && !!quote && !quote.hasIssues && (method === 'cod' ? quote.codAvailable : quote.onlinePaymentsEnabled);
+  const noMethod = quote && !quote.codAvailable && !quote.onlinePaymentsEnabled;
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      <div className="pb-4 border-b border-border-light">
-        <span className="text-[10px] font-mono font-bold text-gold-dark tracking-widest uppercase block mb-1">
-          CHECKOUT PIPELINE ✦ STEP 02 OF 02
-        </span>
-        <h1 className="font-headline font-black text-3xl text-obsidian tracking-tight uppercase">
-          SECURE ATELIER CHECKOUT
-        </h1>
-      </div>
+      {header}
 
-      {error && <p role="alert" className="p-4 bg-red-50 text-red-700 rounded-xl">{error}</p>}
-      <form onSubmit={handlePayAndPlaceOrder} className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-        {/* Left Col: Shipping Address & Delivery */}
+      {error && <p role="alert" className="cf-error">{error}</p>}
+      {quote?.hasIssues && (
+        <p role="alert" className="cf-error">
+          Some items in your bag need attention (stock changed or an item is no longer sold). <Link href="/cart" className="underline font-semibold">Review your bag</Link>
+        </p>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
         <div className="lg:col-span-7 space-y-6">
-          {/* Shipping Form */}
-          <div className="bg-porcelain p-6 rounded-2xl border border-border-light shadow-xs space-y-4">
-            <h3 className="font-headline font-bold text-sm text-obsidian uppercase tracking-wider">
-              1. SHIPPING DESTINATION
-            </h3>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-mono">
-              <div className="space-y-1">
-                <label className="text-gray-700 font-bold block">FULL NAME</label>
-                <input
-                  type="text"
-                  required
-                  value={shipping.fullName}
-                  onChange={(e) => setShipping({ ...shipping, fullName: e.target.value })}
-                  placeholder="Arjun Mehta"
-                  className="w-full px-3 py-2.5 bg-alabaster border border-border-light rounded-lg text-obsidian focus:outline-none focus:border-gold"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-gray-700 font-bold block">PHONE NUMBER</label>
-                <input
-                  type="tel"
-                  required
-                  value={shipping.phone}
-                  onChange={(e) => setShipping({ ...shipping, phone: e.target.value })}
-                  placeholder="9876543210"
-                  className="w-full px-3 py-2.5 bg-alabaster border border-border-light rounded-lg text-obsidian focus:outline-none focus:border-gold"
-                />
-              </div>
-
-              <div className="sm:col-span-2 space-y-1">
-                <label className="text-gray-700 font-bold block">STREET ADDRESS / RESIDENCE</label>
-                <input
-                  type="text"
-                  required
-                  value={shipping.street}
-                  onChange={(e) => setShipping({ ...shipping, street: e.target.value })}
-                  placeholder="Apartment, Studio, Street No."
-                  className="w-full px-3 py-2.5 bg-alabaster border border-border-light rounded-lg text-obsidian focus:outline-none focus:border-gold"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-gray-700 font-bold block">CITY</label>
-                <input
-                  type="text"
-                  required
-                  value={shipping.city}
-                  onChange={(e) => setShipping({ ...shipping, city: e.target.value })}
-                  className="w-full px-3 py-2.5 bg-alabaster border border-border-light rounded-lg text-obsidian focus:outline-none focus:border-gold"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-gray-700 font-bold block">PIN CODE</label>
-                <input
-                  type="text"
-                  required
-                  value={shipping.postalCode}
-                  onChange={(e) => setShipping({ ...shipping, postalCode: e.target.value })}
-                  placeholder="560001"
-                  className="w-full px-3 py-2.5 bg-alabaster border border-border-light rounded-lg text-obsidian focus:outline-none focus:border-gold"
-                />
-              </div>
+          {/* 1. Address */}
+          <section className="bg-white p-6 border border-border-light space-y-4" aria-labelledby="ship-h">
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="ship-h" className="font-headline font-bold text-lg text-obsidian uppercase tracking-wide">1. Delivery address</h2>
+              {!addingAddress && addresses.length > 0 && !pendingOrder && (
+                <button type="button" className="cf-link inline-flex items-center gap-1" onClick={() => setAddingAddress(true)}><Plus size={14} /> Add new</button>
+              )}
             </div>
-          </div>
 
-          {/* Payment Method Selector */}
-          <div className="bg-porcelain p-6 rounded-2xl border border-border-light shadow-xs space-y-4">
-            <h3 className="font-headline font-bold text-sm text-obsidian uppercase tracking-wider">
-              2. PAYMENT GATEWAY (SERVER ENCRYPTED)
-            </h3>
-
-            <div className="space-y-2">
-              <label
-                onClick={() => setPaymentMethod('razorpay')}
-                className={`p-4 rounded-xl border flex items-center justify-between cursor-pointer transition-colors ${
-                  paymentMethod === 'razorpay' ? 'border-gold bg-gold/5' : 'border-border-light'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <CreditCard size={18} className="text-gold" />
-                  <div>
-                    <span className="font-headline font-bold text-xs text-obsidian block">
-                      RAZORPAY SECURE (CARDS, NETBANKING, UPI)
+            {pendingOrder ? (
+              <p className="text-sm text-gray-700">
+                Delivering to {pendingOrder.shippingAddress.fullName}, {pendingOrder.shippingAddress.line1}, {pendingOrder.shippingAddress.city} {pendingOrder.shippingAddress.postalCode}.
+              </p>
+            ) : addingAddress ? (
+              <AddressForm
+                submitLabel="Save and deliver here"
+                onSaved={(a, all) => { setAddresses(all); setAddressId(a._id); setAddingAddress(false); }}
+                onCancel={addresses.length ? () => setAddingAddress(false) : undefined}
+              />
+            ) : (
+              <div className="space-y-2" role="radiogroup" aria-label="Saved addresses">
+                {addresses.map(a => (
+                  <label key={a._id} className={`cf-option ${addressId === a._id ? 'is-active' : ''}`}>
+                    <input type="radio" name="address" className="accent-[#e5192b] mt-1" checked={addressId === a._id} onChange={() => setAddressId(a._id)} />
+                    <span className="text-sm leading-relaxed">
+                      <strong className="text-obsidian">{a.fullName}</strong>
+                      {a.label && <span className="ml-2 text-[11px] uppercase tracking-wide text-gray-500 border border-border-light px-1.5 py-0.5">{a.label}</span>}
+                      <span className="block text-gray-600">{a.line1}{a.line2 ? `, ${a.line2}` : ''}, {a.city}, {a.state} {a.postalCode}</span>
+                      <span className="block text-gray-500">Mobile {a.phone}</span>
                     </span>
-                    <span className="text-[10px] font-mono text-gray-500">
-                      HMAC SHA-256 Verified Server Transaction
-                    </span>
-                  </div>
-                </div>
-                <input type="radio" checked={paymentMethod === 'razorpay'} onChange={() => {}} className="accent-gold" />
-              </label>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Col: Order Snapshot & Pay CTA */}
-        <div className="lg:col-span-5 bg-porcelain p-6 rounded-2xl border border-border-light shadow-xs space-y-6">
-          <h3 className="font-headline font-bold text-sm text-obsidian uppercase tracking-wider">
-            BAG SUMMARY ({items.length} ITEMS)
-          </h3>
-
-          <div className="space-y-3 divide-y divide-border-light max-h-60 overflow-y-auto">
-            {items.map((i) => (
-              <div key={i.id} className="pt-2 first:pt-0 flex justify-between text-xs font-mono">
-                <div>
-                  <strong className="text-obsidian block truncate max-w-xs">{i.name}</strong>
-                  <span className="text-gray-500 text-[10px]">Qty: {i.qty} • Size: {i.size}</span>
-                </div>
-                <span className="font-bold text-obsidian">₹{(i.price * i.qty).toLocaleString('en-IN')}</span>
-              </div>
-            ))}
-          </div>
-
-          <div className="space-y-1.5 text-xs font-mono pt-3 border-t border-border-light">
-            <div className="flex justify-between text-gray-600">
-              <span>Subtotal</span>
-              <span>₹{totals.subtotal.toLocaleString('en-IN')}</span>
-            </div>
-            {totals.discount > 0 && (
-              <div className="flex justify-between text-emerald-700 font-bold">
-                <span>Discount</span>
-                <span>-₹{totals.discount.toLocaleString('en-IN')}</span>
+                  </label>
+                ))}
               </div>
             )}
-            <div className="flex justify-between text-gray-600">
-              <span>Additional tax</span>
-              <span>₹{totals.tax.toLocaleString('en-IN')}</span>
-            </div>
-            <div className="flex justify-between text-gray-600">
-              <span>Express Air Delivery</span>
-              <span>{totals.shipping === 0 ? <strong className="text-emerald-700">FREE</strong> : `₹${totals.shipping}`}</span>
-            </div>
-            <div className="pt-3 border-t border-border-light flex justify-between font-headline font-bold text-base text-obsidian">
-              <span>TOTAL PAYABLE</span>
-              <span className="text-gold-dark">₹{totals.total.toLocaleString('en-IN')}</span>
-            </div>
-          </div>
+          </section>
 
-          <button
-            type="submit"
-            disabled={processing || !items.length}
-            className="w-full bg-vermillion hover:bg-vermillion-glow text-porcelain py-4 rounded-xl font-mono font-bold text-xs tracking-wider uppercase transition-all shadow-md flex items-center justify-center gap-2"
-          >
-            <Lock size={15} />
-            <span>{processing ? 'CALIBRATING PAYMENT...' : `PAY ₹${totals.total.toLocaleString('en-IN')}`}</span>
-          </button>
-
-          <div className="flex items-center justify-center gap-2 text-[10px] font-mono text-gray-500">
-            <ShieldCheck size={14} className="text-emerald-600" />
-            <span>256-Bit Encrypted Atelier Transaction</span>
-          </div>
+          {/* 2. Payment */}
+          <section className="bg-white p-6 border border-border-light space-y-4" aria-labelledby="pay-h">
+            <h2 id="pay-h" className="font-headline font-bold text-lg text-obsidian uppercase tracking-wide">2. Payment</h2>
+            {pendingOrder ? (
+              <p className="text-sm text-gray-700">Order {pendingOrder.orderNumber} is saved and waiting for payment. Pay now, or find it later in your orders.</p>
+            ) : (
+              <div className="space-y-2" role="radiogroup" aria-label="Payment method">
+                <label className={`cf-option ${method === 'cod' ? 'is-active' : ''} ${quote?.codAvailable ? '' : 'is-disabled'}`}>
+                  <input type="radio" name="pay" className="accent-[#e5192b] mt-1" disabled={!quote?.codAvailable} checked={method === 'cod'} onChange={() => setMethod('cod')} />
+                  <Banknote size={18} className="text-obsidian mt-0.5 shrink-0" />
+                  <span className="text-sm">
+                    <strong className="text-obsidian block">Cash on delivery</strong>
+                    <span className="text-gray-500">{quote?.codAvailable ? 'Pay in cash or UPI when your order arrives.' : `Available on orders up to ${inr(quote?.codLimit || 0)}.`}</span>
+                  </span>
+                </label>
+                <label className={`cf-option ${method === 'razorpay' ? 'is-active' : ''} ${quote?.onlinePaymentsEnabled ? '' : 'is-disabled'}`}>
+                  <input type="radio" name="pay" className="accent-[#e5192b] mt-1" disabled={!quote?.onlinePaymentsEnabled} checked={method === 'razorpay'} onChange={() => setMethod('razorpay')} />
+                  <CreditCard size={18} className="text-obsidian mt-0.5 shrink-0" />
+                  <span className="text-sm">
+                    <strong className="text-obsidian block">UPI, cards and netbanking</strong>
+                    <span className="text-gray-500">{quote?.onlinePaymentsEnabled ? 'Secure payment through Razorpay.' : 'Online payment isn’t available right now.'}</span>
+                  </span>
+                </label>
+                {noMethod && <p className="cf-error">No payment method is available for this order. Reduce the bag below {inr(quote!.codLimit)} to use cash on delivery.</p>}
+              </div>
+            )}
+          </section>
         </div>
-      </form>
+
+        {/* Summary */}
+        <aside className="lg:col-span-5 bg-white p-6 border border-border-light space-y-5 lg:sticky lg:top-28" aria-labelledby="sum-h">
+          <h2 id="sum-h" className="font-headline font-bold text-lg text-obsidian uppercase tracking-wide">Order summary <span className="text-gray-400 font-medium">({items.reduce((n, i) => n + i.qty, 0)})</span></h2>
+
+          <ul className="divide-y divide-border-light max-h-72 overflow-y-auto pr-1">
+            {items.map(i => (
+              <li key={i.id} className="py-3 first:pt-0 flex gap-3 text-sm">
+                {i.image && <img src={i.image} alt="" className="w-14 h-16 object-cover bg-alabaster shrink-0" />}
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-obsidian truncate">{i.outfit?.title || i.name}</p>
+                  <p className="text-gray-500 text-xs">Size {i.size}{i.colorName ? ` · ${i.colorName}` : ''} · Qty {i.qty}</p>
+                </div>
+                <span className="font-semibold text-obsidian whitespace-nowrap">{inr(i.price * i.qty)}</span>
+              </li>
+            ))}
+          </ul>
+
+          {totals && (
+            <dl className="space-y-2 text-sm pt-4 border-t border-border-light">
+              <div className="flex justify-between text-gray-600"><dt>Subtotal</dt><dd>{inr(totals.subtotal)}</dd></div>
+              {totals.discount > 0 && (
+                <div className="flex justify-between text-emerald-700 font-medium"><dt>Discount{totals.couponCode ? ` (${totals.couponCode})` : ''}</dt><dd>−{inr(totals.discount)}</dd></div>
+              )}
+              <div className="flex justify-between text-gray-600"><dt className="flex items-center gap-1.5"><Truck size={14} /> Delivery</dt><dd>{totals.shipping === 0 ? <strong className="text-emerald-700">Free</strong> : inr(totals.shipping)}</dd></div>
+              <div className="pt-3 border-t border-border-light flex justify-between font-headline font-bold text-xl text-obsidian uppercase"><dt>Total</dt><dd>{inr(totals.total)}</dd></div>
+              <p className="text-xs text-gray-500">Prices include GST of {inr(totals.tax)}.</p>
+            </dl>
+          )}
+
+          <button type="button" onClick={placeOrder} disabled={processing || !canPay && !pendingOrder} className="cf-btn cf-btn-primary w-full !py-4">
+            <Lock size={15} />
+            {processing
+              ? 'Placing your order…'
+              : pendingOrder
+              ? `Pay ${inr(pendingOrder.totals.total)}`
+              : method === 'cod'
+              ? `Place order · ${inr(totals?.total || 0)}`
+              : `Pay ${inr(totals?.total || 0)}`}
+          </button>
+          {pendingOrder && <Link href={`/account/orders/${pendingOrder._id}`} className="block text-center cf-link">Pay later from my orders</Link>}
+
+          <p className="flex items-center justify-center gap-2 text-xs text-gray-500">
+            <ShieldCheck size={14} className="text-emerald-600" /> Easy returns within 7 days of delivery
+          </p>
+          <p className="flex items-center justify-center gap-2 text-xs text-gray-500 -mt-3">
+            <MapPin size={13} /> Delivering across India
+          </p>
+        </aside>
+      </div>
     </div>
   );
 }

@@ -144,7 +144,7 @@ async function createTryOnTask({ modelImage, garmentImage, garmentType = 'top', 
     // A provider must never resolve "success" with the input garment as output.
     if (!result || result.success !== true || !result.resultImageUrl) {
       task.status = 'failed';
-      task.error = 'Virtual try-on is temporarily unavailable. Please try again in a few moments.';
+      task.error = (result && result.message) || 'Virtual try-on is temporarily unavailable. Please try again in a few moments.';
       return { task };
     }
 

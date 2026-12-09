@@ -2,7 +2,9 @@
 
 import React from 'react';
 import {useCatalog} from '@/lib/useCatalog';
-import { Sparkles, ShoppingBag, Check } from 'lucide-react';
+import { ShoppingBag } from 'lucide-react';
+import { useAuthStore } from '@/store/authStore';
+import { api, errorMessage } from '@/services/api';
 import { GarmentType } from '@coded-fit/shared';
 import { useCustomizerStore } from '@/store/customizerStore';
 import { useCartStore } from '@/store/cartStore';
@@ -50,35 +52,28 @@ export const CustomizerPanel: React.FC = () => {
 
   const {products}=useCatalog();
   const categories:Record<string,string>={shirt:'Shirts',tshirt:'T-Shirts','oversized-tee':'T-Shirts',hoodie:'Hoodies',pants:'Bottoms',jacket:'Jackets'};
-  const product=products.find(p=>p.category===categories[garmentType]);
+  // Only pieces the store offers made to measure can be tailored.
+  const product=products.find(p=>p.customizable&&p.category===categories[garmentType]);
   React.useEffect(()=>{if(product)useCustomizerStore.setState({basePrice:product.price});},[product?.id,product?.price]);
-  const { addItem } = useCartStore();
-  const { recommendedSize, getProfileSnapshot } = useFitStore();
-  const [added, setAdded] = React.useState(false);
+  const { recommendedSize, verifiedByUser } = useFitStore();
+  const [size,setSize]=React.useState('');
+  React.useEffect(()=>{if(product&&!product.sizes.includes(size))setSize(verifiedByUser&&product.sizes.includes(recommendedSize)?recommendedSize:product.sizes.includes('M')?'M':product.sizes[0]||'');},[product?.id,size,verifiedByUser,recommendedSize]);
+  const [busy, setBusy] = React.useState(false);
+  const [note, setNote] = React.useState<{text:string;error:boolean}|null>(null);
 
   const snapshot = getCustomizationSnapshot();
 
-  const handleAddCustomToBag = () => {
-    if(!product) return;
-    const customSnapshot = getCustomizationSnapshot();
-    const fitSnapshot = getProfileSnapshot();
-
-    addItem({
-      productId: product.id,
-      name: `Bespoke ${garmentType.toUpperCase()} [${colorName}]`,
-      price: customSnapshot.totalCustomPrice,
-      qty: 1,
-      size: product.sizes.includes(recommendedSize)?recommendedSize:product.sizes[0],
-      image: product.images[0],
-      colorName,
-      colorHex,
-      type: 'made-to-measure',
-      customization: customSnapshot,
-      measurementsSnapshot: fitSnapshot
-    });
-
-    setAdded(true);
-    setTimeout(() => setAdded(false), 2000);
+  const handleAddCustomToBag = async () => {
+    if(!product||busy) return;
+    const auth=useAuthStore.getState();
+    if(!auth.isAuthenticated){auth.openLoginModal('signin');setNote({text:'Sign in to save your design and add it to your bag.',error:true});return;}
+    const s = useCustomizerStore.getState();
+    setBusy(true);setNote(null);
+    try{
+      const {outfit}=await api.saveDesign({source:'tailoring',productId:product.id,size,colorName,colorHex,fit,fabricId:s.fabricId,garmentType,collar:s.collar,cuff:s.cuff,button:s.button,pocket:s.pocket,monogram:s.monogramEnabled?s.monogramText:'',title:`Tailored ${product.name}`});
+      await useCartStore.getState().addCustom({productId:product.id,size,color:colorName,qty:1,outfitId:outfit._id});
+      setNote({text:`Added to your bag at ₹${Math.round(outfit.estimatedPrice).toLocaleString('en-IN')}.`,error:false});
+    }catch(e){setNote({text:errorMessage(e),error:true});}finally{setBusy(false);}
   };
 
   return (
@@ -192,23 +187,24 @@ export const CustomizerPanel: React.FC = () => {
       {/* 4. Bottom Order Drawer Summary */}
       <div className="p-5 bg-alabaster border-t border-border-light space-y-3">
         <div className="flex justify-between items-baseline font-mono text-xs">
-          <span className="text-gray-500">ESTIMATED PRICE:</span>
+          <span className="text-gray-500">Estimated price</span>
           <span className="font-headline font-black text-xl text-obsidian">
             ₹{snapshot.totalCustomPrice.toLocaleString('en-IN')}
           </span>
         </div>
 
-        <button
-          disabled={!product}
-          onClick={handleAddCustomToBag}
-          className="w-full bg-vermillion hover:bg-vermillion-glow text-porcelain py-3.5 rounded-xl font-mono font-bold text-xs tracking-wider uppercase transition-all shadow-md flex items-center justify-center gap-2"
-        >
-          {added ? <Check size={16} /> : <ShoppingBag size={16} />}
-          <span>{added ? 'ADDED TO BAG' : 'SAVE BESPOKE PIECE TO BAG'}</span>
+        {product && (
+          <label className="flex items-center justify-between gap-3 text-sm">
+            <span className="text-gray-600">Base size{verifiedByUser ? ' (from your measurements)' : ''}</span>
+            <select className="cf-input !w-auto !py-1.5" value={size} onChange={e=>setSize(e.target.value)}>{product.sizes.map(s=><option key={s}>{s}</option>)}</select>
+          </label>
+        )}
+        <button disabled={!product||busy||!size} onClick={()=>void handleAddCustomToBag()} className="cf-btn cf-btn-primary w-full !py-4">
+          <ShoppingBag size={16} /> {busy ? 'Adding…' : 'Add to bag'}
         </button>
-
-        <p className="text-[10px] font-mono text-gray-500 text-center">
-          {product?'Final price and fabric availability are validated at checkout.':'This garment is not currently in the catalog. You can still save the design.'}
+        {note && <p role="status" className={`text-xs text-center ${note.error?'text-vermillion':'text-emerald-700'}`}>{note.text}</p>}
+        <p className="text-[11px] text-gray-500 text-center">
+          {product ? `Based on ${product.name}. Made to order; the final price is confirmed in your bag.` : 'This garment isn’t offered made to measure yet. Choose another garment.'}
         </p>
       </div>
     </div>

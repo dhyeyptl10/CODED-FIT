@@ -2,216 +2,135 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Sparkles, Camera, ShieldCheck, Truck, RefreshCw, Star, Heart, Check } from 'lucide-react';
-import { Product, ProductColor } from '@coded-fit/shared';
+import { Sparkles, Camera, Truck, RefreshCw, Star, Heart, Check, Banknote } from 'lucide-react';
+import { ProductColor } from '@coded-fit/shared';
 import { SizeSelector } from './SizeSelector';
 import { ColorSelector } from './ColorSelector';
 import { useCartStore } from '@/store/cartStore';
 import { useAuthStore } from '@/store/authStore';
 import { useFitStore } from '@/store/fitStore';
+import { errorMessage, findVariant, sizeStock, type StoreProduct } from '@/services/api';
 
-interface Props {
-  product: Product;
-}
-
-export const ProductDetails: React.FC<Props> = ({ product }) => {
-  const [selectedSize, setSelectedSize] = useState(product.sizes[0] || 'M');
-  const [selectedColor, setSelectedColor] = useState<ProductColor>(
-    product.colors[0] || { name: 'Obsidian', hex: '#0B0C0F' }
-  );
+export const ProductDetails: React.FC<{ product: StoreProduct }> = ({ product }) => {
+  const [color, setColor] = useState<ProductColor>(product.colors[0] || { name: 'Default', hex: '#111111' });
+  const stockFor = (size: string) => sizeStock(product, size, product.colors.length ? color.name : undefined);
+  const [size, setSize] = useState(() => product.sizes.find(s => stockFor(s) > 0) || '');
+  const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(false);
+  const [error, setError] = useState('');
 
-  const { addItem } = useCartStore();
+  const addItem = useCartStore(s => s.addItem);
   const { user, toggleWishlist, openLoginModal } = useAuthStore();
-  const { recommendedSize } = useFitStore();
+  const { recommendedSize, verifiedByUser } = useFitStore();
 
   const isWishlisted = user?.wishlist?.includes(product.id) || false;
-  const discountPercent = product.compareAtPrice && product.compareAtPrice > product.price
-    ? Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)
-    : 0;
+  const soldOut = product.inventory.available <= 0;
+  const discountPercent = product.compareAtPrice && product.compareAtPrice > product.price ? Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100) : 0;
+  const rating = product.ratings;
 
-  const handleAddToBag = () => {
-    addItem({
-      productId: product.id,
-      name: product.name,
-      price: product.price,
-      originalPrice: product.compareAtPrice,
-      qty: 1,
-      size: selectedSize,
-      image: product.images[0] || '/images/hero-men.png',
-      colorName: selectedColor.name,
-      colorHex: selectedColor.hex,
-      type: 'ready-to-wear'
-    });
-    setAdded(true);
-    setTimeout(() => setAdded(false), 2000);
+  const handleAdd = async () => {
+    setError('');
+    if (!size) { setError('Choose a size.'); return; }
+    const variant = findVariant(product, size, product.colors.length ? color.name : undefined);
+    if (!variant || variant.stock <= 0) { setError('That size is sold out.'); return; }
+    setAdding(true);
+    try {
+      await addItem({ productId: product.id, variantId: variant._id, size, colorName: variant.color, qty: 1 });
+      setAdded(true);
+      setTimeout(() => setAdded(false), 2000);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setAdding(false);
+    }
   };
 
-  const handleWishlist = () => {
-    if (!user) {
-      openLoginModal('otp');
-      return;
-    }
-    toggleWishlist(product.id);
+  const handleWishlist = async () => {
+    if (!user) { openLoginModal('signin'); return; }
+    try { await toggleWishlist(product.id); } catch (e) { setError(errorMessage(e)); }
   };
 
   return (
     <div className="flex flex-col space-y-6">
-      {/* 1. Header Info */}
       <div>
         <div className="flex items-center gap-2 mb-2">
-          {product.badge && (
-            <span className="bg-gold text-obsidian text-[10px] font-mono font-bold px-2 py-0.5 rounded">
-              {product.badge}
-            </span>
-          )}
-          <span className="text-xs font-mono text-gray-500 uppercase">
-            {product.fabric}
-          </span>
+          {product.badge && <span className="bg-obsidian text-white text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-1">{product.badge}</span>}
+          <span className="text-xs text-gray-500">{product.category}</span>
         </div>
-
-        <h1 className="font-headline font-black text-2xl sm:text-3xl text-obsidian tracking-tight uppercase">
-          {product.name}
-        </h1>
-
-        {/* Rating & Dispatch */}
-        <div className="flex items-center gap-4 mt-2 text-xs font-mono text-gray-600">
-          <div className="flex items-center gap-1 text-gold-dark font-bold">
-            <Star size={14} fill="currentColor" />
-            <span>4.9 / 5.0</span>
-            <span className="text-gray-400 font-normal">(48 Atelier Reviews)</span>
-          </div>
-          <span>•</span>
-          <span className="text-emerald-700 font-medium flex items-center gap-1">
-            <Truck size={13} /> {product.dispatchTime || 'Ships in 24 Hours'}
-          </span>
-        </div>
+        <h1 className="font-headline font-black text-4xl sm:text-5xl leading-[.95] text-obsidian tracking-tight uppercase">{product.name}</h1>
+        {rating && rating.count > 0 ? (
+          <a href="#reviews" className="inline-flex items-center gap-1.5 mt-3 text-sm text-gray-700 hover:text-obsidian">
+            <Star size={15} className="text-vermillion" fill="currentColor" />
+            <strong>{rating.average.toFixed(1)}</strong>
+            <span className="text-gray-500 underline underline-offset-2">{rating.count} review{rating.count === 1 ? '' : 's'}</span>
+          </a>
+        ) : (
+          <p className="mt-3 text-sm text-gray-500">No reviews yet</p>
+        )}
       </div>
 
-      {/* 2. Price Section */}
-      <div className="flex items-baseline gap-3 p-4 bg-alabaster rounded-xl border border-border-light">
-        <span className="font-headline font-black text-3xl text-obsidian">
-          ₹{product.price.toLocaleString('en-IN')}
-        </span>
-        {product.compareAtPrice && product.compareAtPrice > product.price && (
-          <span className="font-mono text-base text-gray-400 line-through">
-            ₹{product.compareAtPrice.toLocaleString('en-IN')}
-          </span>
-        )}
+      <div className="flex flex-wrap items-baseline gap-3 pb-5 border-b border-border-light">
+        <span className="font-headline font-black text-4xl text-obsidian">₹{product.price.toLocaleString('en-IN')}</span>
         {discountPercent > 0 && (
-          <span className="bg-vermillion text-porcelain text-xs font-mono font-bold px-2 py-0.5 rounded">
-            SAVE {discountPercent}%
-          </span>
+          <>
+            <span className="text-lg text-gray-400 line-through">₹{product.compareAtPrice!.toLocaleString('en-IN')}</span>
+            <span className="bg-vermillion text-white text-xs font-mono font-bold px-2 py-1">{discountPercent}% off</span>
+          </>
         )}
-        <span className="text-[11px] font-mono text-gray-500 ml-auto">Inclusive of all taxes</span>
+        <span className="text-xs text-gray-500 w-full">Price includes GST</span>
       </div>
 
-      {/* 3. Color & Size Selectors */}
-      {product.colors && product.colors.length > 0 && (
-        <ColorSelector
-          colors={product.colors}
-          selectedColor={selectedColor}
-          onSelect={setSelectedColor}
-        />
+      {product.colors.length > 1 && <ColorSelector colors={product.colors} selectedColor={color} onSelect={c => { setColor(c); setSize(''); }} />}
+
+      {product.sizes.length > 0 && (
+        <SizeSelector sizes={product.sizes} selectedSize={size} onSelect={setSize} stock={stockFor} recommendedSize={verifiedByUser ? recommendedSize : undefined} />
       )}
 
-      <SizeSelector
-        sizes={product.sizes}
-        selectedSize={selectedSize}
-        onSelect={setSelectedSize}
-        recommendedSize={recommendedSize}
-      />
-
-      {/* 4. Action Buttons (RTW fast add vs MTM Customizer vs Try-on) */}
-      <div className="space-y-3 pt-2">
-        {/* Primary: Ready to Wear Add to Bag */}
+      <div className="space-y-3 pt-1">
         <div className="flex gap-3">
-          <button
-            onClick={handleAddToBag}
-            className="flex-1 bg-obsidian hover:bg-gold text-porcelain hover:text-obsidian py-4 rounded-xl font-mono font-bold text-xs tracking-wider uppercase transition-all shadow-md flex items-center justify-center gap-2"
-          >
-            {added ? <Check size={16} /> : null}
-            <span>{added ? 'ADDED TO BAG' : 'ADD TO BAG (READY TO WEAR)'}</span>
+          <button onClick={handleAdd} disabled={adding || soldOut} className="cf-btn cf-btn-dark flex-1 !py-4 !text-[13px]">
+            {added && <Check size={16} />}
+            {soldOut ? 'Sold out' : adding ? 'Adding…' : added ? 'Added to bag' : 'Add to bag'}
           </button>
-
           <button
             onClick={handleWishlist}
-            className={`w-14 rounded-xl border flex items-center justify-center transition-colors ${
-              isWishlisted
-                ? 'bg-vermillion/10 border-vermillion text-vermillion'
-                : 'border-border-light hover:border-obsidian text-obsidian'
-            }`}
-            title="Add to Wishlist"
+            className={`w-14 border flex items-center justify-center transition-colors ${isWishlisted ? 'border-vermillion text-vermillion bg-red-50' : 'border-border-light hover:border-obsidian text-obsidian'}`}
+            aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
+            aria-pressed={isWishlisted}
           >
             <Heart size={20} fill={isWishlisted ? 'currentColor' : 'none'} />
           </button>
         </div>
+        {error && <p role="alert" className="cf-error">{error}</p>}
 
-        {/* Secondary: Made-to-Measure & Try-On CTAs */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <Link
-            href={`/bespoke?productId=${product.id}`}
-            className="bg-alabaster-card hover:bg-gold/10 border border-gold text-obsidian py-3 px-3 rounded-xl font-mono font-bold text-[11px] tracking-wider uppercase flex items-center justify-center gap-2 transition-colors"
-          >
-            <Sparkles size={14} className="text-gold" />
-            <span>CUSTOMIZE THIS GARMENT</span>
-          </Link>
-
-          <Link
-            href={`/try-on?productId=${product.id}`}
-            className="bg-alabaster hover:bg-gray-200/50 border border-border-light text-obsidian py-3 px-3 rounded-xl font-mono font-bold text-[11px] tracking-wider uppercase flex items-center justify-center gap-2 transition-colors"
-          >
-            <Camera size={14} />
-            <span>AR VIRTUAL TRY-ON</span>
+          {product.customizable && (
+            <Link href={`/bespoke?productId=${product.id}`} className="cf-btn cf-btn-secondary">
+              <Sparkles size={14} /> Customise this piece
+            </Link>
+          )}
+          <Link href={`/try-on?productId=${product.id}`} className={`cf-btn cf-btn-secondary ${product.customizable ? '' : 'sm:col-span-2'}`}>
+            <Camera size={14} /> Try it on with a photo
           </Link>
         </div>
       </div>
 
-      {/* 5. Haute Couture Guarantees */}
-      <div className="grid grid-cols-2 gap-3 pt-4 border-t border-border-light text-xs font-mono">
-        <div className="flex items-start gap-2.5 p-3 rounded-lg bg-alabaster border border-border-light">
-          <RefreshCw size={16} className="text-gold shrink-0 mt-0.5" />
-          <div>
-            <strong className="block text-obsidian">Doorstep Trial Protocol</strong>
-            <span className="text-gray-500 text-[10px]">Free home trial &amp; alterations</span>
-          </div>
-        </div>
+      <ul className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-5 border-t border-border-light text-xs text-gray-700">
+        <li className="flex items-start gap-2"><Truck size={16} className="shrink-0" /> Free delivery on orders over ₹1,999</li>
+        <li className="flex items-start gap-2"><RefreshCw size={16} className="shrink-0" /> Easy returns within 7 days of delivery</li>
+        <li className="flex items-start gap-2"><Banknote size={16} className="shrink-0" /> Cash on delivery available</li>
+      </ul>
 
-        <div className="flex items-start gap-2.5 p-3 rounded-lg bg-alabaster border border-border-light">
-          <ShieldCheck size={16} className="text-emerald-600 shrink-0 mt-0.5" />
-          <div>
-            <strong className="block text-obsidian">GOTS Organic Certified</strong>
-            <span className="text-gray-500 text-[10px]">100% Ahmedabad Mills</span>
-          </div>
-        </div>
-      </div>
-
-      {/* 6. Product Description & Fabric Specifications */}
-      <div className="pt-4 border-t border-border-light space-y-4">
+      <div className="pt-5 border-t border-border-light space-y-4">
         <div>
-          <h3 className="font-headline font-bold text-xs uppercase tracking-widest text-obsidian mb-1.5">
-            GARMENT SPECIFICATIONS
-          </h3>
-          <p className="text-xs text-gray-600 leading-relaxed">
-            {product.description}
-          </p>
+          <h2 className="font-headline font-bold text-lg uppercase text-obsidian mb-2">Details</h2>
+          <p className="text-[15px] text-gray-700 leading-relaxed">{product.description}</p>
         </div>
-
-        {product.fabricDetails && (
-          <div className="p-3.5 bg-alabaster rounded-lg border border-border-light space-y-1.5 text-xs font-mono">
-            <div className="flex justify-between">
-              <span className="text-gray-500">Fabric Composition:</span>
-              <strong className="text-obsidian">{product.fabricDetails.composition || '100% GOTS Organic Cotton'}</strong>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">Origin / Mill:</span>
-              <strong className="text-obsidian">{product.fabricDetails.origin || 'Ahmedabad, India'}</strong>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">Fabric Weight:</span>
-              <strong className="text-obsidian">{product.fabricDetails.gsm || '240 GSM'}</strong>
-            </div>
-          </div>
+        {(product.fabric || product.care) && (
+          <dl className="text-sm space-y-2">
+            {product.fabric && <div className="flex gap-3"><dt className="text-gray-500 w-20 shrink-0">Fabric</dt><dd className="text-obsidian">{product.fabric}</dd></div>}
+            {product.care && <div className="flex gap-3"><dt className="text-gray-500 w-20 shrink-0">Care</dt><dd className="text-obsidian">{product.care}</dd></div>}
+          </dl>
         )}
       </div>
     </div>
