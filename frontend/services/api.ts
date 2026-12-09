@@ -1,117 +1,423 @@
 /**
- * CODED FIT — Unified API Service Client (/api/v1)
+ * CODED FIT — API client for the store backend (backend/, served at /api).
+ * Every price, total and stock figure shown in the store comes from these calls.
  */
+import type { Product } from '@coded-fit/shared';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api/v1';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api';
+export const TOKEN_KEY = 'coded_token';
 
-async function fetchJSON<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('coded_token') : null;
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...(options.headers as Record<string, string>)
-  };
-
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+export class ApiError extends Error {
+  status: number;
+  data: any;
+  constructor(message: string, status: number, data: any) {
+    super(message);
+    this.status = status;
+    this.data = data;
   }
+}
 
-  const res = await fetch(`${API_BASE}${endpoint}`, {
-    ...options,
-    headers
-  });
-
+async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const token = typeof window !== 'undefined' ? localStorage.getItem(TOKEN_KEY) : null;
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', ...(options.headers as Record<string, string>) };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers });
+  } catch {
+    throw new ApiError('We couldn’t reach the store. Check your connection and try again.', 0, null);
+  }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.message || `API Error: ${res.status}`);
-  }
+  if (res.status === 401 && token && typeof window !== 'undefined') window.dispatchEvent(new Event('codedfit:signed-out'));
+  if (!res.ok) throw new ApiError(data.message || `Something went wrong (${res.status}).`, res.status, data);
   return data as T;
 }
 
-export const api = {
-  getAddresses:()=>fetchJSON<{addresses:any[]}>('/customer/addresses'),
-  addAddress:(address:any)=>fetchJSON<{addresses:any[]}>('/customer/addresses',{method:'POST',body:JSON.stringify(address)}),
-  removeAddress:(id:string)=>fetchJSON<{addresses:any[]}>('/customer/addresses/'+id,{method:'DELETE'}),
-  getWishlist:()=>fetchJSON<{products:any[]}>('/customer/wishlist'),
-  setWishlist:(id:string,saved:boolean)=>fetchJSON<{wishlist:string[]}>('/customer/wishlist/'+id,{method:'PUT',body:JSON.stringify({saved})}),
-  getReturns:()=>fetchJSON<{requests:any[]}>('/customer/returns'),
-  requestReturn:(payload:any)=>fetchJSON<any>('/customer/returns',{method:'POST',body:JSON.stringify(payload)}),
-  getCustomizationOptions: () => fetchJSON<any>('/customizations/options'),
-  saveDesign: (payload:any) => fetchJSON<any>('/designs',{method:'POST',body:JSON.stringify(payload)}),
-  getDesigns: () => fetchJSON<{designs:any[]}>('/designs'),
-  // Auth
-  sendOtp: (phone: string) => fetchJSON<{ success: boolean; message: string; devCode?: string }>('/auth/send-otp', {
-    method: 'POST',
-    body: JSON.stringify({ phone })
-  }),
+const get = <T>(url: string) => request<T>(url);
 
-  verifyOtp: (phone: string, code: string, name?: string) => fetchJSON<{ success: boolean; token: string; user: any }>('/auth/verify-otp', {
-    method: 'POST',
-    body: JSON.stringify({ phone, code, name })
-  }),
+/** Multipart upload with the signed-in token (the browser sets the content type). */
+async function upload<T>(endpoint: string, form: FormData): Promise<T> {
+  const token = typeof window !== 'undefined' ? localStorage.getItem(TOKEN_KEY) : null;
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${endpoint}`, { method: 'POST', body: form, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  } catch {
+    throw new ApiError('We couldn’t reach the store. Check your connection and try again.', 0, null);
+  }
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && token) window.dispatchEvent(new Event('codedfit:signed-out'));
+  if (!res.ok) throw new ApiError(data.message || `Something went wrong (${res.status}).`, res.status, data);
+  return data as T;
+}
 
-  getMe: () => fetchJSON<{ success: boolean; user: any }>('/auth/me'),
+/** Fetches a private image with the token and returns a blob: URL (revoke it when done). */
+async function privateImage(endpoint: string): Promise<string> {
+  const token = localStorage.getItem(TOKEN_KEY);
+  const res = await fetch(`${API_BASE}${endpoint}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: 'no-store' });
+  if (!res.ok) throw new ApiError('Your photo could not be loaded.', res.status, null);
+  return URL.createObjectURL(await res.blob());
+}
+const send = <T>(method: string, url: string, body?: unknown) =>
+  request<T>(url, { method, body: body === undefined ? undefined : JSON.stringify(body) });
 
-  // Products
-  getProducts: (params: Record<string, string | number> = {}) => {
-    const qs = new URLSearchParams(params as Record<string, string>).toString();
-    return fetchJSON<{ success: boolean; products: any[]; total: number }>(`/products${qs ? `?${qs}` : ''}`);
-  },
+/* ───────── Shapes returned by the backend ───────── */
 
-  getProductBySlug: (slug: string) => fetchJSON<{ success: boolean; product: any }>(`/products/${slug}`),
+export interface ApiUser {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  role: 'customer' | 'admin';
+  createdAt?: string;
+}
 
-  // Orders & Tracking
-  createOrder: (payload: any) => fetchJSON<{ success: boolean; order: any }>('/orders', {
-    method: 'POST',
-    body: JSON.stringify(payload)
-  }),
+export interface Variant { _id: string; sku: string; size: string; color: string; stock: number }
 
-  getMyOrders: () => fetchJSON<{ success: boolean; orders: any[] }>('/orders/my-orders'),
+export interface ApiProduct {
+  _id: string;
+  name: string;
+  slug: string;
+  description: string;
+  category: { _id: string; name: string; slug: string } | null;
+  gender: 'men' | 'women' | 'unisex' | 'kids';
+  price: number;
+  compareAtPrice: number;
+  images: string[];
+  videos: string[];
+  colors: { name: string; hex: string }[];
+  sizes: string[];
+  variants: Variant[];
+  totalStock: number;
+  badge?: string;
+  fabric?: string;
+  care?: string;
+  tags?: string[];
+  status: 'active' | 'draft' | 'archived';
+  ratings: { average: number; count: number };
+  customizable?: boolean;
+  featured?: boolean;
+  studioType?: string;
+  createdAt?: string;
+}
 
-  trackOrder: (orderNumber: string) => fetchJSON<{ success: boolean; orderNumber: string; status: string; productionStatus: string; tracking: any }>(`/production/tracker/${orderNumber}`),
-
-  submitFitFeedback: (orderId: string, feedback: any) => fetchJSON<{ success: boolean; message: string }>(`/orders/${orderId}/fit-feedback`, {
-    method: 'POST',
-    body: JSON.stringify(feedback)
-  }),
-
-  // Checkout & Payments
-  createPaymentIntent: (orderId: string) => fetchJSON<{ success: boolean; orderId: string; amount: number; keyId: string; currency: string }>('/checkout/create-payment-intent', {
-    method: 'POST',
-    body: JSON.stringify({ orderId })
-  }),
-
-  verifyPayment: (payload: { orderId: string; razorpayPaymentId: string; razorpayOrderId:string; razorpaySignature: string }) => fetchJSON<{ success: boolean; message: string }>('/payments/verify', {
-    method: 'POST',
-    body: JSON.stringify(payload)
-  }),
-
-  // AI & Voice Command (GPT Astra)
-  sendAICommand: (prompt: string, context?: any) => fetchJSON<{
-    success: boolean;
-    action: string;
-    reply: string;
-    spokenReply?: string;
-    changes?: any;
-    productSuggestions?: any[];
-    suggestedPrompts?: string[];
-  }>('/ai/command', {
-    method: 'POST',
-    body: JSON.stringify({ prompt, context })
-  }),
-
-  // Try On
-  createTryOnTask: (payload: { userImage: string; garmentImage?: string; garmentType?: string }) => fetchJSON<{ success: boolean; taskId?: string; unavailable?: boolean; message?: string }>('/tryon', {
-    method: 'POST',
-    body: JSON.stringify({modelImageBase64:payload.userImage,garmentImageUrl:payload.garmentImage,garmentType:payload.garmentType})
-  }),
-
-  getTryOnStatus: (taskId: string) => fetchJSON<{ success: boolean; status: string; resultImageUrl?: string }>(`/tryon/${taskId}`),
-
-  // Fit Profile
-  saveFitProfile: (profile: any) => fetchJSON<{ success: boolean; fitProfile: any }>('/fit-profile', {
-    method: 'POST',
-    body: JSON.stringify(profile)
-  }),
-
-  getFitProfile: () => fetchJSON<{ success: boolean; fitProfile: any }>('/fit-profile/me')
+/** The store's product shape plus the real variants and stock behind it. */
+export type StoreProduct = Product & {
+  variants: Variant[];
+  categorySlug: string;
+  videos: string[];
+  customizable: boolean;
+  care?: string;
+  tags: string[];
 };
+
+export type BodyShape = 'athletic' | 'hourglass' | 'rectangle' | 'pear' | 'inverted_triangle' | 'plus';
+export type Landmark = [number, number, number, number];
+
+export interface BodyProfile {
+  _id: string;
+  heightCm: number;
+  weightKg: number;
+  chestIn: number;
+  waistIn: number;
+  hipIn: number;
+  shoulderIn: number;
+  sleeveIn: number;
+  inseamIn: number;
+  neckIn: number;
+  bodyShape: BodyShape;
+  preferredFit: 'slim' | 'regular' | 'relaxed' | 'oversized';
+  bmi?: number;
+  recommendedSize: string;
+  source: string;
+  consent?: { photoProcessing: boolean; acceptedAt?: string; version?: string };
+  photo?: { hasPhoto: boolean; width?: number; height?: number; cutoutWidth?: number; cutoutHeight?: number; uploadedAt?: string };
+  scan?: {
+    model: string;
+    landmarks: Landmark[];
+    bodyTop?: number;
+    bodyBottom?: number;
+    quality: { score: number; warnings: string[] };
+    estimates: Partial<Record<'chestIn' | 'waistIn' | 'hipIn' | 'shoulderIn' | 'sleeveIn' | 'inseamIn', number>>;
+    analyzedAt: string;
+  };
+  updatedAt?: string;
+}
+
+export interface OutfitBrief {
+  _id: string;
+  source: string;
+  title: string;
+  garmentType?: string;
+  colorName?: string;
+  colorHex?: string;
+  fit?: string;
+  fabricName?: string;
+  monogram?: string;
+  options?: { collar?: string; cuff?: string; button?: string; pocket?: string };
+  printLayers: { id: string; kind: string; side: string; text: string; image?: string }[];
+}
+
+export interface CartLine {
+  _id: string;
+  kind: 'standard' | 'custom';
+  product: { _id: string; name: string; slug: string; images: string[]; price: number; compareAtPrice?: number; status: string } | null;
+  variantId?: string;
+  size: string;
+  color: string;
+  qty: number;
+  unitPrice: number;
+  lineTotal: number;
+  available: number;
+  issue?: string | null;
+  custom?: { outfitId?: string; title?: string; fabricName?: string; fit?: string; monogram?: string; previewImage?: string } | null;
+  outfit?: OutfitBrief | null;
+}
+
+export interface Totals {
+  subtotal: number;
+  discount: number;
+  shipping: number;
+  tax: number;
+  total: number;
+  couponCode?: string | null;
+  couponMessage?: string | null;
+  freeShippingThreshold: number;
+}
+
+export interface ServerCart { items: CartLine[]; totals: Totals; itemCount: number; hasIssues: boolean }
+
+export interface Address {
+  _id: string;
+  label?: string;
+  fullName: string;
+  phone: string;
+  line1: string;
+  line2?: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  isDefault: boolean;
+}
+
+export type OrderStatus =
+  | 'pending_payment' | 'confirmed' | 'processing' | 'shipped' | 'out_for_delivery'
+  | 'delivered' | 'cancelled' | 'payment_failed' | 'returned';
+
+export interface ApiOrder {
+  _id: string;
+  orderNumber: string;
+  user?: { _id: string; name: string; email: string; phone?: string } | string;
+  items: { _id: string; product?: string; name: string; image?: string; size: string; color?: string; qty: number; unitPrice: number; lineTotal: number; kind: string; custom?: any }[];
+  shippingAddress: Omit<Address, '_id' | 'isDefault' | 'label'>;
+  totals: Totals;
+  status: OrderStatus;
+  payment: { method: 'razorpay' | 'cod'; status: 'pending' | 'paid' | 'failed' | 'refunded' | 'partially_refunded'; paidAt?: string };
+  tracking?: { carrier?: string; number?: string; url?: string };
+  timeline: { status: string; note?: string; at: string }[];
+  cancellation?: { reason?: string; at?: string; by?: string };
+  refund?: { status: string; amount?: number; reference?: string };
+  returnRequest?: { _id?: string; status: string; reason?: string; createdAt?: string } | null;
+  expiresAt?: string;
+  canCancel?: boolean;
+  canReturn?: boolean;
+  createdAt: string;
+}
+
+export interface Fabric {
+  _id: string;
+  fabricId: string;
+  name: string;
+  origin?: string;
+  gsm?: string;
+  composition?: string;
+  priceAdd: number;
+  previewColor: string;
+  inStock: boolean;
+}
+
+export interface Review {
+  _id: string;
+  rating: number;
+  title?: string;
+  comment?: string;
+  fitFeedback?: string;
+  sizePurchased?: string;
+  verifiedPurchase?: boolean;
+  user: { name: string };
+  createdAt: string;
+}
+
+/* ───────── Product adapter ───────── */
+
+const STORE_CATEGORY: Record<string, string> = {
+  't-shirts': 'T-Shirts',
+  shirts: 'Shirts',
+  hoodies: 'Hoodies',
+  jackets: 'Jackets',
+  'trousers-denim': 'Bottoms',
+  tailoring: 'Tailoring',
+  accessories: 'Accessories'
+};
+
+export function toStoreProduct(p: ApiProduct): StoreProduct {
+  const slug = p.category?.slug || '';
+  const available = Math.max(0, p.totalStock || 0);
+  return {
+    id: p._id,
+    name: p.name,
+    slug: p.slug,
+    description: p.description,
+    category: (STORE_CATEGORY[slug] || p.category?.name || 'Other') as Product['category'],
+    categorySlug: slug,
+    gender: p.gender,
+    price: p.price,
+    compareAtPrice: p.compareAtPrice || undefined,
+    images: p.images,
+    videos: p.videos || [],
+    fabric: p.fabric || '',
+    colors: p.colors || [],
+    sizes: p.sizes || [],
+    variants: p.variants || [],
+    inventory: { stock: available, reserved: 0, available, isLowStock: available > 0 && available <= 5 },
+    type: p.customizable ? 'hybrid' : 'ready-to-wear',
+    status: p.status,
+    badge: p.badge || undefined,
+    ratings: p.ratings,
+    customizable: !!p.customizable,
+    care: p.care,
+    tags: p.tags || []
+  };
+}
+
+/** The variant for a size + colour, if that combination exists. */
+export function findVariant(p: { variants: Variant[] }, size: string, color?: string) {
+  return p.variants.find(v => v.size === size && (!color || v.color === color));
+}
+
+/** Stock left for one size (and colour, when given). */
+export function sizeStock(p: { variants: Variant[] }, size: string, color?: string) {
+  return p.variants.filter(v => v.size === size && (!color || v.color === color)).reduce((n, v) => n + v.stock, 0);
+}
+
+/* ───────── Endpoints ───────── */
+
+type GuestLine = { productId: string; variantId: string; qty: number };
+
+export const api = {
+  // Account access
+  login: (email: string, password: string) => send<{ token: string; user: ApiUser }>('POST', '/auth/login', { email, password }),
+  register: (body: { name: string; email: string; phone?: string; password: string }) =>
+    send<{ token: string; user: ApiUser }>('POST', '/auth/register', body),
+  logout: () => send<{ success: boolean }>('POST', '/auth/logout'),
+  getMe: () => get<{ user: ApiUser }>('/auth/me'),
+  updateMe: (body: { name?: string; phone?: string }) => send<{ user: ApiUser }>('PUT', '/auth/me', body),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    send<{ token: string; user: ApiUser }>('POST', '/auth/change-password', { currentPassword, newPassword }),
+  forgotPassword: (email: string) => send<{ message: string }>('POST', '/auth/forgot-password', { email }),
+  resetPassword: (email: string, code: string, password: string) =>
+    send<{ token: string; user: ApiUser }>('POST', '/auth/reset-password', { email, code, password }),
+
+  // Catalogue
+  getProducts: async (params: Record<string, string | number> = {}) => {
+    const qs = new URLSearchParams({ limit: '60', ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])) }).toString();
+    const data = await get<{ items: ApiProduct[]; total: number }>(`/products?${qs}`);
+    return { products: data.items.map(toStoreProduct), total: data.total };
+  },
+  getProduct: async (idOrSlug: string) => {
+    const data = await get<{ product: ApiProduct }>(`/products/${encodeURIComponent(idOrSlug)}`);
+    return toStoreProduct(data.product);
+  },
+  getReviews: (productId: string) => get<{ reviews: Review[] }>(`/products/${productId}/reviews`),
+  getCategories: () => get<{ categories: { _id: string; name: string; slug: string; productCount?: number }[] }>('/categories'),
+  getFabrics: () => get<{ fabrics: Fabric[] }>('/fabrics'),
+  getCustomizationOptions: () => get<{ options: { fabrics: Fabric[] } }>('/customization/options'),
+
+  // Bag
+  quoteCart: (items: GuestLine[], couponCode?: string | null) => send<{ cart: ServerCart }>('POST', '/cart/quote', { items, couponCode }),
+  getCart: () => get<{ cart: ServerCart }>('/cart'),
+  addToCart: (productId: string, variantId: string, qty: number) => send<{ cart: ServerCart }>('POST', '/cart/items', { productId, variantId, qty }),
+  addCustomToCart: (body: { productId: string; size: string; color?: string; qty: number; custom: { outfitId: string } }) =>
+    send<{ cart: ServerCart }>('POST', '/cart/custom', body),
+  updateCartLine: (lineId: string, qty: number) => send<{ cart: ServerCart }>('PATCH', `/cart/items/${lineId}`, { qty }),
+  removeCartLine: (lineId: string) => send<{ cart: ServerCart }>('DELETE', `/cart/items/${lineId}`),
+  applyCoupon: (code: string) => send<{ cart: ServerCart }>('PUT', '/cart/coupon', { code }),
+  removeCoupon: () => send<{ cart: ServerCart }>('DELETE', '/cart/coupon'),
+  mergeCart: (items: GuestLine[]) => send<{ cart: ServerCart }>('POST', '/cart/merge', { items }),
+
+  // Checkout and payment
+  checkoutQuote: () =>
+    send<{ totals: Totals; codAvailable: boolean; codLimit: number; onlinePaymentsEnabled: boolean; hasIssues: boolean }>('POST', '/checkout/quote'),
+  createOrder: (addressId: string, paymentMethod: 'cod' | 'razorpay') => send<{ order: ApiOrder }>('POST', '/orders', { addressId, paymentMethod }),
+  createPaymentSession: (orderId: string) =>
+    send<{ keyId: string; razorpayOrderId: string; amount: number; currency: string; orderNumber: string; prefill: { name?: string; email?: string; contact?: string } }>(
+      'POST',
+      '/payments/razorpay/session',
+      { orderId }
+    ),
+  verifyPayment: (body: { orderId: string; razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) =>
+    send<{ order: ApiOrder }>('POST', '/payments/razorpay/verify', body),
+
+  // Orders
+  getMyOrders: () => get<{ orders: ApiOrder[] }>('/orders'),
+  getOrder: (id: string) => get<{ order: ApiOrder }>(`/orders/${id}`),
+  cancelOrder: (id: string, reason: string) => send<{ order: ApiOrder }>('POST', `/orders/${id}/cancel`, { reason }),
+  requestReturn: (id: string, reason: string, details?: string) => send<{ order: ApiOrder }>('POST', `/orders/${id}/return`, { reason, details }),
+
+  // Addresses and wishlist
+  getAddresses: () => get<{ addresses: Address[] }>('/addresses'),
+  addAddress: (a: Omit<Address, '_id' | 'isDefault'> & { isDefault?: boolean }) => send<{ address: Address; addresses: Address[] }>('POST', '/addresses', a),
+  updateAddress: (id: string, a: Partial<Address>) => send<{ address: Address; addresses: Address[] }>('PUT', `/addresses/${id}`, a),
+  setDefaultAddress: (id: string) => send<{ addresses: Address[] }>('PATCH', `/addresses/${id}`, { isDefault: true }),
+  removeAddress: (id: string) => send<{ addresses: Address[] }>('DELETE', `/addresses/${id}`),
+  getWishlist: () => get<{ items: ApiProduct[] }>('/wishlist'),
+  addToWishlist: (productId: string) => send<{ items: ApiProduct[] }>('POST', `/wishlist/${productId}`),
+  removeFromWishlist: (productId: string) => send<{ items: ApiProduct[] }>('DELETE', `/wishlist/${productId}`),
+
+  // Saved designs (print studio and tailoring)
+  getDesigns: () => get<{ outfits: any[] }>('/outfits'),
+  saveDesign: (body: Record<string, unknown>) => send<{ outfit: any }>('POST', '/outfits', body),
+  deleteDesign: (id: string) => send<{ success: boolean }>('DELETE', `/outfits/${id}`),
+
+  // Fit profile
+  getFitProfile: () => get<{ fitProfile: any }>('/fit-profile'),
+  saveFitProfile: (profile: Record<string, unknown>) => send<{ fitProfile: BodyProfile }>('POST', '/fit-profile', profile),
+  getBodyProfile: () => get<{ fitProfile: BodyProfile | null }>('/fit-profile'),
+  deleteBodyProfile: () => send<{ message: string }>('DELETE', '/fit-profile'),
+  saveBodyScan: (form: FormData) => upload<{ fitProfile: BodyProfile }>('/fit-profile/body-scan', form),
+  deleteBodyScan: () => send<{ fitProfile: BodyProfile }>('DELETE', '/fit-profile/body-scan'),
+  bodyImage: (kind: 'photo' | 'cutout') => privateImage(`/fit-profile/body-scan/${kind}`),
+
+  // Photo try-on
+  createTryOnTask: (productId: string, modelImageBase64: string) =>
+    send<{ taskId?: string; status?: string; resultImageUrl?: string; message?: string }>('POST', '/try-on', { productId, modelImageBase64 }),
+  getTryOnStatus: (taskId: string) => get<{ task: { status: string; resultImageUrl?: string; error?: string } }>(`/try-on/${taskId}`),
+
+  // Style assistant
+  chat: (message: string, history: { role: string; content: string }[] = []) =>
+    send<{ response: string; products?: any[] }>('POST', '/ai/chat', { message, history }),
+
+  // Newsletter
+  subscribe: (email: string) => send<{ message: string }>('POST', '/newsletter', { email, consent: true }),
+
+  // Store admin
+  admin: {
+    metrics: () => get<{ metrics: any }>('/admin/metrics'),
+    orders: (q = '') => get<{ items: ApiOrder[]; total: number }>(`/admin/orders?limit=50${q}`),
+    order: (id: string) => get<{ order: ApiOrder }>(`/admin/orders/${id}`),
+    setOrderStatus: (id: string, body: { status: string; note?: string; tracking?: { carrier?: string; number?: string; url?: string } }) =>
+      send<{ order: ApiOrder }>('PATCH', `/admin/orders/${id}/status`, body),
+    cancelOrder: (id: string, reason: string) => send<{ order: ApiOrder }>('POST', `/admin/orders/${id}/cancel`, { reason }),
+    products: (q = '') => get<{ items: ApiProduct[]; total: number }>(`/admin/products?limit=200${q}`),
+    updateProduct: (id: string, body: Record<string, unknown>) => send<{ product: ApiProduct }>('PUT', `/admin/products/${id}`, body),
+    setStock: (productId: string, variantId: string, stock: number) =>
+      send<{ success: boolean }>('PATCH', `/admin/inventory/${productId}/${variantId}`, { stock }),
+    inventory: (filter: 'low' | 'out' | 'all' = 'low') =>
+      get<{ rows: { productId: string; productName: string; variantId: string; sku: string; size: string; color: string; stock: number; reserved: number }[] }>(`/admin/inventory?filter=${filter}`),
+    returns: (q = '') => get<{ returns: any[] }>(`/admin/returns${q}`),
+    updateReturn: (id: string, body: { status: string; adminNote?: string }) => send<{ return: any }>('PATCH', `/admin/returns/${id}`, body),
+    customers: (q = '') => get<{ items: any[]; total: number }>(`/admin/customers?limit=50${q}`)
+  }
+};
+
+export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Please try again.');

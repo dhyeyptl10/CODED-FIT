@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import './reference-theme.css';
 import './studio.css';
+import './ui.css';
 import {SessionRestore} from '@/components/auth/SessionRestore';
 import { Header } from '@/components/common/Header';
 import { Footer } from '@/components/common/Footer';
@@ -45,7 +46,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className="min-h-screen flex flex-col bg-alabaster text-obsidian antialiased selection:bg-gold selection:text-obsidian">
+      <body className="min-h-screen flex flex-col bg-white text-obsidian antialiased">
         <SessionRestore />
         <Header />
         <main id="main-content" className="flex-1">{children}</main>
