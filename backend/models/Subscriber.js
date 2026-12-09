@@ -1,2 +1,12 @@
-const mongoose=require('mongoose');
-module.exports=mongoose.model('Subscriber',new mongoose.Schema({email:{type:String,required:true,unique:true,lowercase:true,trim:true},consent:{type:Boolean,required:true},status:{type:String,default:'requested',enum:['requested','confirmed','unsubscribed']}},{timestamps:true}));
+const mongoose = require('mongoose');
+
+const subscriberSchema = new mongoose.Schema(
+  {
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 200 },
+    consentAt: { type: Date, required: true },
+    source: { type: String, default: 'footer' }
+  },
+  { timestamps: true }
+);
+
+module.exports = mongoose.model('Subscriber', subscriberSchema);
