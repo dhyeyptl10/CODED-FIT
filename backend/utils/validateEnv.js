@@ -1,6 +1,6 @@
 /**
  * CODED FIT — Environment & API key validator.
- * Run: npm run check-env  (from backend/)
+ * Run: npm run check-env  (from server/)
  * Fails loudly with exact fix instructions instead of silent runtime faults.
  * Never print secret values — only which keys are missing/invalid.
  */
@@ -12,12 +12,14 @@ const REQUIRED = [
 const OPTIONAL = [
   { key: 'RAZORPAY_KEY_ID', how: 'Get LIVE/TEST key at dashboard.razorpay.com → Settings → API Keys. Never use test keys in production.' },
   { key: 'RAZORPAY_KEY_SECRET', how: 'Same Razorpay API Keys page. Server-side only, never in frontend/APK.' },
+  { key: 'RAZORPAY_WEBHOOK_SECRET', how: 'Razorpay dashboard → Webhooks → add https://<your-api>/api/payments/razorpay/webhook (events: payment.captured, payment.failed, refund.processed, refund.failed) and copy its secret.' },
+  { key: 'SMTP_HOST', how: 'Any SMTP provider (with SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM). Needed to email password reset codes.' },
   { key: 'YOUCAM_API_KEY', how: 'Apply at developer.perfectcorp.com → YouCam AI Virtual Try-On. Photo try-on stays server-side via /api/try-on.' },
   { key: 'YOUCAM_SECRET_KEY', how: 'Same Perfect Corp portal. Rotate immediately if ever pasted into frontend, mobile code, or git.' },
 ];
 
 function check() {
-  require('dotenv').config();
+  require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
   let fatal = 0;
   console.log('— CODED FIT env check —');
   for (const r of REQUIRED) {
@@ -35,12 +37,12 @@ function check() {
   }
   for (const o of OPTIONAL) {
     const v = process.env[o.key];
-    if (!v || /placeholder|your_|dummy|example|paste_/i.test(v)) console.warn(`[WARN] ${o.key} not set — ${o.how}`);
+    if (!v) console.warn(`[WARN] ${o.key} not set — ${o.how}`);
     else console.log(`[OK] ${o.key} set (value hidden)`);
   }
   if (!process.env.MONGODB_URI) console.warn('[WARN] No MONGODB_URI — server will fail to connect. Start local mongod or set Atlas URI.');
   if (fatal > 0) {
-    console.error(`\nENV CHECK FAILED (${fatal}). Copy backend/.env.example → backend/.env and fill real keys.`);
+    console.error(`\nENV CHECK FAILED (${fatal}). Copy server/.env.example → server/.env and fill real keys.`);
     process.exit(1);
   }
   console.log('\nENV CHECK PASSED. No secrets printed, none belong in git.');
