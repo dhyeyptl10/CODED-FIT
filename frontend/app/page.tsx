@@ -1,1 +1,1 @@
-export {default} from '@/components/ReferenceHome';
+export {default} from '@/components/EditorialHome';
