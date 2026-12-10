@@ -1,0 +1,553 @@
+{
+ "categories": {
+  "all": "All clothing",
+  "t-shirts": "T-shirts",
+  "hoodies": "Hoodies",
+  "zip-hoodies": "Zip Hoodies",
+  "sweatshirts": "Sweatshirts",
+  "jackets": "Jackets",
+  "windbreakers": "Windbreakers",
+  "tank-tops": "Tank Tops",
+  "long-sleeve": "Long Sleeve",
+  "polo-shirts": "Polo Shirts",
+  "cardigans": "Cardigans",
+  "denim-jackets": "Denim Jackets",
+  "puffer-jackets": "Puffer Jackets"
+ },
+ "products": [
+  {
+   "id": "polo",
+   "name": "Polo T-shirt",
+   "price": 999,
+   "colour": "White / Black",
+   "categories": [
+    "polo-shirts"
+   ],
+   "description": "Dark piping outlines the collar and cuffs. A sketch-like graphic runs across the front of this short-sleeve polo.",
+   "fit": "Straight through the body with a neat, open collar.",
+   "alt": "White short-sleeve polo with black piping"
+  },
+  {
+   "id": "graphic-tee",
+   "name": "Regular Drop",
+   "price": 999,
+   "colour": "Black / Emerald",
+   "categories": [
+    "t-shirts"
+   ],
+   "description": "A sweeping green graphic wraps across the lower front of this black crewneck tee.",
+   "fit": "Dropped shoulders and wide sleeves give it a boxy shape.",
+   "alt": "Black T-shirt with a green graphic"
+  },
+  {
+   "id": "cream-sweatshirt",
+   "name": "Long Sleeve",
+   "price": 1499,
+   "colour": "Buttercream",
+   "categories": [
+    "sweatshirts",
+    "long-sleeve"
+   ],
+   "description": "A plain cream sweatshirt with a ribbed crewneck, cuffs and hem.",
+   "fit": "The relaxed body gathers slightly at the waist.",
+   "alt": "Cream long-sleeve crewneck"
+  },
+  {
+   "id": "grey-hoodie",
+   "name": "Hoodie",
+   "price": 1999,
+   "colour": "Light grey marl",
+   "categories": [
+    "hoodies"
+   ],
+   "description": "A grey pullover with a roomy hood, a front pouch pocket and ribbed edges.",
+   "fit": "A loose silhouette with space for a tee underneath.",
+   "alt": "Grey pullover hoodie"
+  },
+  {
+   "id": "olive-polo",
+   "name": "Olive Polo",
+   "price": 999,
+   "colour": "Olive",
+   "categories": [
+    "polo-shirts"
+   ],
+   "description": "A muted olive polo with a pointed collar, a short button placket and short sleeves.",
+   "fit": "The straight hem sits loosely over the waistband.",
+   "alt": "Model wearing an olive polo shirt"
+  },
+  {
+   "id": "washed-tee",
+   "name": "Washed Tee",
+   "price": 899,
+   "colour": "Washed black",
+   "categories": [
+    "t-shirts"
+   ],
+   "description": "A charcoal-black crewneck with a faded finish and broad short sleeves.",
+   "fit": "A roomy cut with a dropped shoulder.",
+   "alt": "Model wearing a washed black tee"
+  },
+  {
+   "id": "zip-jacket",
+   "name": "Zip Jacket",
+   "price": 1749,
+   "colour": "Soft white",
+   "categories": [
+    "jackets"
+   ],
+   "description": "A clean white jacket with a stand collar, a full-length zip and a horizontal seam across the chest.",
+   "fit": "A straight cut that can be worn open over a tee.",
+   "alt": "Model wearing a white zip-up jacket"
+  },
+  {
+   "id": "clay-jersey",
+   "name": "Clay Jersey",
+   "price": 1199,
+   "colour": "Clay",
+   "categories": [
+    "long-sleeve"
+   ],
+   "description": "A warm rust-coloured jersey with a round neckline and long sleeves.",
+   "fit": "A relaxed straight cut with room through the sleeves.",
+   "alt": "Model wearing a clay-coloured jersey"
+  },
+  {
+   "id": "orbit-tee",
+   "name": "Orbit Tee",
+   "price": 999,
+   "colour": "Ivory",
+   "categories": [
+    "t-shirts"
+   ],
+   "description": "A fine black oval graphic sits on the chest of this ivory tee.",
+   "fit": "Relaxed through the body with short sleeves.",
+   "alt": "A fine black oval graphic sits on the chest of this ivory tee."
+  },
+  {
+   "id": "navy-pocket-tee",
+   "name": "Contrast Pocket Tee",
+   "price": 899,
+   "colour": "Midnight / Ivory",
+   "categories": [
+    "t-shirts"
+   ],
+   "description": "An ivory chest pocket contrasts with the deep navy body.",
+   "fit": "Relaxed through the body with short sleeves.",
+   "alt": "An ivory chest pocket contrasts with the deep navy body."
+  },
+  {
+   "id": "breton-tee",
+   "name": "Breton Stripe Tee",
+   "price": 1049,
+   "colour": "Cream / Black",
+   "categories": [
+    "t-shirts"
+   ],
+   "description": "Thin dark stripes run across the cream body and short sleeves.",
+   "fit": "Relaxed through the body with short sleeves.",
+   "alt": "Thin dark stripes run across the cream body and short sleeves."
+  },
+  {
+   "id": "sage-tee",
+   "name": "Sage Box Tee",
+   "price": 899,
+   "colour": "Sage",
+   "categories": [
+    "t-shirts"
+   ],
+   "description": "A muted green tee with a plain front and a boxy silhouette.",
+   "fit": "Relaxed through the body with short sleeves.",
+   "alt": "A muted green tee with a plain front and a boxy silhouette."
+  },
+  {
+   "id": "sun-tee",
+   "name": "Sundial Tee",
+   "price": 999,
+   "colour": "Burnt orange",
+   "categories": [
+    "t-shirts"
+   ],
+   "description": "A small sun emblem sits on the chest of a warm orange tee.",
+   "fit": "Relaxed through the body with short sleeves.",
+   "alt": "A small sun emblem sits on the chest of a warm orange tee."
+  },
+  {
+   "id": "lilac-tee",
+   "name": "Lilac Studio Tee",
+   "price": 949,
+   "colour": "Lilac",
+   "categories": [
+    "t-shirts"
+   ],
+   "description": "Soft lilac tones carry from the crew neckline to the hem.",
+   "fit": "Relaxed through the body with short sleeves.",
+   "alt": "Soft lilac tones carry from the crew neckline to the hem."
+  },
+  {
+   "id": "ringer-tee",
+   "name": "Ringer Tee",
+   "price": 999,
+   "colour": "Ivory / Burgundy",
+   "categories": [
+    "t-shirts"
+   ],
+   "description": "A burgundy collar and sleeve trim frame an ivory body.",
+   "fit": "Relaxed through the body with short sleeves.",
+   "alt": "A burgundy collar and sleeve trim frame an ivory body."
+  },
+  {
+   "id": "slate-pocket-tee",
+   "name": "Slate Pocket Tee",
+   "price": 899,
+   "colour": "Slate blue",
+   "categories": [
+    "t-shirts"
+   ],
+   "description": "A tonal chest pocket adds a subtle detail to this blue tee.",
+   "fit": "Relaxed through the body with short sleeves.",
+   "alt": "A tonal chest pocket adds a subtle detail to this blue tee."
+  },
+  {
+   "id": "carbon-crew",
+   "name": "Carbon Crew",
+   "price": 1399,
+   "colour": "Charcoal",
+   "categories": [
+    "sweatshirts",
+    "long-sleeve"
+   ],
+   "description": "A washed charcoal crewneck with ribbed cuffs and hem.",
+   "fit": "A straight body with room for a light layer.",
+   "alt": "A washed charcoal crewneck with ribbed cuffs and hem."
+  },
+  {
+   "id": "varsity-crew",
+   "name": "Varsity Crew",
+   "price": 1549,
+   "colour": "Grey / Forest",
+   "categories": [
+    "sweatshirts",
+    "long-sleeve"
+   ],
+   "description": "Dark green varsity lettering stands out against a grey crewneck.",
+   "fit": "A straight body with room for a light layer.",
+   "alt": "Dark green varsity lettering stands out against a grey crewneck."
+  },
+  {
+   "id": "navy-raglan",
+   "name": "Seamline Crew",
+   "price": 1449,
+   "colour": "Navy",
+   "categories": [
+    "sweatshirts",
+    "long-sleeve"
+   ],
+   "description": "Contrast seams trace the raglan sleeves on a navy body.",
+   "fit": "A straight body with room for a light layer.",
+   "alt": "Contrast seams trace the raglan sleeves on a navy body."
+  },
+  {
+   "id": "rose-crew",
+   "name": "Rose Crew",
+   "price": 1399,
+   "colour": "Dusty rose",
+   "categories": [
+    "sweatshirts",
+    "long-sleeve"
+   ],
+   "description": "A plain rose sweatshirt with a round neckline.",
+   "fit": "A straight body with room for a light layer.",
+   "alt": "A plain rose sweatshirt with a round neckline."
+  },
+  {
+   "id": "stripe-crew",
+   "name": "Mariner Crew",
+   "price": 1499,
+   "colour": "Ecru / Black",
+   "categories": [
+    "sweatshirts",
+    "long-sleeve"
+   ],
+   "description": "Dark horizontal stripes cross an ecru sweatshirt.",
+   "fit": "A straight body with room for a light layer.",
+   "alt": "Dark horizontal stripes cross an ecru sweatshirt."
+  },
+  {
+   "id": "forest-crew",
+   "name": "Forest Crest Crew",
+   "price": 1499,
+   "colour": "Forest green",
+   "categories": [
+    "sweatshirts",
+    "long-sleeve"
+   ],
+   "description": "A small light chest detail accents the dark green knit.",
+   "fit": "A straight body with room for a light layer.",
+   "alt": "A small light chest detail accents the dark green knit."
+  },
+  {
+   "id": "wine-crew",
+   "name": "Claret Rib Crew",
+   "price": 1499,
+   "colour": "Burgundy",
+   "categories": [
+    "sweatshirts",
+    "long-sleeve"
+   ],
+   "description": "Ribbed texture runs through the deep burgundy body.",
+   "fit": "A straight body with room for a light layer.",
+   "alt": "Ribbed texture runs through the deep burgundy body."
+  },
+  {
+   "id": "powder-crew",
+   "name": "V-Stitch Crew",
+   "price": 1499,
+   "colour": "Powder blue",
+   "categories": [
+    "sweatshirts",
+    "long-sleeve"
+   ],
+   "description": "A light V detail sits just below the crew neckline.",
+   "fit": "A straight body with room for a light layer.",
+   "alt": "A light V detail sits just below the crew neckline."
+  },
+  {
+   "id": "camel-crew",
+   "name": "Patch Crew",
+   "price": 1499,
+   "colour": "Camel",
+   "categories": [
+    "sweatshirts",
+    "long-sleeve"
+   ],
+   "description": "A small contrast chest patch accents the camel fabric.",
+   "fit": "A straight body with room for a light layer.",
+   "alt": "A small contrast chest patch accents the camel fabric."
+  },
+  {
+   "id": "black-hoodie",
+   "name": "Core Hoodie",
+   "price": 1849,
+   "colour": "Black",
+   "categories": [
+    "hoodies"
+   ],
+   "description": "A plain black pullover with a front pouch and a generous hood.",
+   "fit": "A relaxed hooded shape with a ribbed hem.",
+   "alt": "A plain black pullover with a front pouch and a generous hood."
+  },
+  {
+   "id": "navy-hoodie",
+   "name": "Dock Hoodie",
+   "price": 1949,
+   "colour": "Navy",
+   "categories": [
+    "hoodies"
+   ],
+   "description": "A small light chest patch punctuates a navy pullover.",
+   "fit": "A relaxed hooded shape with a ribbed hem.",
+   "alt": "A small light chest patch punctuates a navy pullover."
+  },
+  {
+   "id": "wine-hoodie",
+   "name": "Merlot Hoodie",
+   "price": 1899,
+   "colour": "Wine",
+   "categories": [
+    "hoodies"
+   ],
+   "description": "Deep wine colour runs through the hood, pocket and cuffs.",
+   "fit": "A relaxed hooded shape with a ribbed hem.",
+   "alt": "Deep wine colour runs through the hood, pocket and cuffs."
+  },
+  {
+   "id": "cream-hoodie",
+   "name": "Crest Hoodie",
+   "price": 1999,
+   "colour": "Cream / Forest",
+   "categories": [
+    "hoodies"
+   ],
+   "description": "A green chest crest adds a quiet accent to a cream pullover.",
+   "fit": "A relaxed hooded shape with a ribbed hem.",
+   "alt": "A green chest crest adds a quiet accent to a cream pullover."
+  },
+  {
+   "id": "blue-hoodie",
+   "name": "Cloud Hoodie",
+   "price": 1899,
+   "colour": "Dusty blue",
+   "categories": [
+    "hoodies"
+   ],
+   "description": "A pale blue pullover with a roomy front pouch.",
+   "fit": "A relaxed hooded shape with a ribbed hem.",
+   "alt": "A pale blue pullover with a roomy front pouch."
+  },
+  {
+   "id": "pine-hoodie",
+   "name": "Pine Hoodie",
+   "price": 1899,
+   "colour": "Pine green",
+   "categories": [
+    "hoodies"
+   ],
+   "description": "A deep green pullover with matching hood and cuffs.",
+   "fit": "A relaxed hooded shape with a ribbed hem.",
+   "alt": "A deep green pullover with matching hood and cuffs."
+  },
+  {
+   "id": "ash-zip-hoodie",
+   "name": "Ash Zip Hoodie",
+   "price": 2099,
+   "colour": "Grey marl",
+   "categories": [
+    "zip-hoodies",
+    "hoodies"
+   ],
+   "description": "A full front zip divides the pockets on a grey marl hoodie.",
+   "fit": "A relaxed hooded layer that can be worn open.",
+   "alt": "A full front zip divides the pockets on a grey marl hoodie."
+  },
+  {
+   "id": "ink-zip-hoodie",
+   "name": "Ink Zip Hoodie",
+   "price": 2099,
+   "colour": "Faded black",
+   "categories": [
+    "zip-hoodies",
+    "hoodies"
+   ],
+   "description": "A pale front zip contrasts with the dark hooded body.",
+   "fit": "A relaxed hooded layer that can be worn open.",
+   "alt": "A pale front zip contrasts with the dark hooded body."
+  },
+  {
+   "id": "cocoa-zip-hoodie",
+   "name": "Cocoa Zip Hoodie",
+   "price": 2049,
+   "colour": "Cocoa",
+   "categories": [
+    "zip-hoodies",
+    "hoodies"
+   ],
+   "description": "A brown hooded layer with a full zip and split front pockets.",
+   "fit": "A relaxed hooded layer that can be worn open.",
+   "alt": "A brown hooded layer with a full zip and split front pockets."
+  },
+  {
+   "id": "panel-windbreaker",
+   "name": "Panel Windbreaker",
+   "price": 1699,
+   "colour": "Black / Taupe",
+   "categories": [
+    "windbreakers",
+    "jackets"
+   ],
+   "description": "Two-tone panels and a stand collar shape this windbreaker.",
+   "fit": "A straight shape with room for a tee.",
+   "alt": "Two-tone panels and a stand collar shape this windbreaker."
+  },
+  {
+   "id": "sky-windbreaker",
+   "name": "Skyline Windbreaker",
+   "price": 1699,
+   "colour": "Sky / White",
+   "categories": [
+    "windbreakers",
+    "jackets"
+   ],
+   "description": "A white stripe runs across a sky blue windbreaker.",
+   "fit": "A straight shape with room for a tee.",
+   "alt": "A white stripe runs across a sky blue windbreaker."
+  },
+  {
+   "id": "white-tank",
+   "name": "Rib Tank",
+   "price": 699,
+   "colour": "White",
+   "categories": [
+    "tank-tops"
+   ],
+   "description": "White ribbing and a scoop neckline frame this sleeveless top.",
+   "fit": "A close-fitting, sleeveless silhouette.",
+   "alt": "White ribbing and a scoop neckline frame this sleeveless top."
+  },
+  {
+   "id": "black-tank",
+   "name": "Graphite Tank",
+   "price": 699,
+   "colour": "Charcoal",
+   "categories": [
+    "tank-tops"
+   ],
+   "description": "A dark ribbed tank with a scooped front neckline.",
+   "fit": "A close-fitting, sleeveless silhouette.",
+   "alt": "A dark ribbed tank with a scooped front neckline."
+  },
+  {
+   "id": "cream-cardigan",
+   "name": "Cable Cardigan",
+   "price": 1549,
+   "colour": "Cream",
+   "categories": [
+    "cardigans"
+   ],
+   "description": "A cream button-front cardigan with a deep V neckline.",
+   "fit": "An easy layer that can be worn buttoned or open.",
+   "alt": "A cream button-front cardigan with a deep V neckline."
+  },
+  {
+   "id": "green-cardigan",
+   "name": "Grove Cardigan",
+   "price": 1599,
+   "colour": "Forest green",
+   "categories": [
+    "cardigans"
+   ],
+   "description": "A forest green cardigan with a V neck and button front.",
+   "fit": "An easy layer that can be worn buttoned or open.",
+   "alt": "A forest green cardigan with a V neck and button front."
+  },
+  {
+   "id": "indigo-denim",
+   "name": "Indigo Trucker",
+   "price": 1949,
+   "colour": "Indigo",
+   "categories": [
+    "denim-jackets",
+    "jackets"
+   ],
+   "description": "Contrast seams and two chest pockets define this denim jacket.",
+   "fit": "A structured, straight-cut jacket.",
+   "alt": "Contrast seams and two chest pockets define this denim jacket."
+  },
+  {
+   "id": "grey-denim",
+   "name": "Smoke Denim Jacket",
+   "price": 1899,
+   "colour": "Washed grey",
+   "categories": [
+    "denim-jackets",
+    "jackets"
+   ],
+   "description": "A washed grey trucker jacket with metal buttons.",
+   "fit": "A structured, straight-cut jacket.",
+   "alt": "A washed grey trucker jacket with metal buttons."
+  },
+  {
+   "id": "black-puffer",
+   "name": "Quilt Puffer",
+   "price": 2299,
+   "colour": "Black",
+   "categories": [
+    "puffer-jackets",
+    "jackets"
+   ],
+   "description": "Horizontal padded panels and a stand collar shape this black puffer.",
+   "fit": "A padded outer layer with a roomy body.",
+   "alt": "Horizontal padded panels and a stand collar shape this black puffer."
+  }
+ ]
+}
