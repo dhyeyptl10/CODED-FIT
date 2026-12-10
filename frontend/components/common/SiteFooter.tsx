@@ -5,9 +5,16 @@ import { Ruler, Scissors, RotateCcw, Truck } from 'lucide-react';
 import { api, errorMessage } from '@/services/api';
 
 const GROUPS: { title: string; links: [string, string][] }[] = [
-  { title: 'Shop', links: [['Men', '/shop?gender=men'], ['Women', '/shop?gender=women'], ['T-shirts', '/shop?category=T-Shirts'], ['Hoodies', '/shop?category=Hoodies'], ['Trousers', '/shop?category=Bottoms'], ['All clothing', '/shop']] },
+  { title: 'Shop', links: [['T-shirts', '/shop?category=t-shirts'], ['Hoodies', '/shop?category=hoodies'], ['Sweatshirts', '/shop?category=sweatshirts'], ['Jackets', '/shop?category=jackets'], ['Long Sleeve', '/shop?category=long-sleeve'], ['All clothing', '/shop']] },
   { title: 'Make it yours', links: [['Design studio', '/studio'], ['Made to measure', '/bespoke?mode=tailoring'], ['Find my size', '/visualizer'], ['Photo try-on', '/try-on']] },
   { title: 'Help', links: [['Track an order', '/account?tab=orders'], ['Returns', '/account?tab=returns'], ['Addresses', '/account?tab=addresses'], ['My account', '/account']] }
+];
+const FAQ: [string, string][] = [
+  ['Where can I see all the styles?', 'Browse every style in All clothing, or choose a collection from the menu or beside the two models on the home page.'],
+  ['How do I find my size?', 'Each product has a size guide with chest measurements. For a personal recommendation, build a private body profile in Find my size.'],
+  ['Do you have a discount code?', 'Use CODED10 at checkout for 10% off your order.'],
+  ['How much is delivery?', 'Standard delivery is free on orders over ₹1,999. Below that, a flat delivery fee is shown in your bag before you pay.'],
+  ['Can I return something?', 'Ready-made pieces can be returned within 7 days of delivery from your orders page. Custom and made-to-measure pieces are made for you and can’t be returned.']
 ];
 const PROMISES: [typeof Truck, string][] = [
   [Truck, 'Free delivery over ₹1,999'],
@@ -53,7 +60,7 @@ export function SiteFooter() {
         {PROMISES.map(([Icon, text]) => <li key={text}><Icon size={18} /> {text}</li>)}
       </ul>
       <div className="ed-footer-grid">
-        <section aria-labelledby="footer-about">
+        <section id="about" aria-labelledby="footer-about">
           <h2 id="footer-about">About Coded Fit</h2>
           <p>Streetwear and tailoring, made to your measurements and your ideas. Relaxed silhouettes, soft layers and everyday essentials.</p>
           <form onSubmit={subscribe} className="ed-news">
@@ -70,11 +77,17 @@ export function SiteFooter() {
           </nav>
         ))}
       </div>
+      <section id="faq" className="ed-faq" aria-labelledby="footer-faq">
+        <h2 id="footer-faq">FAQ</h2>
+        <div>
+          {FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}
+        </div>
+      </section>
       <div className="ed-legal">
         <span>© {new Date().getFullYear()} Coded Fit</span>
         <span>Your fit. Your rules.</span>
       </div>
-      <p ref={mark} className="ed-wordmark" aria-hidden="true" style={{ transition: 'translate 1.4s cubic-bezier(.22,1,.36,1), opacity 1s', translate: shown ? '0 0' : '0 40%', opacity: shown ? 1 : 0 }}>Coded Fit</p>
+      <p ref={mark} className={`ed-wordmark ${shown ? 'in' : ''}`} data-fit="1" data-fit-max="360" aria-hidden="true">Coded Fit</p>
     </footer>
   );
 }

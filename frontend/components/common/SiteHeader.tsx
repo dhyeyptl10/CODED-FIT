@@ -1,100 +1,95 @@
 'use client';
 import Link from 'next/link';
-import { Suspense, useEffect, useRef, useState } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { Search, X, Heart, User, ShoppingBag, ArrowUpRight, Package, MapPin, LogOut, Ruler, Camera, Scissors, Palette } from 'lucide-react';
 import { useCartStore } from '@/store/cartStore';
 import { useAuthStore } from '@/store/authStore';
+import { useCatalog } from '@/lib/useCatalog';
+import { COLLECTIONS, shopHref, inr } from '@/lib/collections';
 
 const LINKS: [string, string][] = [
   ['Shop', '/shop'],
-  ['Men', '/shop?gender=men'],
-  ['Women', '/shop?gender=women'],
+  ['Collections', '/#collection'],
+  ['New Beginning', '/#looks'],
   ['Design studio', '/studio'],
-  ['Find my size', '/visualizer']
+  ['Find my size', '/visualizer'],
+  ['About', '#about'],
+  ['FAQ', '#faq']
 ];
-const CATEGORIES: [string, string][] = [
-  ['T-shirts', '/shop?category=T-Shirts'],
-  ['Shirts', '/shop?category=Shirts'],
-  ['Hoodies', '/shop?category=Hoodies'],
-  ['Jackets', '/shop?category=Jackets'],
-  ['Trousers', '/shop?category=Bottoms'],
-  ['Tailoring', '/shop?category=Tailoring'],
-  ['Accessories', '/shop?category=Accessories'],
-  ['All clothing', '/shop']
-];
+const MENU: [string, string][] = [['T-shirts', '/shop?category=t-shirts'], ['Sweatshirts', '/shop?category=sweatshirts'], ['Hoodies', '/shop?category=hoodies'], ['All clothing', '/shop']];
 const TOOLS: [typeof Ruler, string, string][] = [
   [Palette, 'Design studio', '/studio'],
   [Scissors, 'Made to measure', '/bespoke?mode=tailoring'],
   [Ruler, 'Find my size', '/visualizer'],
   [Camera, 'Photo try-on', '/try-on']
 ];
-const POPULAR = ['oversized', 'linen', 'black tee', 'hoodie', 'denim'];
-const TICKER = ['Free delivery over ₹1,999', 'Design your own in the studio', '7-day returns on ready-made pieces', 'Sizes from your own measurements', 'Made to measure tailoring'];
-
-/** True when the current page is what this link points to. */
-function useIsActive() {
-  const pathname = usePathname();
-  const params = useSearchParams();
-  return (href: string) => {
-    const url = new URL(href, 'http://x');
-    if (url.pathname !== pathname) return false;
-    if (url.pathname !== '/shop') return true;
-    return ['gender', 'category', 'search'].every(k => (url.searchParams.get(k) || '') === (params.get(k) || ''));
-  };
-}
-
-function NavLinks() {
-  const isActive = useIsActive();
-  return <>{LINKS.map(([label, href]) => <Link key={label} href={href} aria-current={isActive(href) ? 'page' : undefined}>{label}</Link>)}</>;
-}
-function PlainLinks() {
-  return <>{LINKS.map(([label, href]) => <Link key={label} href={href}>{label}</Link>)}</>;
-}
+const TICKER = ['Free standard shipping over ₹1,999', 'Use code CODED10 for 10% off', 'New drops every week', 'Design your own in the studio', 'Sizes from your own measurements'];
 
 export function SiteHeader() {
   const { items, openDrawer } = useCartStore();
   const { user, openLoginModal, logout } = useAuthStore();
+  const { products } = useCatalog();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [scrolled, setScrolled] = useState(false);
   const [hidden, setHidden] = useState(false);
-  const [bump, setBump] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
   const searchRef = useRef<HTMLInputElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const indRef = useRef<HTMLSpanElement>(null);
   const count = items.reduce((n, i) => n + i.qty, 0);
-  const lastCount = useRef(count);
   const saved = user?.wishlist?.length || 0;
 
-  useEffect(() => { setMenuOpen(false); setSearchOpen(false); }, [pathname]);
-  useEffect(() => { if (searchOpen) searchRef.current?.focus(); }, [searchOpen]);
+  const hits = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return products.filter(p => [p.name, ...p.colors.map(c => c.name), ...p.categories].join(' ').toLowerCase().includes(q)).slice(0, 6);
+  }, [query, products]);
+
+  const activeHref = pathname === '/shop' || pathname.startsWith('/product') ? '/shop' : LINKS.find(([, h]) => h === pathname)?.[1] || '';
+
+  // Sliding red indicator under the hovered (or current) link.
+  const placeIndicator = (link: HTMLElement | null) => {
+    const ind = indRef.current;
+    if (!ind) return;
+    ind.style.opacity = link ? '1' : '0';
+    if (link) { ind.style.setProperty('--x', `${link.offsetLeft}px`); ind.style.setProperty('--w', `${link.offsetWidth}px`); }
+  };
+  const currentLink = () => (activeHref ? navRef.current?.querySelector<HTMLElement>(`a[href="${activeHref}"]`) || null : null);
+
+  useEffect(() => { setMenuOpen(false); setSearchOpen(false); setQuery(''); }, [pathname]);
   useEffect(() => {
-    if (count > lastCount.current) { setBump(true); const t = setTimeout(() => setBump(false), 500); lastCount.current = count; return () => clearTimeout(t); }
-    lastCount.current = count;
-  }, [count]);
+    const t = setTimeout(() => placeIndicator(currentLink()), 60);
+    const onResize = () => placeIndicator(currentLink());
+    addEventListener('resize', onResize);
+    document.fonts?.ready.then(onResize);
+    return () => { clearTimeout(t); removeEventListener('resize', onResize); };
+  }, [activeHref]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (searchOpen) setTimeout(() => searchRef.current?.focus(), 0); }, [searchOpen]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { setMenuOpen(false); setSearchOpen(false); }
       if (e.key === '/' && !(e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable]')) { e.preventDefault(); setSearchOpen(true); }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
   }, []);
-  // Hide the bar while scrolling down through content, bring it back on any scroll up.
+  // Hide while scrolling down through content, come back on any scroll up.
   useEffect(() => {
-    let last = window.scrollY;
+    let last = scrollY;
     const onScroll = () => {
-      const y = window.scrollY;
+      const y = scrollY;
       setScrolled(y > 8);
-      setHidden(y > 260 && y > last + 4);
-      if (y < last - 4) setHidden(false);
+      if (y > last && y > 220) setHidden(true);
+      else if (y < last) setHidden(false);
       last = y;
     };
     onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    addEventListener('scroll', onScroll, { passive: true });
+    return () => removeEventListener('scroll', onScroll);
   }, []);
 
   const submitSearch = (e: React.FormEvent) => {
@@ -105,7 +100,18 @@ export function SiteHeader() {
     setMenuOpen(false);
   };
   const close = () => setMenuOpen(false);
-  const open = menuOpen || searchOpen;
+  const busy = menuOpen || searchOpen;
+
+  const results = (
+    <div className="ed-hits">
+      {query.trim() && !hits.length && <p>No styles found.</p>}
+      {hits.map(p => (
+        <Link key={p.id} href={`/product/${p.slug}`} className="search-hit" onClick={() => { setSearchOpen(false); close(); }}>
+          <img src={p.images[0]} alt="" /><span>{p.name}</span><b>{inr(p.price)}</b>
+        </Link>
+      ))}
+    </div>
+  );
 
   return (
     <>
@@ -115,17 +121,26 @@ export function SiteHeader() {
           {[0, 1].map(n => <div key={n}>{TICKER.map(t => <span key={t}>{t}</span>)}</div>)}
         </div>
       </div>
-      <header className={`ed-header ${scrolled ? 'is-scrolled' : ''} ${hidden && !open ? 'is-hidden' : ''}`}>
+      <header className={`ed-header ${scrolled ? 'is-scrolled' : ''} ${hidden && !busy ? 'is-hidden' : ''}`}>
         <div className="ed-bar">
-          <Link href="/" className="ed-brand" aria-label="CODED FIT home">codedfit<b>.</b></Link>
-          <nav className="ed-nav" aria-label="Main navigation">
-            <Suspense fallback={<PlainLinks />}><NavLinks /></Suspense>
+          <Link href="/" className="ed-brand" aria-label="Coded Fit home">codedfit<b>.</b></Link>
+          <nav
+            ref={navRef}
+            className="ed-nav"
+            aria-label="Main navigation"
+            onPointerOver={e => { const a = (e.target as HTMLElement).closest('a'); if (a) placeIndicator(a); }}
+            onPointerLeave={() => placeIndicator(currentLink())}
+            onFocus={e => placeIndicator((e.target as HTMLElement).closest('a'))}
+            onBlur={() => placeIndicator(currentLink())}
+          >
+            {LINKS.map(([label, href]) => <Link key={label} href={href} aria-current={href === activeHref ? 'page' : undefined}>{label}</Link>)}
+            <span ref={indRef} className="nav-ind" aria-hidden="true" />
           </nav>
           <div className="ed-tools">
-            <button type="button" className="ed-icon" aria-label={searchOpen ? 'Close search' : 'Search'} aria-expanded={searchOpen} aria-controls="site-search" onClick={() => { setSearchOpen(!searchOpen); setMenuOpen(false); }}>
+            <button type="button" className="ed-icon" aria-label={searchOpen ? 'Close search' : 'Browse the product index'} aria-expanded={searchOpen} aria-controls="site-search" onClick={() => { setSearchOpen(!searchOpen); setMenuOpen(false); }}>
               {searchOpen ? <X size={21} strokeWidth={1.6} /> : <Search size={21} strokeWidth={1.6} />}
             </button>
-            <Link href={user ? '/account?tab=wishlist' : '#'} onClick={e => { if (!user) { e.preventDefault(); openLoginModal('signin'); } }} className="ed-icon ed-hide-sm" aria-label={`Wishlist${saved ? `, ${saved} saved` : ''}`}>
+            <Link href="/wishlist" className="ed-icon ed-hide-sm" aria-label={`Wishlist, ${saved} items`}>
               <Heart size={21} strokeWidth={1.6} />
               {saved > 0 && <span className="ed-count">{saved}</span>}
             </Link>
@@ -134,9 +149,9 @@ export function SiteHeader() {
             ) : (
               <button type="button" className="ed-icon" aria-label="Sign in" onClick={() => openLoginModal('signin')}><User size={21} strokeWidth={1.6} /></button>
             )}
-            <button type="button" className="ed-icon" aria-label={`Bag, ${count} item${count === 1 ? '' : 's'}`} onClick={openDrawer}>
+            <button type="button" className="ed-icon ed-bag" data-bag-target aria-label={`Shopping bag, ${count} item${count === 1 ? '' : 's'}`} onClick={openDrawer}>
               <ShoppingBag size={21} strokeWidth={1.6} />
-              {count > 0 && <span className={`ed-count ${bump ? 'bump' : ''}`}>{count}</span>}
+              <span className="ed-count" data-bag-count data-empty={count === 0}>{count}</span>
             </button>
             <button type="button" className="ed-icon ed-burger" aria-label="Menu" aria-expanded={menuOpen} aria-controls="mobile-navigation" onClick={() => { setMenuOpen(!menuOpen); setSearchOpen(false); }}>
               <span /><span />
@@ -147,27 +162,30 @@ export function SiteHeader() {
         {searchOpen && (
           <div className="ed-search">
             <form id="site-search" role="search" onSubmit={submitSearch}>
-              <input ref={searchRef} type="search" aria-label="Search the shop" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search styles, fabrics or colours" />
-              <button type="submit">Search</button>
+              <strong>Find a product</strong>
+              <div>
+                <input ref={searchRef} type="search" aria-label="Search styles" autoComplete="off" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search styles or colours" />
+                <button type="submit">Search</button>
+              </div>
             </form>
-            <div className="ed-popular">
-              <span>Popular</span>
-              {POPULAR.map(t => <Link key={t} href={`/shop?search=${encodeURIComponent(t)}`}>{t}</Link>)}
-            </div>
+            {query.trim() ? results : (
+              <div className="ed-popular">{MENU.map(([l, h]) => <Link key={l} href={h}>{l}</Link>)}</div>
+            )}
           </div>
         )}
 
         {menuOpen && (
           <nav id="mobile-navigation" className="ed-drawer" aria-label="Mobile navigation">
             <form role="search" onSubmit={submitSearch}>
-              <input type="search" aria-label="Search the shop" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search the shop" />
+              <input type="search" aria-label="Search the shop" autoComplete="off" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search styles or colours" />
               <button type="submit">Search</button>
             </form>
+            {query.trim() && results}
             <div className="ed-drawer-main">
               {LINKS.map(([label, href]) => <Link key={label} href={href} onClick={close}>{label} <ArrowUpRight size={18} /></Link>)}
             </div>
-            <h3>Shop by category</h3>
-            <div className="ed-drawer-grid">{CATEGORIES.map(([label, href]) => <Link key={label} href={href} onClick={close}>{label}</Link>)}</div>
+            <h3>Collections</h3>
+            <div className="ed-drawer-grid">{COLLECTIONS.map(([slug, label]) => <Link key={slug} href={shopHref(slug)} onClick={close}>{label}</Link>)}</div>
             <h3>Make it yours</h3>
             <div className="ed-drawer-list">{TOOLS.map(([Icon, label, href]) => <Link key={label} href={href} onClick={close}><Icon size={16} /> {label}</Link>)}</div>
             {user ? (
@@ -175,7 +193,7 @@ export function SiteHeader() {
                 <h3>Signed in as {user.name}</h3>
                 <div className="ed-drawer-list">
                   <Link href="/account?tab=orders" onClick={close}><Package size={16} /> Orders</Link>
-                  <Link href="/account?tab=wishlist" onClick={close}><Heart size={16} /> Wishlist{saved ? ` (${saved})` : ''}</Link>
+                  <Link href="/wishlist" onClick={close}><Heart size={16} /> Wishlist{saved ? ` (${saved})` : ''}</Link>
                   <Link href="/account?tab=addresses" onClick={close}><MapPin size={16} /> Addresses</Link>
                   <button type="button" onClick={() => { close(); void logout(); }}><LogOut size={16} /> Sign out</button>
                 </div>
