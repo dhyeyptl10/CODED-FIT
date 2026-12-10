@@ -1,17 +1,20 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import { Heart, ShoppingBag, X } from 'lucide-react';
 import type { Product } from '@coded-fit/shared';
 import { useCartStore } from '@/store/cartStore';
 import { useAuthStore } from '@/store/authStore';
 import { errorMessage, sizeStock, type Variant } from '@/services/api';
+import { flyToBag } from '@/lib/motion';
+import { HoverVideo } from '@/components/HoverVideo';
 
-type CardProduct = Product & { variants?: Variant[]; customizable?: boolean };
+type CardProduct = Product & { variants?: Variant[]; customizable?: boolean; videos?: string[]; imageAlt?: string };
 
 export const ProductCard: React.FC<{ product: CardProduct }> = ({ product }) => {
   const [hovered, setHovered] = useState(false);
+  const photo = useRef<HTMLImageElement>(null);
   const [trayOpen, setTrayOpen] = useState(false);
   const [adding, setAdding] = useState('');
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
@@ -33,7 +36,8 @@ export const ProductCard: React.FC<{ product: CardProduct }> = ({ product }) => 
     setAdding(size);
     setNote(null);
     try {
-      await addItem({ productId: product.id, size, colorName: product.colors[0]?.name, qty: 1 });
+      await addItem({ productId: product.id, size, colorName: product.colors[0]?.name, qty: 1, openDrawer: false });
+      flyToBag(photo.current);
       setTrayOpen(false);
     } catch (e) {
       setNote({ text: errorMessage(e), error: true });
@@ -63,15 +67,25 @@ export const ProductCard: React.FC<{ product: CardProduct }> = ({ product }) => 
       onMouseLeave={() => setHovered(false)}
     >
       <div className="ed-thumb relative">
-        <Link href={`/product/${product.slug}`} className="block aspect-[3/4]" aria-label={product.name}>
+{product.videos?.length ? <HoverVideo src={product.videos[0]}>        <Link href={`/product/${product.slug}`} className="block aspect-[3/4]" aria-label={product.name}>
           <img
+            ref={photo}
             src={hovered ? secondaryImage : primaryImage}
-            alt={product.name}
+            alt={product.imageAlt || product.name}
             loading="lazy"
             onError={e => { e.currentTarget.src = '/images/placeholder.svg'; }}
             className={`w-full h-full object-cover ${soldOut ? 'opacity-60' : ''}`}
           />
-        </Link>
+        </Link></HoverVideo> :         <Link href={`/product/${product.slug}`} className="block aspect-[3/4]" aria-label={product.name}>
+          <img
+            ref={photo}
+            src={hovered ? secondaryImage : primaryImage}
+            alt={product.imageAlt || product.name}
+            loading="lazy"
+            onError={e => { e.currentTarget.src = '/images/placeholder.svg'; }}
+            className={`w-full h-full object-cover ${soldOut ? 'opacity-60' : ''}`}
+          />
+        </Link>}
 
         {(product.badge || soldOut) && (
           <span className="ed-tag" style={{ top: 10, background: soldOut ? '#6b6b78' : undefined }}>
