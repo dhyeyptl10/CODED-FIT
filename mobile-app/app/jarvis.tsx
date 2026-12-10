@@ -12,8 +12,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { COLORS, RADIUS } from '../constants/theme';
+import { API_BASE } from '../lib/api';
 
-const API_BASE = process.env.EXPO_PUBLIC_API_BASE || 'http://localhost:5000/api';
 
 interface Msg { from: 'user' | 'ai'; text: string }
 
@@ -26,7 +26,7 @@ export default function JarvisScreen() {
   ]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const scrollRef = useRef<any>(null);
+  const scrollRef = useRef<ScrollView>(null);
 
   function localIntent(t: string): string | null {
     const s = t.toLowerCase();
@@ -34,8 +34,8 @@ export default function JarvisScreen() {
     if (/men/.test(s) && /dikha|kholo|show/.test(s)) { router.push('/(tabs)/shop'); return 'Shop khol raha hun — Men filter laga lo.'; }
     if (/kid|bach/.test(s)) { router.push('/(tabs)/shop'); return 'Shop khol raha hun — Kids filter laga lo.'; }
     if (/women|ladies/.test(s)) { router.push('/(tabs)/shop'); return 'Shop khol raha hun — Women filter laga lo.'; }
-    if (/cart|bag/.test(s)) { router.push('/(tabs)/cart'); return 'Bag khol raha hun.'; }
-    if (/order|track/.test(s)) { router.push('/(tabs)/profile'); return 'Profile khol raha hun — wahan orders milenge.'; }
+    if (/cart|bag/.test(s)) { router.push('/cart'); return 'Bag khol raha hun.'; }
+    if (/order|track/.test(s)) { router.push('/orders'); return 'Aapke orders khol raha hun.'; }
     return null;
   }
 

@@ -3,8 +3,7 @@
  * Implements GPS location detection with expo-location and Ahmedabad Hub shipping ETA calculation
  */
 
-import { useState, useEffect, useCallback } from 'react';
-import { Alert, Linking } from 'react-native';
+import { useState, useEffect } from 'react';
 import * as Location from 'expo-location';
 
 export interface LocationData {
@@ -12,7 +11,6 @@ export interface LocationData {
   region: string;
   country: string;
   postalCode?: string;
-  isFallback?: boolean;
   coords: {
     latitude: number;
     longitude: number;
@@ -24,171 +22,114 @@ export interface LocationData {
   };
 }
 
-function calculateDeliveryETA(city: string, _region: string) {
-  const c = (city || '').toLowerCase();
-
-  if (c.includes('ahmedabad') || c.includes('gandhinagar')) {
-    return {
-      etaText: 'Same-Day Dispatch · Delivery in 24 Hours (Ahmedabad Mill Hub)',
-      isHyperlocal: true,
-      dispatchBadge: '24H DELIVERY',
-    };
-  } else if (
-    c.includes('mumbai') ||
-    c.includes('delhi') ||
-    c.includes('bangalore') ||
-    c.includes('bengaluru') ||
-    c.includes('pune') ||
-    c.includes('hyderabad') ||
-    c.includes('surat') ||
-    c.includes('vadodara')
-  ) {
-    return {
-      etaText: 'Express Air Dispatch · Delivery in 1-2 Days',
-      isHyperlocal: false,
-      dispatchBadge: '48H EXPRESS',
-    };
-  } else {
-    return {
-      etaText: 'Priority Surface Dispatch · Delivery in 3-4 Days',
-      isHyperlocal: false,
-      dispatchBadge: 'STANDARD FAST',
-    };
-  }
-}
-
-export function useLocation(autoDetect: boolean = true) {
+export function useLocation() {
   const [location, setLocation] = useState<LocationData | null>(null);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const detectLocation = useCallback(async (promptSettingsOnDeny: boolean = false) => {
+  const calculateDeliveryETA = (city: string, region: string) => {
+    const c = (city || '').toLowerCase();
+    const r = (region || '').toLowerCase();
+
+    if (c.includes('ahmedabad') || c.includes('gandhinagar')) {
+      return {
+        etaText: 'Same-Day Dispatch · Delivery in 24 Hours (Ahmedabad Mill Hub)',
+        isHyperlocal: true,
+        dispatchBadge: '24H DELIVERY',
+      };
+    } else if (
+      c.includes('mumbai') ||
+      c.includes('delhi') ||
+      c.includes('bangalore') ||
+      c.includes('bengaluru') ||
+      c.includes('pune') ||
+      c.includes('hyderabad') ||
+      c.includes('surat') ||
+      c.includes('vadodara')
+    ) {
+      return {
+        etaText: 'Express Air Dispatch · Delivery in 1-2 Days',
+        isHyperlocal: false,
+        dispatchBadge: '48H EXPRESS',
+      };
+    } else {
+      return {
+        etaText: 'Priority Surface Dispatch · Delivery in 3-4 Days',
+        isHyperlocal: false,
+        dispatchBadge: 'STANDARD FAST',
+      };
+    }
+  };
+
+  const detectLocation = async () => {
     try {
       setIsLoading(true);
       setErrorMsg(null);
 
-      const { status, canAskAgain } = await Location.requestForegroundPermissionsAsync();
-      const granted = status === 'granted';
-      setHasPermission(granted);
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      setHasPermission(status === 'granted');
 
-      if (!granted) {
-        setErrorMsg('Location permission denied. Showing Ahmedabad HQ default.');
-        if (promptSettingsOnDeny && !canAskAgain) {
-          Alert.alert(
-            'Location Permission Required',
-            'Please enable Location access in device settings for accurate delivery ETA.',
-            [
-              { text: 'Cancel', style: 'cancel' },
-              { text: 'Open Settings', onPress: () => Linking.openSettings() },
-            ]
-          );
-        }
+      if (status !== 'granted') {
+        setErrorMsg('Location permission was denied. Defaulting to Ahmedabad HQ.');
+        // Fallback default
         setLocation({
           city: 'Ahmedabad',
           region: 'Gujarat',
           country: 'India',
-          isFallback: true,
           coords: { latitude: 23.0225, longitude: 72.5714 },
           deliveryEstimate: calculateDeliveryETA('Ahmedabad', 'Gujarat'),
         });
-        return null;
+        return;
       }
 
-      const servicesEnabled = await Location.hasServicesEnabledAsync().catch(() => true);
-      if (!servicesEnabled) {
-        setErrorMsg('Device GPS / Location Services are turned off.');
-        setLocation({
-          city: 'Ahmedabad',
-          region: 'Gujarat',
-          country: 'India',
-          isFallback: true,
-          coords: { latitude: 23.0225, longitude: 72.5714 },
-          deliveryEstimate: calculateDeliveryETA('Ahmedabad', 'Gujarat'),
-        });
-        return null;
-      }
+      const currentPosition = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
 
-      // Race getCurrentPositionAsync with a 10s timeout; fall back to lastKnownPosition
-      let currentPosition = await Promise.race([
-        Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-        }),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 10000)),
-      ]);
+      const [geocode] = await Location.reverseGeocodeAsync({
+        latitude: currentPosition.coords.latitude,
+        longitude: currentPosition.coords.longitude,
+      });
 
-      if (!currentPosition) {
-        currentPosition = await Location.getLastKnownPositionAsync({ maxAge: 300000 });
-      }
+      const city = geocode?.city || geocode?.subregion || 'Ahmedabad';
+      const region = geocode?.region || 'Gujarat';
+      const country = geocode?.country || 'India';
 
-      if (!currentPosition) {
-        throw new Error('Could not acquire GPS fix. Check that Location/GPS is enabled.');
-      }
-
-      let city = 'Current Location';
-      let region = '';
-      let country = 'India';
-      let postalCode: string | undefined;
-
-      try {
-        const results = await Location.reverseGeocodeAsync({
-          latitude: currentPosition.coords.latitude,
-          longitude: currentPosition.coords.longitude,
-        });
-        const geocode = results?.[0];
-        if (geocode) {
-          city = geocode.city || geocode.subregion || geocode.district || 'Current Location';
-          region = geocode.region || '';
-          country = geocode.country || 'India';
-          postalCode = geocode.postalCode || undefined;
-        }
-      } catch (geoErr) {
-        console.warn('[useLocation] Reverse geocode failed, keeping raw GPS coords:', geoErr);
-      }
-
-      const resolved: LocationData = {
+      setLocation({
         city,
         region,
         country,
-        postalCode,
-        isFallback: false,
+        postalCode: geocode?.postalCode || undefined,
         coords: {
           latitude: currentPosition.coords.latitude,
           longitude: currentPosition.coords.longitude,
         },
         deliveryEstimate: calculateDeliveryETA(city, region),
-      };
-
-      setLocation(resolved);
-      return resolved;
+      });
     } catch (e: any) {
-      setErrorMsg(e?.message || 'Failed to get location');
-      const fallback: LocationData = {
-        city: 'Ahmedabad',
-        region: 'Gujarat',
+      setErrorMsg(e.message || 'Failed to get location');
+      setLocation({
+        city: 'Mumbai',
+        region: 'Maharashtra',
         country: 'India',
-        isFallback: true,
-        coords: { latitude: 23.0225, longitude: 72.5714 },
-        deliveryEstimate: calculateDeliveryETA('Ahmedabad', 'Gujarat'),
-      };
-      setLocation(fallback);
-      return null;
+        coords: { latitude: 19.076, longitude: 72.8777 },
+        deliveryEstimate: calculateDeliveryETA('Mumbai', 'Maharashtra'),
+      });
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  };
 
   useEffect(() => {
-    if (autoDetect) {
-      detectLocation(false);
-    }
-  }, [autoDetect, detectLocation]);
+    detectLocation();
+  }, []);
 
   return {
     location,
     hasPermission,
     isLoading,
     errorMsg,
-    refreshLocation: () => detectLocation(true),
+    refreshLocation: detectLocation,
   };
 }
