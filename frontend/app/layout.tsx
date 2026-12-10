@@ -10,6 +10,7 @@ import { Footer } from '@/components/common/Footer';
 import { CartDrawer } from '@/components/ecommerce/CartDrawer';
 import { LoginModal } from '@/components/auth/LoginModal';
 import { AIChat } from '@/components/ai/AIChat';
+import { Motion } from '@/components/Motion';
 
 export const metadata: Metadata = {
   title: 'Coded Fit — Streetwear, made yours',
@@ -55,6 +56,7 @@ export default function RootLayout({
         <CartDrawer />
         <LoginModal />
         <AIChat />
+        <Motion />
       </body>
     </html>
   );
