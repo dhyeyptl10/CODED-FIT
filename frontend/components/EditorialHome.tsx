@@ -1,27 +1,16 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { useCatalog } from '@/lib/useCatalog';
 import { ProductGrid } from '@/components/ecommerce/ProductGrid';
+import { SplitText } from '@/components/Motion';
+import { HoverVideo } from '@/components/HoverVideo';
+import { shopHref } from '@/lib/collections';
 
-const LEFT: [string, string][] = [
-  ['T-shirts', '/shop?category=T-Shirts'],
-  ['Shirts', '/shop?category=Shirts'],
-  ['Hoodies', '/shop?category=Hoodies'],
-  ['Jackets', '/shop?category=Jackets'],
-  ['Trousers', '/shop?category=Bottoms'],
-  ['All clothing', '/shop']
-];
-const RIGHT: [string, string][] = [
-  ['Women', '/shop?gender=women'],
-  ['Men', '/shop?gender=men'],
-  ['Oversized', '/shop?search=oversized'],
-  ['Tailoring', '/shop?category=Tailoring'],
-  ['Accessories', '/shop?category=Accessories'],
-  ['Design your own', '/studio']
-];
-const CHIPS: [string, string][] = [['All', 'All pieces'], ['T-Shirts', 'T-shirts'], ['Hoodies', 'Hoodies'], ['Jackets', 'Jackets'], ['Bottoms', 'Trousers'], ['Shirts', 'Shirts']];
+const FILM = '/images/coded-fit-campaign.mp4';
+const LEFT: [string, string][] = [['T-shirts', 't-shirts'], ['Hoodies', 'hoodies'], ['Zip Hoodies', 'zip-hoodies'], ['Sweatshirts', 'sweatshirts'], ['Jackets', 'jackets'], ['Windbreakers', 'windbreakers']];
+const RIGHT: [string, string][] = [['Tank Tops', 'tank-tops'], ['Long Sleeve', 'long-sleeve'], ['Polo Shirts', 'polo-shirts'], ['Cardigans', 'cardigans'], ['Denim Jackets', 'denim-jackets'], ['Puffer Jackets', 'puffer-jackets']];
 const TOOLS: { title: string; body: string; href: string }[] = [
   { title: 'Design studio', body: 'Put your own text and artwork on a real garment, front and back, and order it.', href: '/studio' },
   { title: 'Made to measure', body: 'Choose fabric, collar, cuffs and a monogram. Cut to your measurements.', href: '/bespoke?mode=tailoring' },
@@ -29,56 +18,99 @@ const TOOLS: { title: string; body: string; href: string }[] = [
   { title: 'Photo try-on', body: 'Preview a piece on your own photo before you buy.', href: '/try-on' }
 ];
 
-/** Splits a word into letters that rise in one after another. */
-function Letters({ word, from = 0 }: { word: string; from?: number }) {
-  return <>{word.split('').map((c, i) => <i key={i} style={{ ['--i' as string]: from + i }}>{c}</i>)}</>;
-}
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-/** Adds `in` to an element once it scrolls into view. */
-function useReveal<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (!('IntersectionObserver' in window)) { el.classList.add('in'); return; }
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { el.classList.add('in'); io.disconnect(); } }, { threshold: 0.18 });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  return ref;
+/** Splits a word into letters that rise in one after another on load. */
+function Letters({ word }: { word: string }) {
+  return <>{[...word].map((c, i) => <i key={i} style={{ ['--i' as string]: i }}>{c}</i>)}</>;
 }
 
 export default function EditorialHome() {
   const { products, loading, error, retry } = useCatalog();
-  const [chip, setChip] = useState('All');
   const root = useRef<HTMLDivElement>(null);
-  const banner = useReveal<HTMLElement>();
-  const catA = useReveal<HTMLDivElement>();
-  const catB = useReveal<HTMLDivElement>();
 
-  // Scroll reveals only run when JavaScript is on; without it everything is simply visible.
-  useEffect(() => { root.current?.classList.add('ed-js'); }, []);
+  // Scroll parallax, banner drift, marquee lean, hero mouse depth (all eased, all skipped for reduced motion).
+  useEffect(() => {
+    const el = root.current;
+    if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const items = [...el.querySelectorAll<HTMLElement>('[data-speed]')].map(node => ({ node, speed: Number(node.dataset.speed), cur: 0, start: 0 }));
+    const banner = el.querySelector<HTMLElement>('.banner');
+    const marquee = el.querySelector<HTMLElement>('.big-marquee');
+    let vh = innerHeight, bp = 0, skew = 0, lastY = scrollY, ticking = false;
+    const bannerTarget = () => { if (!banner) return 0; const r = banner.getBoundingClientRect(); return clamp((vh - r.top) / (vh + r.height), 0, 1); };
+    const measure = () => {
+      vh = innerHeight;
+      items.forEach(it => { const r = it.node.getBoundingClientRect(); it.start = Math.max(0, r.top + scrollY - it.cur + r.height / 2 - vh / 2); });
+    };
+    const frame = () => {
+      const y = scrollY;
+      items.forEach(it => {
+        const target = clamp((y - it.start) * it.speed, -120, 120);
+        it.cur = lerp(it.cur, target, 0.12);
+        it.node.style.setProperty('--py', it.cur.toFixed(2));
+      });
+      const bt = bannerTarget();
+      bp = lerp(bp, bt, 0.1);
+      banner?.style.setProperty('--bp', bp.toFixed(4));
+      const v = y - lastY; lastY = y;
+      skew = lerp(skew, clamp(-v * 0.25, -8, 8), 0.12);
+      marquee?.style.setProperty('--skew', skew.toFixed(2));
+      const settling = Math.abs(skew) > 0.02 || Math.abs(bp - bt) > 0.001 || items.some(it => Math.abs(it.cur - clamp((y - it.start) * it.speed, -120, 120)) > 0.05);
+      if (settling) requestAnimationFrame(frame); else ticking = false;
+    };
+    const kick = () => { if (!ticking) { ticking = true; requestAnimationFrame(frame); } };
+    const onResize = () => { measure(); kick(); };
+    addEventListener('scroll', kick, { passive: true });
+    addEventListener('resize', onResize);
+    measure(); kick();
 
-  const featured = products
-    .filter(p => chip === 'All' || p.category === chip)
-    .sort((a, b) => Number(a.slug.startsWith('cf-studio-')) - Number(b.slug.startsWith('cf-studio-')))
-    .slice(0, 8);
+    // The banner zooms out and its title slides up the first time it comes into view.
+    const io = new IntersectionObserver(entries => entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.2 });
+    el.querySelectorAll('.banner, .category').forEach(n => io.observe(n));
+
+    // Hero pieces drift toward the mouse.
+    const hero = el.querySelector<HTMLElement>('.hero2');
+    const depth: [HTMLElement, number][] = ([['.hero-chip', 26], ['.script', -18]] as const).map(([s, k]) => [el.querySelector<HTMLElement>(s)!, k] as [HTMLElement, number]).filter(d => d[0]);
+    let tx = 0, ty = 0, cx = 0, cy = 0, running = false;
+    const heroLoop = () => {
+      cx = lerp(cx, tx, 0.08); cy = lerp(cy, ty, 0.08);
+      depth.forEach(([n, k]) => { n.style.setProperty('--hx', (cx * k).toFixed(2)); n.style.setProperty('--hy', (cy * k).toFixed(2)); });
+      if (Math.abs(cx - tx) > 0.001 || Math.abs(cy - ty) > 0.001) requestAnimationFrame(heroLoop); else running = false;
+    };
+    const go = () => { if (!running) { running = true; requestAnimationFrame(heroLoop); } };
+    const onHeroMove = (e: PointerEvent) => { if (!hero) return; const r = hero.getBoundingClientRect(); tx = (e.clientX - r.left) / r.width - 0.5; ty = (e.clientY - r.top) / r.height - 0.5; go(); };
+    const onHeroLeave = () => { tx = ty = 0; go(); };
+    const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (fine && hero) { hero.addEventListener('pointermove', onHeroMove); hero.addEventListener('pointerleave', onHeroLeave); }
+
+    return () => {
+      removeEventListener('scroll', kick);
+      removeEventListener('resize', onResize);
+      io.disconnect();
+      if (hero) { hero.removeEventListener('pointermove', onHeroMove); hero.removeEventListener('pointerleave', onHeroLeave); }
+    };
+  }, []);
 
   return (
     <div className="ed-home" ref={root}>
       <section className="hero2" aria-labelledby="home-title">
-        <h1 id="home-title" className="mega" aria-label="Coded Fit"><span aria-hidden="true"><Letters word="Coded" /></span><span aria-hidden="true"><Letters word="Fit" from={5} /></span></h1>
-        <img className="hero-chip" src="/images/editorial/graphic-tee.jpg" alt="Black tee with a green swoosh print" />
-        <div className="meta-row"><span>CF</span><span>Streetwear</span><span>Made to measure</span><span>EP. 01</span></div>
+        <h1 id="home-title" className="mega" aria-label="Coded Fit"><span aria-hidden="true"><Letters word="Coded" /></span><span aria-hidden="true"><Letters word="Fit" /></span></h1>
+        <img className="hero-chip" data-speed="-0.06" src="/images/editorial/graphic-tee.jpg" alt="Black tee with a green swoosh print" />
+        <div className="meta-row"><span>CF</span><span>Collaboration</span><span>New Collection</span><span>EP. 01</span></div>
         <div className="hero-lower">
           <p className="script" aria-hidden="true">street<br />style</p>
-          <img className="hero-main" src="/images/editorial/knit-look.jpg" alt="Model in a taupe knit with a matching shoulder bag" />
-          <p className="season" aria-hidden="true"><span>A/W</span><span>26</span></p>
+          <div className="hero-main-wrap" data-speed="0.05">
+            <HoverVideo src={FILM} className="hero-main-media">
+              <img className="hero-main" src="/images/editorial/knit-look.jpg" alt="Model in a taupe knit with a matching shoulder bag" />
+            </HoverVideo>
+          </div>
+          <p className="season" data-speed="-0.04" aria-hidden="true"><span>A/W</span><span>26</span></p>
         </div>
         <div className="hero-foot">
-          <span>Vol. 01</span>
+          <span>VOL. 01</span>
           <p>Relaxed silhouettes, soft layers and everyday essentials. Streetwear that reads like a statement and wears like a favourite.</p>
-          <a className="ed-cta" href="#collection">Explore now <b>→</b></a>
+          <a className="ed-cta magnetic" href="#collection">Explore now <b>→</b></a>
           <span>A/W 2026</span>
         </div>
       </section>
@@ -87,46 +119,43 @@ export default function EditorialHome() {
         {[0, 1].map(n => <p key={n}><span>Street style</span><span>✶</span><span>Coded fit</span><span>✶</span><span>A/W 26</span><span>✶</span></p>)}
       </div></div>
 
-      <section className="banner" ref={banner} aria-label="New beginning">
+      <section className="banner" aria-label="New Beginning">
         <img src="/images/editorial/hero.jpg" alt="Model wearing a stone-grey tracksuit" />
-        <p className="banner-title"><span>New</span><span>Beginning</span></p>
-        <Link className="banner-cta" href="/shop">Shop the look <b>→</b></Link>
+        <p className="banner-title" data-fit="0.5" data-fit-max="200" aria-label="New Beginning"><span aria-hidden="true">New</span><span aria-hidden="true">Beginning</span></p>
+        <Link className="banner-cta magnetic" href="/shop">Shop the look <b>→</b></Link>
       </section>
 
       <section className="categories" id="looks" aria-label="Clothing categories">
-        <div className="category" ref={catA}>
+        <HoverVideo src={FILM} className="category" start={0}>
           <img src="/images/editorial/tshirt-look.jpg" alt="Back view of a printed white tee with beige trousers" loading="lazy" />
-          <ul className="category-list">{LEFT.map(([l, h]) => <li key={l}><Link href={h}>{l}</Link></li>)}</ul>
-        </div>
-        <div className="category" ref={catB}>
+          <ul className="category-list">{LEFT.map(([l, s]) => <li key={s}><Link href={shopHref(s)}>{l}</Link></li>)}</ul>
+        </HoverVideo>
+        <HoverVideo src={FILM} className="category" start={8}>
           <img src="/images/editorial/knit-look.jpg" alt="Model in a taupe knit with a matching shoulder bag" loading="lazy" />
-          <ul className="category-list right">{RIGHT.map(([l, h]) => <li key={l}><Link href={h}>{l}</Link></li>)}</ul>
-        </div>
+          <ul className="category-list right">{RIGHT.map(([l, s]) => <li key={s}><Link href={shopHref(s)}>{l}</Link></li>)}</ul>
+        </HoverVideo>
       </section>
 
       <section className="collection" id="collection" aria-labelledby="collection-title">
-        <div className="section-heading">
-          <h2 id="collection-title">Collections</h2>
-          <Link className="ed-underline" href="/shop">View all</Link>
-        </div>
-        <div className="ed-chips" role="group" aria-label="Filter the collection">
-          {CHIPS.map(([value, label]) => <button key={value} type="button" aria-pressed={chip === value} onClick={() => setChip(value)}>{label}</button>)}
+        <div className="section-heading" data-reveal="0">
+          <h2 id="collection-title" className="split" data-fit="1" aria-label="Collections"><SplitText text="Collections" /></h2>
+          <Link className="ed-underline" href="/shop">View All</Link>
         </div>
         {loading ? (
           <div className="ed-skeletons" role="status" aria-label="Loading the collection">{Array.from({ length: 4 }, (_, i) => <div key={i} />)}</div>
         ) : error ? (
           <div className="ed-message" role="alert"><h3>The collection didn’t load</h3><p>We couldn’t reach the shop. Check your connection and try again.</p><button className="cf-btn cf-btn-dark" onClick={retry}>Try again</button></div>
         ) : (
-          <ProductGrid products={featured} columns={4} />
+          <ProductGrid products={products.slice(0, 8)} columns={4} />
         )}
       </section>
 
       <section className="ed-tools-sec" aria-labelledby="tools-title">
-        <div className="section-heading">
-          <h2 id="tools-title">Make it yours</h2>
+        <div className="section-heading" data-reveal="100">
+          <h2 id="tools-title" className="split" data-fit="1" aria-label="Make it yours"><SplitText text="Make it yours" /></h2>
         </div>
         <div className="ed-tool-list">
-          {TOOLS.map(t => <Link key={t.title} href={t.href}><strong>{t.title}</strong><span>{t.body}</span><em aria-hidden="true"><ArrowUpRight size={22} /></em></Link>)}
+          {TOOLS.map((t, i) => <Link key={t.title} href={t.href} data-reveal={i * 80}><strong>{t.title}</strong><span>{t.body}</span><em aria-hidden="true"><ArrowUpRight size={22} /></em></Link>)}
         </div>
       </section>
     </div>
