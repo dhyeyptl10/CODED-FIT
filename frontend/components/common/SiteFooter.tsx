@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Ruler, Scissors, RotateCcw, Truck } from 'lucide-react';
 import { api, errorMessage } from '@/services/api';
+import { Logo } from './Logo';
 
 const GROUPS: { title: string; links: [string, string][] }[] = [
   { title: 'Shop', links: [['T-shirts', '/shop?category=t-shirts'], ['Hoodies', '/shop?category=hoodies'], ['Sweatshirts', '/shop?category=sweatshirts'], ['Jackets', '/shop?category=jackets'], ['Long Sleeve', '/shop?category=long-sleeve'], ['All clothing', '/shop']] },
@@ -26,7 +27,7 @@ const PROMISES: [typeof Truck, string][] = [
 export function SiteFooter() {
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
-  const mark = useRef<HTMLParagraphElement>(null);
+  const mark = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(false);
 
   useEffect(() => {
@@ -87,7 +88,7 @@ export function SiteFooter() {
         <span>© {new Date().getFullYear()} Coded Fit</span>
         <span>Your fit. Your rules.</span>
       </div>
-      <p ref={mark} className={`ed-wordmark ${shown ? 'in' : ''}`} data-fit="1" data-fit-max="360" aria-hidden="true">Coded Fit</p>
+      <div ref={mark} className={`ed-wordmark ed-wordmark-logo ${shown ? 'in' : ''}`} aria-hidden="true"><Logo tone="light" /></div>
     </footer>
   );
 }
