@@ -6,10 +6,9 @@ import { useCartStore } from '@/store/cartStore';
 import { CartItem } from '@/components/ecommerce/CartItem';
 import { BagSummary } from '@/components/ecommerce/BagSummary';
 import { errorMessage } from '@/services/api';
-import { inr } from '@/lib/collections';
 
 export default function CartPage() {
-  const { items, totals, clearCart, error } = useCartStore();
+  const { items, clearCart, error } = useCartStore();
   const [clearing, setClearing] = useState(false);
   const [clearError, setClearError] = useState('');
   useEffect(() => { document.title = 'Your bag | Coded Fit'; }, []);
@@ -31,7 +30,6 @@ export default function CartPage() {
         <>
           {(error || clearError) && <p role="alert" className="cf-error">{error || clearError}</p>}
           <div className="bag-lines">{items.map(item => <CartItem key={item.id} item={item} />)}</div>
-          <p className="bag-total"><strong>Subtotal</strong><span>{inr(totals.subtotal)}</span></p>
           <div className="bag-summary">
             <BagSummary />
             <button onClick={clear} disabled={clearing} className="link-button bag-clear">{clearing ? 'Removing…' : 'Remove everything'}</button>
