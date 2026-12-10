@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { Image } from 'expo-image';
 import { COLORS, TYPE } from '../constants/theme';
 import { useCart } from '../context/CartContext';
 import { IconButton, T } from './ui/primitives';
@@ -14,7 +15,7 @@ export function AppHeader({ onSearch }: { onSearch?: () => void }) {
   return (
     <View style={[s.bar, { paddingTop: insets.top }]}>
       <Pressable onPress={() => router.navigate('/')} accessibilityRole="link" accessibilityLabel="CODED FIT home">
-        <Text style={s.logo}>codedfit<Text style={{ color: COLORS.red }}>.</Text></Text>
+        <Image source={require('../assets/brand-logo.png')} style={s.logo} contentFit="contain" accessibilityLabel="Coded Fit" />
       </Pressable>
       <View style={s.right}>
         <IconButton
@@ -63,6 +64,6 @@ const s = StyleSheet.create({
     borderBottomColor: COLORS.border,
     minHeight: 56,
   },
-  logo: { fontFamily: TYPE.display, fontSize: 19, letterSpacing: -0.6, color: COLORS.textPrimary },
+  logo: { width: 116, height: 25 },
   right: { flexDirection: 'row', alignItems: 'center' },
 });
