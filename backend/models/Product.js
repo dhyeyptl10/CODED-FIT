@@ -24,6 +24,8 @@ const productSchema = new mongoose.Schema(
     badge: { type: String, default: '', maxlength: 24 },
     fabric: { type: String, default: '', maxlength: 200 },
     care: { type: String, default: '', maxlength: 300 },
+    fit: { type: String, default: '', maxlength: 300 },
+    imageAlt: { type: String, default: '', maxlength: 200 },
     tags: { type: [String], default: [] },
     status: { type: String, enum: ['active', 'draft', 'archived'], default: 'active', index: true },
     featured: { type: Boolean, default: false },
