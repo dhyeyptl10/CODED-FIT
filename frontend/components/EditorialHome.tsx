@@ -8,7 +8,8 @@ import { SplitText } from '@/components/Motion';
 import { HoverVideo } from '@/components/HoverVideo';
 import { shopHref } from '@/lib/collections';
 
-const FILM = '/images/coded-fit-campaign.mp4';
+// Each panel has its own outfit film (free Pexels clips), played only while hovered.
+const FILMS = { left: '/videos/outfit-change.mp4', right: '/videos/shirt-mirror.mp4' };
 const LEFT: [string, string][] = [['T-shirts', 't-shirts'], ['Hoodies', 'hoodies'], ['Zip Hoodies', 'zip-hoodies'], ['Sweatshirts', 'sweatshirts'], ['Jackets', 'jackets'], ['Windbreakers', 'windbreakers']];
 const RIGHT: [string, string][] = [['Tank Tops', 'tank-tops'], ['Long Sleeve', 'long-sleeve'], ['Polo Shirts', 'polo-shirts'], ['Cardigans', 'cardigans'], ['Denim Jackets', 'denim-jackets'], ['Puffer Jackets', 'puffer-jackets']];
 const TOOLS: { title: string; body: string; href: string }[] = [
@@ -96,14 +97,14 @@ export default function EditorialHome() {
     <div className="ed-home" ref={root}>
       <section className="hero2" aria-labelledby="home-title">
         <h1 id="home-title" className="mega" aria-label="Coded Fit"><span aria-hidden="true"><Letters word="Coded" /></span><span aria-hidden="true"><Letters word="Fit" /></span></h1>
-        <img className="hero-chip" data-speed="-0.06" src="/images/editorial/graphic-tee.jpg" alt="Black tee with a green swoosh print" />
+        <div className="hero-chip zoom-frame" data-speed="-0.06"><img src="/images/editorial/graphic-tee.jpg" alt="Black tee with a green swoosh print" /></div>
         <div className="meta-row"><span>CF</span><span>Collaboration</span><span>New Collection</span><span>EP. 01</span></div>
         <div className="hero-lower">
           <p className="script" aria-hidden="true">street<br />style</p>
           <div className="hero-main-wrap" data-speed="0.05">
-            <HoverVideo src={FILM} className="hero-main-media">
+            <div className="hero-main-media zoom-frame">
               <img className="hero-main" src="/images/editorial/knit-look.jpg" alt="Model in a taupe knit with a matching shoulder bag" />
-            </HoverVideo>
+            </div>
           </div>
           <p className="season" data-speed="-0.04" aria-hidden="true"><span>A/W</span><span>26</span></p>
         </div>
@@ -126,11 +127,11 @@ export default function EditorialHome() {
       </section>
 
       <section className="categories" id="looks" aria-label="Clothing categories">
-        <HoverVideo src={FILM} className="category" start={0}>
+        <HoverVideo src={FILMS.left} className="category">
           <img src="/images/editorial/tshirt-look.jpg" alt="Back view of a printed white tee with beige trousers" loading="lazy" />
           <ul className="category-list">{LEFT.map(([l, s]) => <li key={s}><Link href={shopHref(s)}>{l}</Link></li>)}</ul>
         </HoverVideo>
-        <HoverVideo src={FILM} className="category" start={8}>
+        <HoverVideo src={FILMS.right} className="category">
           <img src="/images/editorial/knit-look.jpg" alt="Model in a taupe knit with a matching shoulder bag" loading="lazy" />
           <ul className="category-list right">{RIGHT.map(([l, s]) => <li key={s}><Link href={shopHref(s)}>{l}</Link></li>)}</ul>
         </HoverVideo>
