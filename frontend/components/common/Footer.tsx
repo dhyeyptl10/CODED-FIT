@@ -1,1 +1,1 @@
-export {ReferenceFooter as Footer} from './ReferenceFooter';
+export {SiteFooter as Footer} from './SiteFooter';

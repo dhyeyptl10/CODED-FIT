@@ -1,1 +1,1 @@
-export {ReferenceHeader as Header} from './ReferenceHeader';
+export {SiteHeader as Header} from './SiteHeader';
