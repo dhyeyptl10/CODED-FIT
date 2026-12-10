@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { Logo } from './Logo';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Search, X, Heart, User, ShoppingBag, ArrowUpRight, Package, MapPin, LogOut, Ruler, Camera, Scissors, Palette } from 'lucide-react';
@@ -123,7 +124,7 @@ export function SiteHeader() {
       </div>
       <header className={`ed-header ${scrolled ? 'is-scrolled' : ''} ${hidden && !busy ? 'is-hidden' : ''}`}>
         <div className="ed-bar">
-          <Link href="/" className="ed-brand" aria-label="Coded Fit home">codedfit<b>.</b></Link>
+          <Link href="/" className="ed-brand" aria-label="Coded Fit home"><Logo /></Link>
           <nav
             ref={navRef}
             className="ed-nav"
