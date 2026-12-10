@@ -1,138 +1,171 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Link from 'next/link';
-import { Sparkles, Camera, Truck, RefreshCw, Star, Heart, Check, Banknote } from 'lucide-react';
-import { ProductColor } from '@coded-fit/shared';
-import { SizeSelector } from './SizeSelector';
-import { ColorSelector } from './ColorSelector';
+import { useRouter } from 'next/navigation';
+import { Camera, Ruler, Sparkles, Star } from 'lucide-react';
 import { useCartStore } from '@/store/cartStore';
 import { useAuthStore } from '@/store/authStore';
 import { useFitStore } from '@/store/fitStore';
-import { errorMessage, findVariant, sizeStock, type StoreProduct } from '@/services/api';
+import { errorMessage, findVariant, sizeStock, type Review, type StoreProduct } from '@/services/api';
+import { flyToBag } from '@/lib/motion';
+import { inr } from '@/lib/collections';
 
-export const ProductDetails: React.FC<{ product: StoreProduct }> = ({ product }) => {
-  const [color, setColor] = useState<ProductColor>(product.colors[0] || { name: 'Default', hex: '#111111' });
-  const stockFor = (size: string) => sizeStock(product, size, product.colors.length ? color.name : undefined);
-  const [size, setSize] = useState(() => product.sizes.find(s => stockFor(s) > 0) || '');
-  const [adding, setAdding] = useState(false);
+const GUIDE: [string, string][] = [['XS', '82–87'], ['S', '88–93'], ['M', '94–99'], ['L', '100–105'], ['XL', '106–111'], ['XXL', '112–117']];
+
+/** The buying column of a product page: name, price, styles, size, Buy now / Add to bag and details. */
+export function ProductDetails({ product, styles, reviews, photo }: {
+  product: StoreProduct;
+  styles: StoreProduct[];
+  reviews: Review[];
+  photo: React.RefObject<HTMLImageElement | null>;
+}) {
+  const router = useRouter();
+  const colour = product.colors[0];
+  const stockFor = (size: string) => sizeStock(product, size, colour?.name);
+  const firstInStock = product.sizes.includes('M') && stockFor('M') > 0 ? 'M' : product.sizes.find(s => stockFor(s) > 0) || '';
+  const [size, setSize] = useState(firstInStock);
+  const [busy, setBusy] = useState<'' | 'bag' | 'buy'>('');
   const [added, setAdded] = useState(false);
+  const [status, setStatus] = useState('');
   const [error, setError] = useState('');
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const addItem = useCartStore(s => s.addItem);
+  const openDrawer = useCartStore(s => s.openDrawer);
   const { user, toggleWishlist, openLoginModal } = useAuthStore();
   const { recommendedSize, verifiedByUser } = useFitStore();
-
-  const isWishlisted = user?.wishlist?.includes(product.id) || false;
+  const saved = user?.wishlist?.includes(product.id) || false;
   const soldOut = product.inventory.available <= 0;
-  const discountPercent = product.compareAtPrice && product.compareAtPrice > product.price ? Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100) : 0;
   const rating = product.ratings;
 
-  const handleAdd = async () => {
+  const add = async (mode: 'bag' | 'buy') => {
     setError('');
     if (!size) { setError('Choose a size.'); return; }
-    const variant = findVariant(product, size, product.colors.length ? color.name : undefined);
-    if (!variant || variant.stock <= 0) { setError('That size is sold out.'); return; }
-    setAdding(true);
+    const variant = findVariant(product, size, colour?.name);
+    if (!variant || variant.stock <= 0) { setError('That size is sold out. Choose another size.'); return; }
+    setBusy(mode);
     try {
-      await addItem({ productId: product.id, variantId: variant._id, size, colorName: variant.color, qty: 1 });
+      await addItem({ productId: product.id, variantId: variant._id, size, colorName: variant.color, qty: 1, openDrawer: false });
+      if (mode === 'buy') { router.push('/checkout'); return; }
+      flyToBag(photo.current);
       setAdded(true);
-      setTimeout(() => setAdded(false), 2000);
+      setStatus(`${product.name} · ${size} added to your bag.`);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setAdded(false), 1500);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
-      setAdding(false);
+      setBusy('');
     }
   };
 
-  const handleWishlist = async () => {
+  const favourite = async () => {
     if (!user) { openLoginModal('signin'); return; }
     try { await toggleWishlist(product.id); } catch (e) { setError(errorMessage(e)); }
   };
 
+  const guide = GUIDE.filter(([s]) => product.sizes.includes(s));
+
   return (
-    <div className="flex flex-col space-y-6">
-      <div>
-        <div className="flex items-center gap-2 mb-2">
-          {product.badge && <span className="bg-obsidian text-white text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-1">{product.badge}</span>}
-          <span className="text-xs text-gray-500">{product.category}</span>
-        </div>
-        <h1 className="font-headline font-black text-4xl sm:text-5xl leading-[.95] text-obsidian tracking-tight uppercase">{product.name}</h1>
-        {rating && rating.count > 0 ? (
-          <a href="#reviews" className="inline-flex items-center gap-1.5 mt-3 text-sm text-gray-700 hover:text-obsidian">
-            <Star size={15} className="text-vermillion" fill="currentColor" />
-            <strong>{rating.average.toFixed(1)}</strong>
-            <span className="text-gray-500 underline underline-offset-2">{rating.count} review{rating.count === 1 ? '' : 's'}</span>
-          </a>
-        ) : (
-          <p className="mt-3 text-sm text-gray-500">No reviews yet</p>
-        )}
+    <section className="details" aria-labelledby="product-name">
+      <div className="title-row">
+        <h1 id="product-name" tabIndex={-1}>{product.name}</h1>
+        <label className="favourite" title={saved ? 'Remove from wishlist' : 'Save to wishlist'}>
+          <input type="checkbox" checked={saved} onChange={favourite} aria-label="Favourite this item" />
+          <span aria-hidden="true" />
+        </label>
       </div>
+      <p className="price">{inr(product.price)}{product.compareAtPrice ? <s>{inr(product.compareAtPrice)}</s> : null}</p>
+      {rating?.count ? (
+        <a href="#reviews" className="rating-link"><Star size={14} fill="currentColor" /> {rating.average.toFixed(1)} · {rating.count} review{rating.count === 1 ? '' : 's'}</a>
+      ) : null}
 
-      <div className="flex flex-wrap items-baseline gap-3 pb-5 border-b border-border-light">
-        <span className="font-headline font-black text-4xl text-obsidian">₹{product.price.toLocaleString('en-IN')}</span>
-        {discountPercent > 0 && (
-          <>
-            <span className="text-lg text-gray-400 line-through">₹{product.compareAtPrice!.toLocaleString('en-IN')}</span>
-            <span className="bg-vermillion text-white text-xs font-mono font-bold px-2 py-1">{discountPercent}% off</span>
-          </>
-        )}
-        <span className="text-xs text-gray-500 w-full">Price includes GST</span>
-      </div>
-
-      {product.colors.length > 1 && <ColorSelector colors={product.colors} selectedColor={color} onSelect={c => { setColor(c); setSize(''); }} />}
-
-      {product.sizes.length > 0 && (
-        <SizeSelector sizes={product.sizes} selectedSize={size} onSelect={setSize} stock={stockFor} recommendedSize={verifiedByUser ? recommendedSize : undefined} />
-      )}
-
-      <div className="space-y-3 pt-1">
-        <div className="flex gap-3">
-          <button onClick={handleAdd} disabled={adding || soldOut} className="cf-btn cf-btn-dark flex-1 !py-4 !text-[13px]">
-            {added && <Check size={16} />}
-            {soldOut ? 'Sold out' : adding ? 'Adding…' : added ? 'Added to bag' : 'Add to bag'}
-          </button>
-          <button
-            onClick={handleWishlist}
-            className={`w-14 border flex items-center justify-center transition-colors ${isWishlisted ? 'border-vermillion text-vermillion bg-red-50' : 'border-border-light hover:border-obsidian text-obsidian'}`}
-            aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
-            aria-pressed={isWishlisted}
-          >
-            <Heart size={20} fill={isWishlisted ? 'currentColor' : 'none'} />
-          </button>
-        </div>
-        {error && <p role="alert" className="cf-error">{error}</p>}
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {product.customizable && (
-            <Link href={`/bespoke?productId=${product.id}`} className="cf-btn cf-btn-secondary">
-              <Sparkles size={14} /> Customise this piece
+      <div className="style-picker">
+        <div className="style-label"><p><b>Colour</b> · <span>{colour?.name || 'One colour'}</span></p><span>Browse styles</span></div>
+        <nav className="thumbnails" aria-label="Browse clothing styles">
+          {styles.map(s => (
+            <Link key={s.id} href={`/product/${s.slug}`} title={s.name} aria-current={s.id === product.id ? 'page' : undefined}>
+              <img src={s.images[0]} alt={s.name} />
             </Link>
-          )}
-          <Link href={`/try-on?productId=${product.id}`} className={`cf-btn cf-btn-secondary ${product.customizable ? '' : 'sm:col-span-2'}`}>
-            <Camera size={14} /> Try it on with a photo
-          </Link>
-        </div>
+          ))}
+        </nav>
       </div>
 
-      <ul className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-5 border-t border-border-light text-xs text-gray-700">
-        <li className="flex items-start gap-2"><Truck size={16} className="shrink-0" /> Free delivery on orders over ₹1,999</li>
-        <li className="flex items-start gap-2"><RefreshCw size={16} className="shrink-0" /> Easy returns within 7 days of delivery</li>
-        <li className="flex items-start gap-2"><Banknote size={16} className="shrink-0" /> Cash on delivery available</li>
-      </ul>
+      <form onSubmit={e => { e.preventDefault(); void add('bag'); }}>
+        <fieldset>
+          <legend>Size{verifiedByUser && recommendedSize ? <span className="size-tip"> · Your size: {recommendedSize}</span> : null}</legend>
+          <div className="sizes" style={{ gridTemplateColumns: `repeat(${Math.max(product.sizes.length, 1)}, 1fr)` }}>
+            {product.sizes.map(s => {
+              const out = stockFor(s) <= 0;
+              return (
+                <React.Fragment key={s}>
+                  <input type="radio" name="size" value={s} id={`size-${s}`} checked={size === s} disabled={out} onChange={() => setSize(s)} />
+                  <label htmlFor={`size-${s}`} className={out ? 'out' : ''} title={out ? `${s} is sold out` : undefined}>{s}</label>
+                </React.Fragment>
+              );
+            })}
+          </div>
+        </fieldset>
 
-      <div className="pt-5 border-t border-border-light space-y-4">
-        <div>
-          <h2 className="font-headline font-bold text-lg uppercase text-obsidian mb-2">Details</h2>
-          <p className="text-[15px] text-gray-700 leading-relaxed">{product.description}</p>
-        </div>
-        {(product.fabric || product.care) && (
-          <dl className="text-sm space-y-2">
-            {product.fabric && <div className="flex gap-3"><dt className="text-gray-500 w-20 shrink-0">Fabric</dt><dd className="text-obsidian">{product.fabric}</dd></div>}
-            {product.care && <div className="flex gap-3"><dt className="text-gray-500 w-20 shrink-0">Care</dt><dd className="text-obsidian">{product.care}</dd></div>}
-          </dl>
+        {guide.length > 0 && (
+          <details className="size-guide">
+            <summary>Size guide</summary>
+            <p>Body chest measurements in centimetres. Measure around the fullest part of your chest, or <Link href="/visualizer">find your size from a photo</Link>.</p>
+            <table aria-label="Chest measurements in centimetres">
+              <thead><tr>{guide.map(([s]) => <th key={s}>{s}</th>)}</tr></thead>
+              <tbody><tr>{guide.map(([s, cm]) => <td key={s}>{cm}</td>)}</tr></tbody>
+            </table>
+          </details>
         )}
+        {product.fit && <p className="fit-note"><b>Fit</b> · <span>{product.fit}</span></p>}
+
+        <div className="buy-actions">
+          <button className="buy-now" type="button" disabled={soldOut || !!busy} onClick={() => add('buy')}>
+            <svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z" /></svg>
+            <span className="btn-label">{soldOut ? 'Sold out' : busy === 'buy' ? 'One moment…' : 'Buy now'}</span>
+          </button>
+          <button className="bag-button" type="submit" disabled={soldOut || !!busy}>
+            <svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8.5h13l-1 11.5h-11z" /><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5" /></svg>
+            <span className="btn-label">{busy === 'bag' ? 'Adding…' : added ? 'Added ✓' : 'Add to bag'}</span>
+          </button>
+        </div>
+      </form>
+      <div className="add-feedback">
+        <p role="status">{status}</p>
+        {status && <button type="button" className="view-bag" onClick={openDrawer}>View bag →</button>}
       </div>
-    </div>
+      {error && <p role="alert" className="cf-error">{error}</p>}
+
+      <div className="pdp-tools">
+        <Link href={`/try-on?productId=${product.id}`}><Camera size={15} /> Try it on with a photo</Link>
+        <Link href="/visualizer"><Ruler size={15} /> Find my size</Link>
+        {product.customizable && <Link href={`/bespoke?productId=${product.id}`}><Sparkles size={15} /> Customise this piece</Link>}
+      </div>
+
+      <details className="info-row">
+        <summary>Description &amp; fit</summary>
+        <p>{product.description}{product.fit ? ` ${product.fit}` : ''}</p>
+      </details>
+      <details className="info-row">
+        <summary>Delivery &amp; returns</summary>
+        <p>Free standard delivery on orders over ₹1,999. Cash on delivery or online payment. Return ready-made pieces within 7 days of delivery.</p>
+      </details>
+      <details className="info-row" id="reviews">
+        <summary>Reviews ({rating?.count || reviews.length})</summary>
+        {reviews.length === 0 ? <p>No reviews yet.</p> : (
+          <ul className="review-list">
+            {reviews.map(r => (
+              <li key={r._id}>
+                <span aria-label={`${r.rating} out of 5`}>{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}</span>
+                {r.title && <b>{r.title}</b>}
+                {r.comment && <p>{r.comment}</p>}
+                <small>{r.user.name}{r.verifiedPurchase ? ' · Verified buyer' : ''}</small>
+              </li>
+            ))}
+          </ul>
+        )}
+      </details>
+    </section>
   );
-};
+}
