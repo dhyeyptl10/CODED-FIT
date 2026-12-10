@@ -3,6 +3,7 @@ import './globals.css';
 import './reference-theme.css';
 import './studio.css';
 import './ui.css';
+import './codedfit-theme.css';
 import {SessionRestore} from '@/components/auth/SessionRestore';
 import { Header } from '@/components/common/Header';
 import { Footer } from '@/components/common/Footer';
@@ -11,7 +12,7 @@ import { LoginModal } from '@/components/auth/LoginModal';
 import { AIChat } from '@/components/ai/AIChat';
 
 export const metadata: Metadata = {
-  title: 'CODED FIT — Wear Your Own Code',
+  title: 'Coded Fit — Streetwear, made yours',
   description: "Discover clothing, personalize your wardrobe, and explore 3D and photo try-on with CODED FIT.",
   icons: {
     icon: [
@@ -46,7 +47,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className="min-h-screen flex flex-col bg-white text-obsidian antialiased">
+      <body className="min-h-screen flex flex-col bg-[#fefefe] text-obsidian antialiased">
         <SessionRestore />
         <Header />
         <main id="main-content" className="flex-1">{children}</main>
