@@ -400,7 +400,7 @@ details[open]::details-content{height:auto}
 .ed-faq details[open] summary::after{content:'−'}
 .ed-faq details p{padding-top:10px;max-width:640px}
 .ed-footer .ed-wordmark{font-size:clamp(40px,14.6vw,360px);translate:0 45%;opacity:0;transition:translate 1.4s var(--ease),opacity 1s}
-.ed-footer .ed-wordmark.in{translate:0 0;opacity:1}
+.ed-footer .ed-wordmark.in{translate:0 0;opacity:.72}
 
 /* ═════════ Shop listing ═════════ */
 .listing{display:grid;grid-template-columns:170px minmax(0,1fr);column-gap:40px;padding:36px 2% 7%;min-height:55vh}
@@ -614,6 +614,4 @@ details[open]::details-content{height:auto}
 .ed-brand{display:block;line-height:0}
 .ed-brand .cf-logo{width:clamp(108px,8.4vw,128px)}
 .cf-logo-modal{width:92px}
-.ed-footer .ed-wordmark-logo{padding:2% 3% 3%;font-size:0;line-height:0;margin:0}
-.ed-footer .ed-wordmark-logo .cf-logo{width:60%;max-width:840px;margin:0 auto}
 @media(max-width:700px){.ed-brand .cf-logo{width:96px}}
