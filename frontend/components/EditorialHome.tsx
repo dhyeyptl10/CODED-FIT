@@ -9,7 +9,7 @@ import { HoverVideo } from '@/components/HoverVideo';
 import { shopHref } from '@/lib/collections';
 
 // Each panel has its own outfit film (free Pexels clips), played only while hovered.
-const FILMS = { left: '/videos/outfit-change.mp4', right: '/videos/shirt-mirror.mp4' };
+const FILMS = { left: '/videos/check-suit-rails.mp4', right: '/videos/shirt-mirror.mp4' };
 const LEFT: [string, string][] = [['T-shirts', 't-shirts'], ['Hoodies', 'hoodies'], ['Zip Hoodies', 'zip-hoodies'], ['Sweatshirts', 'sweatshirts'], ['Jackets', 'jackets'], ['Windbreakers', 'windbreakers']];
 const RIGHT: [string, string][] = [['Tank Tops', 'tank-tops'], ['Long Sleeve', 'long-sleeve'], ['Polo Shirts', 'polo-shirts'], ['Cardigans', 'cardigans'], ['Denim Jackets', 'denim-jackets'], ['Puffer Jackets', 'puffer-jackets']];
 const TOOLS: { title: string; body: string; href: string }[] = [
