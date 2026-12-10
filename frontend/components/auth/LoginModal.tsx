@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { X, ArrowRight, Shield } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { api, errorMessage } from '@/services/api';
-import { BrandLogo } from '@/components/common/BrandLogo';
+import { Logo } from '@/components/common/Logo';
 
 const field = 'cf-input';
 
@@ -94,7 +94,7 @@ export const LoginModal: React.FC = () => {
       <div className="relative w-full max-w-md max-h-[92vh] overflow-y-auto bg-white border border-neutral-200 shadow-2xl cf-pop">
         <div className="bg-[#111] text-white px-6 py-5 flex justify-between items-center">
           <div className="flex items-center gap-4">
-            <BrandLogo className="cf-brand-modal" />
+            <Logo tone="light" className="cf-logo-modal" />
             <p id="login-title" className="font-headline text-lg font-bold tracking-wide">
               {loginMode === 'forgot' ? 'RESET PASSWORD' : loginMode === 'register' ? 'JOIN CODED FIT' : 'WELCOME BACK'}
             </p>
