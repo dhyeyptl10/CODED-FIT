@@ -7,7 +7,9 @@
  * screens adopt the same palette without being rewritten.
  */
 
-const ink = '#1C1C1C';
+const ink = '#040415';
+/** Storefront red: active states, badges and the logo's full stop. */
+const red = '#D80027';
 
 export const PALETTE = {
   ink,
@@ -23,6 +25,7 @@ export const PALETTE = {
   positive: '#2F6B45',
   caution: '#8A5A12',
   negative: '#B3261E',
+  red,
 };
 
 export const COLORS = {
@@ -60,15 +63,15 @@ export const COLORS = {
   gold: ink,
   goldLight: PALETTE.panel,
   goldDark: '#000000',
-  goldMuted: 'rgba(28,28,28,0.06)',
-  goldGlow: 'rgba(28,28,28,0.10)',
+  goldMuted: 'rgba(4,4,21,0.06)',
+  goldGlow: 'rgba(4,4,21,0.10)',
   accent: ink,
   sky: PALETTE.sage,
   skySoft: PALETTE.sage,
   accentDark: ink,
   accentMuted: PALETTE.muted,
-  accentSoft: 'rgba(28,28,28,0.05)',
-  accentGlow: 'rgba(28,28,28,0.10)',
+  accentSoft: 'rgba(4,4,21,0.05)',
+  accentGlow: 'rgba(4,4,21,0.10)',
 
   // Status
   success: PALETTE.positive,
@@ -79,6 +82,7 @@ export const COLORS = {
   error: PALETTE.negative,
   errorLight: 'rgba(179,38,30,0.08)',
 
+  red,
   white: '#FFFFFF',
   black: ink,
   overlay: 'rgba(20,20,20,0.45)',

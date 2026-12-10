@@ -69,12 +69,12 @@ export default function HomeScreen() {
                 contentFit="cover"
                 contentPosition={wide ? 'center' : 'right'}
                 transition={400}
-                accessibilityLabel="Model in a tan blazer"
+                accessibilityLabel="Model in a stone-grey tracksuit"
               />
             </Animated.View>
             <View style={[s.heroCopy, wide && { right: undefined, width: '46%', bottom: 48 }]}>
               <Text style={[s.heroTitle, wide && { fontSize: 72, lineHeight: 72 }]} accessibilityRole="header">
-                Coded{'\n'}to fit
+                Coded{'\n'}Fit
               </Text>
               <T style={s.heroSub}>Everyday essentials and made-to-measure pieces, cut from your measurements.</T>
               <Button label="Explore now" onPress={() => router.navigate('/shop')} full={false} style={{ marginTop: 18, alignSelf: 'flex-start' }} />

@@ -11,7 +11,7 @@ function TabIcon({ icon, label, focused }: { icon: keyof typeof Feather.glyphMap
       <Text style={[s.label, focused && s.labelActive]} numberOfLines={1}>
         {label}
       </Text>
-      <View style={[s.bar, focused && { backgroundColor: COLORS.textPrimary }]} />
+      <View style={[s.bar, focused && { backgroundColor: COLORS.red }]} />
     </View>
   );
 }

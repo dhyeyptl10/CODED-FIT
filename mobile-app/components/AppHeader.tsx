@@ -14,7 +14,7 @@ export function AppHeader({ onSearch }: { onSearch?: () => void }) {
   return (
     <View style={[s.bar, { paddingTop: insets.top }]}>
       <Pressable onPress={() => router.navigate('/')} accessibilityRole="link" accessibilityLabel="CODED FIT home">
-        <Text style={s.logo}>CodedFit</Text>
+        <Text style={s.logo}>codedfit<Text style={{ color: COLORS.red }}>.</Text></Text>
       </Pressable>
       <View style={s.right}>
         <IconButton
