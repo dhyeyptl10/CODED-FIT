@@ -10,23 +10,23 @@ module.exports = {
     extend: {
       colors: {
         obsidian: {
-          DEFAULT: '#111111',
-          light: '#171717',
-          card: '#222222'
+          DEFAULT: '#040415',
+          light: '#14142a',
+          card: '#1f1f33'
         },
         alabaster: {
           DEFAULT: '#FFFFFF',
-          card: '#F4F4F4'
+          card: '#F1F1F1'
         },
         porcelain: '#FFFFFF',
         gold: {
-          DEFAULT: '#E5192B',
+          DEFAULT: '#D80027',
           light: '#F14462',
-          dark: '#AD0026'
+          dark: '#A8001F'
         },
         vermillion: {
-          DEFAULT: '#E5192B',
-          glow: '#FF4D40'
+          DEFAULT: '#D80027',
+          glow: '#FF3355'
         },
         border: {
           light: '#E2E2E2',
@@ -34,10 +34,11 @@ module.exports = {
         }
       },
       fontFamily: {
-        headline: ['Barlow Condensed', 'sans-serif'],
-        body: ['Inter', 'sans-serif'],
-        display: ['Space Grotesk', 'sans-serif'],
-        mono: ['JetBrains Mono', 'monospace']
+        headline: ['Archivo', 'Arial Black', 'Helvetica Neue', 'Arial', 'sans-serif'],
+        body: ['Archivo', 'Helvetica Neue', 'Arial', 'sans-serif'],
+        display: ['Archivo', 'Helvetica Neue', 'Arial', 'sans-serif'],
+        mono: ['Archivo', 'Helvetica Neue', 'Arial', 'sans-serif'],
+        script: ['Reenie Beanie', 'cursive']
       }
     }
   },
