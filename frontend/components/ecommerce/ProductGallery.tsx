@@ -7,35 +7,38 @@ interface Props {
   name: string;
 }
 
+/** Product photos: one large picture that zooms toward the pointer, and a row of thumbnails when there is more than one. */
 export const ProductGallery: React.FC<Props> = ({ images, name }) => {
-  const imageList = images && images.length > 0 ? images : ['/images/hero-men.png'];
+  const imageList = images && images.length > 0 ? images : ['/images/placeholder.svg'];
   const [activeIdx, setActiveIdx] = useState(0);
+  const [origin, setOrigin] = useState('50% 50%');
 
   return (
-    <div className="flex flex-col-reverse lg:flex-row gap-4">
-      {/* Thumbnails */}
-      <div className="flex lg:flex-col gap-3 overflow-x-auto lg:overflow-y-auto max-h-120">
-        {imageList.map((img, i) => (
-          <button
-            key={i}
-            onClick={() => setActiveIdx(i)}
-            className={`w-18 h-22 rounded-lg overflow-hidden shrink-0 border-2 transition-all ${
-              activeIdx === i ? 'border-gold shadow-md' : 'border-border-light hover:border-gray-400'
-            }`}
-          >
-            <img src={img} alt={`${name} thumb ${i + 1}`} className="w-full h-full object-cover" />
-          </button>
-        ))}
-      </div>
-
-      {/* Main Image Stage */}
-      <div className="flex-1 aspect-3/4 rounded-2xl overflow-hidden bg-alabaster border border-border-light relative">
+    <div className="ed-gallery">
+      <div
+        className="ed-stage"
+        onMouseMove={e => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setOrigin(`${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`);
+        }}
+      >
         <img
+          key={imageList[activeIdx]}
           src={imageList[activeIdx]}
           alt={name}
-          className="w-full h-full object-cover transition-opacity duration-300"
+          style={{ transformOrigin: origin }}
+          onError={e => { e.currentTarget.src = '/images/placeholder.svg'; }}
         />
       </div>
+      {imageList.length > 1 && (
+        <div className="ed-thumbs" role="group" aria-label="Product photos">
+          {imageList.map((img, i) => (
+            <button key={i} type="button" onClick={() => setActiveIdx(i)} aria-pressed={activeIdx === i} aria-label={`Show photo ${i + 1} of ${imageList.length}`}>
+              <img src={img} alt="" />
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 };
