@@ -43,6 +43,8 @@ export interface BagTotals {
 }
 
 export interface AddItemInput {
+  /** Open the bag drawer afterwards (default). Pages with their own added feedback pass false. */
+  openDrawer?: boolean;
   productId: string;
   variantId?: string;
   size: string;
@@ -188,7 +190,7 @@ export const useCartStore = create<CartStore>((set, get) => {
       if (!variantId) throw new Error('That size is not available.');
       const qty = Math.max(1, input.qty || 1);
       if (get().signedIn) {
-        apply((await api.addToCart(input.productId, variantId, qty)).cart, { isDrawerOpen: true });
+        apply((await api.addToCart(input.productId, variantId, qty)).cart, { isDrawerOpen: input.openDrawer !== false });
         return;
       }
       const bag = readGuest();
@@ -200,7 +202,7 @@ export const useCartStore = create<CartStore>((set, get) => {
       const line = cart.items.find(l => l.variantId === variantId);
       if (line?.issue) throw new Error(line.issue);
       writeGuest(bag);
-      apply(cart, { isDrawerOpen: true });
+      apply(cart, { isDrawerOpen: input.openDrawer !== false });
     },
 
     addCustom: async ({ outfitId, ...body }) => {
