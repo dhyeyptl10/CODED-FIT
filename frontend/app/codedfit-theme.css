@@ -130,7 +130,7 @@ h1,h2,h3,h4,h5,.font-headline{font-family:var(--wide);font-stretch:112%;font-wei
 .hero-lower{display:grid;grid-template-columns:1fr minmax(240px,30vw) 1fr;align-items:end;margin-top:10px}
 .script{justify-self:end;margin:0 -9% 8% 0;position:relative;z-index:2;color:var(--red);font:400 clamp(64px,10vw,170px)/.8 'Reenie Beanie',cursive;rotate:-6deg;animation:ed-write 1.5s 1s ease both}
 @keyframes ed-write{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
-.hero-main{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:top;background:var(--grey);animation:ed-mask 1.3s .35s var(--ease) both}
+.hero-main{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:top;background:var(--grey);animation:ed-mask 1.3s .35s var(--ease) backwards}
 @keyframes ed-mask{from{clip-path:inset(100% 0 0 0);scale:1.08}to{clip-path:inset(0);scale:1}}
 .season{position:relative;z-index:2;margin:0 0 3% -7%;font:800 clamp(80px,15vw,270px)/.8 var(--wide);font-stretch:125%;letter-spacing:-.05em;overflow:clip}
 .season span{display:block;animation:ed-letter 1s var(--ease) both}
@@ -595,3 +595,16 @@ details[open]::details-content{height:auto}
   .suggest{padding:24px 5% 44px}
   .ed-faq{padding:0 5% 32px}
 }
+
+/* Hero: no film, just a slow zoom on the clothes when hovered */
+.zoom-frame{overflow:hidden}
+.zoom-frame img{display:block;transition:scale 1.2s var(--ease)}
+.hero-chip.zoom-frame img{width:100%;height:100%;object-fit:cover;object-position:center top}
+.hero-main-media{background:none}
+@media(hover:hover){.zoom-frame:hover img{scale:1.08}}
+@media(max-width:700px){
+  .hero-main-media{width:72%;margin:0 auto}
+  .hero-main-media .hero-main{width:100%;margin:0}
+}
+@media(prefers-reduced-motion:reduce){.zoom-frame img{transition:none}}
+@media(min-width:701px){.product-page .photo-stage{position:sticky;top:70px}}
