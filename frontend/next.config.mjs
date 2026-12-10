@@ -12,6 +12,10 @@ const nextConfig = {
       {
         source: '/api/:path*',
         destination: `${process.env.API_ORIGIN || 'http://localhost:5000'}/api/:path*`
+      },
+      {
+        source: '/uploads/tryon/:file',
+        destination: `${process.env.API_ORIGIN || 'http://localhost:5000'}/uploads/tryon/:file`
       }
     ];
   }
