@@ -1,0 +1,15 @@
+# Install PyTorch with CUDA first:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
+accelerate
+diffusers
+transformers
+huggingface_hub
+opencv-python-headless
+pillow
+numpy
+scipy
+scikit-image
+tqdm
+packaging
+fastapi
+uvicorn
