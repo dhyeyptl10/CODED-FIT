@@ -2,12 +2,13 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ShieldCheck, Lock, CreditCard, CheckCircle2, Truck, Banknote, Plus, MapPin } from 'lucide-react';
+import { ShieldCheck, Lock, CreditCard, Truck, Banknote, Plus, MapPin } from 'lucide-react';
 import { useCartStore } from '@/store/cartStore';
 import { useAuthStore } from '@/store/authStore';
 import { openCheckout } from '@/lib/checkout';
 import { api, errorMessage, type Address, type ApiOrder, type Totals } from '@/services/api';
 import AddressForm from '@/components/account/AddressForm';
+import { confetti } from '@/lib/motion';
 
 type Quote = { totals: Totals; codAvailable: boolean; codLimit: number; onlinePaymentsEnabled: boolean; hasIssues: boolean };
 const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
@@ -26,6 +27,9 @@ export default function CheckoutPage() {
   const [error, setError] = useState('');
   const [pendingOrder, setPendingOrder] = useState<ApiOrder | null>(null);
   const [placed, setPlaced] = useState<ApiOrder | null>(null);
+  const [shake, setShake] = useState(false);
+  useEffect(() => { if (placed) { confetti(); window.scrollTo(0, 0); } }, [placed]);
+  useEffect(() => { if (!error) return; setShake(true); const t = setTimeout(() => setShake(false), 420); return () => clearTimeout(t); }, [error]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -91,32 +95,33 @@ export default function CheckoutPage() {
   if (placed) {
     const cod = placed.payment.method === 'cod';
     return (
-      <div className="max-w-2xl mx-auto px-4 py-20 text-center space-y-6 cf-fade">
-        <div className="w-20 h-20 rounded-full bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center">
-          <CheckCircle2 size={40} />
-        </div>
-        <h1 className="font-headline font-black text-4xl text-obsidian tracking-tight uppercase">Order placed</h1>
-        <p className="text-base text-gray-600 max-w-md mx-auto leading-relaxed">
+      <section className="order-page">
+        <h1 tabIndex={-1}>Order confirmed</h1>
+        <div className="order-body">
+        <svg className="tick" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24" /><path d="M15 27l8 8 15-17" /></svg>
+        <p className="order-lead">
           Thanks{user?.name ? `, ${user.name.split(' ')[0]}` : ''}. Your order <strong className="text-obsidian">{placed.orderNumber}</strong> is confirmed.{' '}
           {cod ? `Please keep ${inr(placed.totals.total)} ready to pay when it arrives.` : `We’ve received your payment of ${inr(placed.totals.total)}.`}
         </p>
-        <div className="p-5 bg-alabaster border border-border-light max-w-md mx-auto text-sm text-left space-y-2">
+        <ol className="track" aria-label="Order progress"><li className="done">Order placed</li><li className="now">Packing</li><li>Shipped</li><li>Delivered</li></ol>
+        <div className="order-meta-box">
           <div className="flex justify-between gap-4"><span className="text-gray-500">Payment</span><strong className="text-obsidian">{cod ? 'Cash on delivery' : 'Paid online'}</strong></div>
           <div className="flex justify-between gap-4"><span className="text-gray-500">Delivering to</span><strong className="text-obsidian text-right">{placed.shippingAddress.fullName}, {placed.shippingAddress.city}</strong></div>
           <div className="flex justify-between gap-4"><span className="text-gray-500">Tracking</span><strong className="text-obsidian text-right">Shared once your order ships</strong></div>
         </div>
-        <div className="pt-2 flex flex-wrap gap-3 justify-center">
-          <Link href={`/account/orders/${placed._id}`} className="cf-btn cf-btn-primary">View order</Link>
+        <div className="order-actions">
+          <Link href={`/account/orders/${placed._id}`} className="checkout-button">Track your order</Link>
           <Link href="/shop" className="cf-btn cf-btn-secondary">Continue shopping</Link>
         </div>
-      </div>
+        </div>
+      </section>
     );
   }
 
   const header = (
     <div className="pb-5 border-b border-border-light">
-      <p className="cf-kicker mb-1">Checkout</p>
-      <h1 className="font-headline font-black text-4xl text-obsidian tracking-tight uppercase">Delivery and payment</h1>
+      <Link className="back-link" href="/cart">← Back to bag</Link>
+      <h1 className="ed-checkout-title">Checkout</h1>
     </div>
   );
 
@@ -256,15 +261,17 @@ export default function CheckoutPage() {
             </dl>
           )}
 
-          <button type="button" onClick={placeOrder} disabled={processing || !canPay && !pendingOrder} className="cf-btn cf-btn-primary w-full !py-4">
-            <Lock size={15} />
-            {processing
+          <button type="button" onClick={placeOrder} disabled={processing || !canPay && !pendingOrder} className={`place-order ${processing ? 'busy' : ''} ${shake ? 'shake' : ''}`}>
+            <span className="spinner" aria-hidden="true" />
+            <span className="po-lock" aria-hidden="true"><Lock size={18} /></span>
+            <span>{processing
               ? 'Placing your order…'
               : pendingOrder
               ? `Pay ${inr(pendingOrder.totals.total)}`
               : method === 'cod'
               ? `Place order · ${inr(totals?.total || 0)}`
-              : `Pay ${inr(totals?.total || 0)}`}
+              : `Pay ${inr(totals?.total || 0)}`}</span>
+            <span className="po-arrow" aria-hidden="true"><svg className="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span>
           </button>
           {pendingOrder && <Link href={`/account/orders/${pendingOrder._id}`} className="block text-center cf-link">Pay later from my orders</Link>}
 

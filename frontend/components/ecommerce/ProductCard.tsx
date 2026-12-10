@@ -1,17 +1,20 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import { Heart, ShoppingBag, X } from 'lucide-react';
 import type { Product } from '@coded-fit/shared';
 import { useCartStore } from '@/store/cartStore';
 import { useAuthStore } from '@/store/authStore';
 import { errorMessage, sizeStock, type Variant } from '@/services/api';
+import { flyToBag } from '@/lib/motion';
+import { HoverVideo } from '@/components/HoverVideo';
 
-type CardProduct = Product & { variants?: Variant[]; customizable?: boolean };
+type CardProduct = Product & { variants?: Variant[]; customizable?: boolean; videos?: string[]; imageAlt?: string };
 
 export const ProductCard: React.FC<{ product: CardProduct }> = ({ product }) => {
   const [hovered, setHovered] = useState(false);
+  const photo = useRef<HTMLImageElement>(null);
   const [trayOpen, setTrayOpen] = useState(false);
   const [adding, setAdding] = useState('');
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
@@ -33,7 +36,8 @@ export const ProductCard: React.FC<{ product: CardProduct }> = ({ product }) => 
     setAdding(size);
     setNote(null);
     try {
-      await addItem({ productId: product.id, size, colorName: product.colors[0]?.name, qty: 1 });
+      await addItem({ productId: product.id, size, colorName: product.colors[0]?.name, qty: 1, openDrawer: false });
+      flyToBag(photo.current);
       setTrayOpen(false);
     } catch (e) {
       setNote({ text: errorMessage(e), error: true });
@@ -58,41 +62,49 @@ export const ProductCard: React.FC<{ product: CardProduct }> = ({ product }) => 
 
   return (
     <div
-      className="cf-product-card group relative flex flex-col bg-white border border-border-light hover:border-obsidian transition-colors duration-300 overflow-hidden"
+      className="cf-product-card group relative flex flex-col"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      <div className="relative overflow-hidden bg-alabaster-card">
-        <Link href={`/product/${product.slug}`} className="block aspect-[3/4]" aria-label={product.name}>
+      <div className="ed-thumb relative">
+{product.videos?.length ? <HoverVideo src={product.videos[0]}>        <Link href={`/product/${product.slug}`} className="block aspect-[3/4]" aria-label={product.name}>
           <img
+            ref={photo}
             src={hovered ? secondaryImage : primaryImage}
-            alt={product.name}
+            alt={product.imageAlt || product.name}
             loading="lazy"
             onError={e => { e.currentTarget.src = '/images/placeholder.svg'; }}
-            className={`w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04] ${soldOut ? 'opacity-60' : ''}`}
+            className={`w-full h-full object-cover ${soldOut ? 'opacity-60' : ''}`}
           />
-        </Link>
+        </Link></HoverVideo> :         <Link href={`/product/${product.slug}`} className="block aspect-[3/4]" aria-label={product.name}>
+          <img
+            ref={photo}
+            src={hovered ? secondaryImage : primaryImage}
+            alt={product.imageAlt || product.name}
+            loading="lazy"
+            onError={e => { e.currentTarget.src = '/images/placeholder.svg'; }}
+            className={`w-full h-full object-cover ${soldOut ? 'opacity-60' : ''}`}
+          />
+        </Link>}
 
         {(product.badge || soldOut) && (
-          <span className={`absolute top-3 left-3 text-white text-[10px] font-mono font-bold tracking-wider uppercase px-2 py-1 ${soldOut ? 'bg-gray-500' : 'bg-obsidian'}`}>
+          <span className="ed-tag" style={{ top: 10, background: soldOut ? '#6b6b78' : undefined }}>
             {soldOut ? 'Sold out' : product.badge}
           </span>
         )}
         {discountPercent > 0 && !soldOut && (
-          <span className={`absolute ${product.badge ? 'top-10' : 'top-3'} left-3 bg-vermillion text-white text-[10px] font-mono font-bold px-2 py-1`}>
+          <span className="ed-tag red" style={{ top: product.badge ? 40 : 10 }}>
             −{discountPercent}%
           </span>
         )}
 
         <button
           onClick={handleWishlist}
-          className={`absolute top-3 right-3 w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
-            isWishlisted ? 'bg-vermillion text-white' : 'bg-white/90 text-obsidian hover:text-vermillion'
-          }`}
+          className="ed-fav"
           aria-label={isWishlisted ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
           aria-pressed={isWishlisted}
         >
-          <Heart size={16} fill={isWishlisted ? 'currentColor' : 'none'} />
+          <Heart size={17} strokeWidth={1.8} fill={isWishlisted ? 'currentColor' : 'none'} />
         </button>
 
         {canQuickAdd && !trayOpen && (
@@ -102,7 +114,7 @@ export const ProductCard: React.FC<{ product: CardProduct }> = ({ product }) => 
               if (product.sizes.length === 1) add(product.sizes[0]);
               else setTrayOpen(true);
             }}
-            className="cf-product-actions absolute bottom-3 left-3 right-3 bg-white/95 hover:bg-obsidian hover:text-white text-obsidian text-[11px] font-mono font-bold uppercase tracking-wider py-2.5 flex items-center justify-center gap-2 transition-colors"
+            className="cf-product-actions absolute bottom-0 left-0 right-0 bg-white/95 hover:bg-obsidian hover:text-white text-obsidian text-[11px] font-semibold uppercase py-3 flex items-center justify-center gap-2 transition-colors"
           >
             <ShoppingBag size={13} /> {adding ? 'Adding…' : 'Quick add'}
           </button>
@@ -136,17 +148,17 @@ export const ProductCard: React.FC<{ product: CardProduct }> = ({ product }) => 
         )}
       </div>
 
-      <div className="p-3.5 flex flex-col flex-1 justify-between gap-2">
+      <div className="pt-3.5 flex flex-col flex-1 justify-between gap-2">
         <div>
-          {product.fabric && <span className="text-[11px] text-gray-500 block mb-0.5 line-clamp-1">{product.fabric}</span>}
+          
           <Link href={`/product/${product.slug}`}>
-            <h3 className="font-headline font-bold text-lg leading-tight uppercase text-obsidian line-clamp-2 hover:text-vermillion transition-colors">{product.name}</h3>
+            <h3 className="text-obsidian line-clamp-2 pr-2">{product.name}</h3>
           </Link>
         </div>
-        <div className="flex items-center justify-between">
-          <div className="flex items-baseline gap-2">
-            <span className="font-semibold text-[15px] text-obsidian">₹{product.price.toLocaleString('en-IN')}</span>
-            {discountPercent > 0 && <span className="text-xs text-gray-400 line-through">₹{product.compareAtPrice!.toLocaleString('en-IN')}</span>}
+        <div className="flex items-end justify-between gap-2">
+          <div className="flex items-baseline gap-2 flex-wrap">
+            <span className="ed-card-price text-obsidian">₹{product.price.toLocaleString('en-IN')}</span>
+            {discountPercent > 0 && <span className="text-xs text-gray-500 line-through">₹{product.compareAtPrice!.toLocaleString('en-IN')}</span>}
           </div>
           {product.colors?.length > 0 && (
             <div className="flex items-center gap-1">

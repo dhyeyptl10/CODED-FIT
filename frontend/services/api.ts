@@ -91,6 +91,8 @@ export interface ApiProduct {
   badge?: string;
   fabric?: string;
   care?: string;
+  fit?: string;
+  imageAlt?: string;
   tags?: string[];
   status: 'active' | 'draft' | 'archived';
   ratings: { average: number; count: number };
@@ -108,6 +110,12 @@ export type StoreProduct = Product & {
   customizable: boolean;
   care?: string;
   tags: string[];
+  /** How it fits, in a sentence. */
+  fit: string;
+  /** Describes the main photo for screen readers. */
+  imageAlt: string;
+  /** Every collection the piece belongs to (category slugs). */
+  categories: string[];
 };
 
 export type BodyShape = 'athletic' | 'hourglass' | 'rectangle' | 'pear' | 'inverted_triangle' | 'plus';
@@ -286,7 +294,10 @@ export function toStoreProduct(p: ApiProduct): StoreProduct {
     ratings: p.ratings,
     customizable: !!p.customizable,
     care: p.care,
-    tags: p.tags || []
+    tags: p.tags || [],
+    fit: p.fit || '',
+    imageAlt: p.imageAlt || p.name,
+    categories: [...new Set([slug, ...(p.tags || []).filter(t => /^[a-z-]+$/.test(t) && t !== 'zip-catalog')].filter(Boolean))]
   };
 }
 

@@ -42,7 +42,7 @@ export function BagSummary({ onCheckout }: { onCheckout?: () => void }) {
         ) : (
           <form onSubmit={submit} className="flex gap-2">
             <label htmlFor="bag-coupon" className="sr-only">Discount code</label>
-            <input id="bag-coupon" value={code} onChange={e => setCode(e.target.value)} placeholder="Discount code" className="cf-input !py-2 uppercase flex-1" />
+            <input id="bag-coupon" value={code} onChange={e => setCode(e.target.value)} placeholder="Try CODED10" className="cf-input !py-2 uppercase flex-1" />
             <button type="submit" disabled={busy || !code.trim()} className="cf-btn cf-btn-dark !px-4 !py-2">Apply</button>
           </form>
         )}
@@ -57,16 +57,17 @@ export function BagSummary({ onCheckout }: { onCheckout?: () => void }) {
         <p className="text-xs text-gray-500">Prices include GST of {inr(totals.tax)}.</p>
       </dl>
 
-      {toFree > 0 && (
-        <p className="flex items-center gap-2 text-xs text-gray-700 bg-alabaster border border-border-light px-3 py-2">
-          <Truck size={14} className="shrink-0" /> Add {inr(toFree)} more for free delivery.
-        </p>
-      )}
+      <div className="ship-progress">
+        <p><Truck size={14} aria-hidden="true" /> {toFree > 0 ? `Add ${inr(toFree)} more for free standard shipping.` : 'You’ve unlocked free standard shipping.'}</p>
+        <div className="ship-bar" role="progressbar" aria-label="Progress to free shipping" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(100, ((totals.subtotal - totals.discount) / (totals.freeShippingThreshold || 1)) * 100))}>
+          <span style={{ width: `${Math.min(100, ((totals.subtotal - totals.discount) / (totals.freeShippingThreshold || 1)) * 100)}%` }} />
+        </div>
+      </div>
 
       {hasIssues ? (
         <p className="cf-error">Some items need attention before you can check out.</p>
       ) : (
-        <Link href="/checkout" onClick={onCheckout} className="cf-btn cf-btn-primary w-full !py-4">
+        <Link href="/checkout" onClick={onCheckout} className="checkout-button">
           Checkout <ArrowRight size={16} />
         </Link>
       )}
