@@ -41,29 +41,36 @@ exports.createTryOn = ah(async (req, res) => {
   if (!product) throw new AppError(404, 'This piece is no longer available.');
   const garmentType = GARMENT_BY_CATEGORY[product.category?.slug] || 'top';
 
+  const provider = process.env.VTO_PROVIDER || 'youcam';
+  const saveSession = t => req.user && t.resultImageUrl
+    ? TryOnSession.create({ user: req.user._id, product: product._id, provider, resultImageUrl: absolute(req, t.resultImageUrl), fitScore: t.fitScore ?? undefined })
+    : null;
+
   const { task, unavailable } = await vto.createTryOnTask({
     modelImage,
     garmentImage: absolute(req, product.images[0]),
     garmentType,
-    garmentMeta: { name: product.name, productId: String(product._id) }
+    garmentMeta: { name: product.name, productId: String(product._id) },
+    onComplete: saveSession
   });
 
   if (unavailable || task.unavailable) {
-    return res.status(503).json({ success: false, unavailable: true, message: 'Photo try-on is not switched on for this store yet.' });
+    const message = provider === 'local'
+      ? 'Photo try-on is warming up. Start the try-on server and wait until it says the model is ready, then try again.'
+      : 'Photo try-on is not switched on for this store yet.';
+    return res.status(503).json({ success: false, unavailable: true, message });
   }
   if (task.status === 'failed') {
     return res.status(502).json({ success: false, message: task.error || 'The fitting could not be made. Please try again.' });
   }
-  if (req.user && task.status === 'completed' && task.resultImageUrl) {
-    await TryOnSession.create({ user: req.user._id, product: product._id, provider: process.env.VTO_PROVIDER || 'youcam', resultImageUrl: task.resultImageUrl, fitScore: task.fitScore ?? undefined });
-  }
+  if (task.status === 'completed') await saveSession(task);
   res.status(task.status === 'completed' ? 200 : 202).json({
     success: true,
     taskId: task.id,
     status: task.status,
-    resultImageUrl: task.resultImageUrl,
+    resultImageUrl: task.resultImageUrl && absolute(req, task.resultImageUrl),
     fitScore: task.fitScore ?? null,
-    message: task.message || 'Fitting ready'
+    message: task.status === 'completed' ? task.message || 'Fitting ready' : 'Making your preview'
   });
 });
 
@@ -75,5 +82,7 @@ exports.history = ah(async (req, res) => {
 exports.getTryOnStatus = (req, res) => {
   const status = vto.getTryOnStatus(req.params.taskId);
   if (!status) return res.status(404).json({ success: false, message: 'That fitting has expired. Make a new one.' });
+  if (status.resultImageUrl) status.resultImageUrl = absolute(req, status.resultImageUrl);
+  if (status.status === 'failed' && status.message) status.error = status.message;
   res.json({ success: true, task: status });
 };
