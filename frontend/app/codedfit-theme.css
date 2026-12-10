@@ -608,3 +608,12 @@ details[open]::details-content{height:auto}
 }
 @media(prefers-reduced-motion:reduce){.zoom-frame img{transition:none}}
 @media(min-width:701px){.product-page .photo-stage{position:sticky;top:70px}}
+
+/* Script logo */
+.cf-logo{display:block;height:auto;max-width:100%;user-select:none}
+.ed-brand{display:block;line-height:0}
+.ed-brand .cf-logo{width:clamp(108px,8.4vw,128px)}
+.cf-logo-modal{width:92px}
+.ed-footer .ed-wordmark-logo{padding:2% 3% 3%;font-size:0;line-height:0;margin:0}
+.ed-footer .ed-wordmark-logo .cf-logo{width:60%;max-width:840px;margin:0 auto}
+@media(max-width:700px){.ed-brand .cf-logo{width:96px}}
