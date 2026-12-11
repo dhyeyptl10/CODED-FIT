@@ -1,170 +1,55 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
-import { View, Text, StyleSheet, Platform } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import { COLORS, TYPE } from '../../constants/theme';
 
-
-
-function TabIcon({
-  icon,
-  label,
-  focused,
-  badgeCount,
-}: {
-  icon: string;
-  label: string;
-  focused: boolean;
-  badgeCount?: number;
-}) {
+function TabIcon({ icon, label, focused }: { icon: keyof typeof Feather.glyphMap; label: string; focused: boolean }) {
   return (
-    <View style={styles.iconContainer}>
-      <View style={styles.iconWrapper}>
-        <Text style={[styles.iconText, focused && styles.iconTextActive]}>{icon}</Text>
-        {badgeCount !== undefined && badgeCount > 0 && (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{badgeCount}</Text>
-          </View>
-        )}
-      </View>
-      <Text style={[styles.labelText, focused && styles.labelTextActive]}>{label}</Text>
-      {focused && <View style={styles.activeIndicator} />}
+    <View style={s.item}>
+      <Feather name={icon} size={20} color={focused ? COLORS.textPrimary : COLORS.textLight} />
+      <Text style={[s.label, focused && s.labelActive]} numberOfLines={1}>
+        {label}
+      </Text>
+      <View style={[s.bar, focused && { backgroundColor: COLORS.red }]} />
     </View>
   );
 }
 
+// Sign-in lives in the root stack (app/login.tsx), not in the tab bar.
 export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarStyle: styles.tabBar,
         tabBarShowLabel: false,
+        tabBarStyle: s.tabBar,
+        tabBarItemStyle: { paddingTop: 8 },
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          tabBarIcon: ({ focused }) => (
-            <TabIcon icon="⌂" label="Home" focused={focused} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="shop"
-        options={{
-          tabBarIcon: ({ focused }) => (
-            <TabIcon icon="▦" label="Shop" focused={focused} />
-          ),
-        }}
-      />
+      <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: ({ focused }) => <TabIcon icon="home" label="Home" focused={focused} /> }} />
+      <Tabs.Screen name="shop" options={{ title: 'Shop', tabBarIcon: ({ focused }) => <TabIcon icon="grid" label="Shop" focused={focused} /> }} />
       <Tabs.Screen
         name="bespoke"
-        options={{
-          tabBarIcon: ({ focused }) => (
-            <TabIcon icon="✦" label="Studio" focused={focused} />
-          ),
-        }}
+        options={{ title: 'Customise', tabBarIcon: ({ focused }) => <TabIcon icon="scissors" label="Customise" focused={focused} /> }}
       />
-      <Tabs.Screen
-        name="tryon"
-        options={{
-          tabBarIcon: ({ focused }) => (
-            <TabIcon icon="♡" label="Try On" focused={focused} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          tabBarIcon: ({ focused }) => (
-            <TabIcon icon="○" label="Profile" focused={focused} />
-          ),
-        }}
-      />
-      {/* Bag stays reachable via header buttons, but is not a tab. */}
-      <Tabs.Screen name="cart" options={{ href: null }} />
+      <Tabs.Screen name="tryon" options={{ title: 'Try on', tabBarIcon: ({ focused }) => <TabIcon icon="camera" label="Try on" focused={focused} /> }} />
+      <Tabs.Screen name="profile" options={{ title: 'Account', tabBarIcon: ({ focused }) => <TabIcon icon="user" label="Account" focused={focused} /> }} />
     </Tabs>
   );
 }
 
-const styles = StyleSheet.create({
+const s = StyleSheet.create({
   tabBar: {
-    backgroundColor: '#FFFFFF',
-    borderTopWidth: 1,
-    borderTopColor: '#E5E5E5',
-    height: Platform.OS === 'ios' ? 82 : 72,
-    paddingBottom: Platform.OS === 'ios' ? 14 : 6,
-    paddingTop: 8,
-    elevation: 16,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.8,
-    shadowRadius: 10,
+    backgroundColor: '#fff',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: COLORS.border,
+    height: Platform.OS === 'ios' ? 84 : 66,
+    elevation: 0,
+    shadowOpacity: 0,
   },
-  iconContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: 64,
-    position: 'relative',
-    paddingVertical: 2,
-  },
-  iconWrapper: {
-    position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: 24,
-  },
-  iconText: {
-    fontSize: 18,
-    color: '#777780',
-    fontWeight: '600',
-  },
-  iconTextActive: {
-    color: '#E5192B',
-    textShadowColor: 'rgba(201, 0, 45, 0.2)',
-    textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 8,
-  },
-  labelText: {
-    fontSize: 8.5,
-    fontWeight: '700',
-    color: '#777780',
-    letterSpacing: 1.2,
-    marginTop: 3,
-    textTransform: 'uppercase',
-  },
-  labelTextActive: {
-    color: '#E5192B',
-    fontWeight: '800',
-  },
-  activeIndicator: {
-    position: 'absolute',
-    bottom: -6,
-    width: 22,
-    height: 2,
-    backgroundColor: '#E5192B',
-    borderRadius: 1,
-    shadowColor: '#E5192B',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.8,
-    shadowRadius: 4,
-  },
-  badge: {
-    position: 'absolute',
-    top: -4,
-    right: -12,
-    backgroundColor: '#E5192B',
-    borderRadius: 10,
-    minWidth: 16,
-    height: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 3,
-    borderWidth: 1,
-    borderColor: '#FFFFFF',
-  },
-  badgeText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontWeight: '900',
-  },
+  item: { alignItems: 'center', justifyContent: 'center', width: 72, gap: 4 },
+  label: { fontFamily: TYPE.body, fontSize: 10.5, color: COLORS.textLight },
+  labelActive: { color: COLORS.textPrimary, fontFamily: TYPE.bodyMedium },
+  bar: { width: 18, height: 2, marginTop: 2, backgroundColor: 'transparent' },
 });
