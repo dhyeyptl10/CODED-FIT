@@ -1,0 +1,86 @@
+/**
+ * CODED FIT — local GPU try-on provider (VTO_PROVIDER=local).
+ *
+ * Talks to tryon-service/server.py (CatVTON on this computer's NVIDIA GPU) at
+ * LOCAL_TRYON_URL, default http://127.0.0.1:7860. No API key is involved.
+ * The person photo is sent in memory only; the finished preview is written to
+ * uploads/tryon/<random>.jpg and served at /uploads/tryon/. Previews are
+ * deleted after RESULT_TTL_MS.
+ */
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+const BASE = (process.env.LOCAL_TRYON_URL || 'http://127.0.0.1:7860').replace(/\/$/, '');
+const RESULT_DIR = path.join(__dirname, '..', 'uploads', 'tryon');
+const FRONTEND_PUBLIC = path.join(__dirname, '..', '..', 'frontend', 'public');
+const RESULT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const TIMEOUT_MS = 4 * 60 * 1000;
+
+const AREA_BY_GARMENT = { top: 'upper', jacket: 'upper', bottom: 'lower', dress: 'overall' };
+const MIME = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
+
+fs.mkdirSync(RESULT_DIR, { recursive: true });
+
+const sweeper = setInterval(() => {
+  fs.readdir(RESULT_DIR, (err, files) => {
+    if (err) return;
+    for (const f of files) {
+      const p = path.join(RESULT_DIR, f);
+      fs.stat(p, (e, s) => { if (!e && Date.now() - s.mtimeMs > RESULT_TTL_MS) fs.unlink(p, () => {}); });
+    }
+  });
+}, 60 * 60 * 1000);
+if (sweeper.unref) sweeper.unref();
+
+async function health() {
+  try {
+    const res = await fetch(`${BASE}/health`, { signal: AbortSignal.timeout(2000) });
+    if (!res.ok) return { ready: false, error: `HTTP ${res.status}` };
+    return await res.json();
+  } catch (e) {
+    return { ready: false, error: 'The local try-on server is not running.' };
+  }
+}
+
+/** Product images are site paths like /images/catalog/x.jpg; read them from the website's public folder. */
+async function garmentDataUrl(garment) {
+  if (garment.startsWith('data:')) return garment;
+  let pathname = garment;
+  try { pathname = new URL(garment).pathname; } catch (e) { /* already a path */ }
+  const local = path.normalize(path.join(FRONTEND_PUBLIC, decodeURIComponent(pathname)));
+  if (local.startsWith(FRONTEND_PUBLIC) && MIME[path.extname(local).toLowerCase()] && fs.existsSync(local)) {
+    return `data:${MIME[path.extname(local).toLowerCase()]};base64,${fs.readFileSync(local).toString('base64')}`;
+  }
+  if (!/^https?:\/\//i.test(garment)) throw new Error('Garment image not found.');
+  const res = await fetch(garment, { signal: AbortSignal.timeout(15000) });
+  const type = res.headers.get('content-type') || '';
+  if (!res.ok || !/^image\/(jpeg|png|webp)/.test(type)) throw new Error('Garment image could not be loaded.');
+  return `data:${type.split(';')[0]};base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`;
+}
+
+async function executeTryOn({ modelImageBase64, garmentImageUrl, garmentType }) {
+  const area = AREA_BY_GARMENT[garmentType];
+  if (!area) return { success: false, message: 'This kind of piece can’t be previewed on a photo yet.' };
+
+  const res = await fetch(`${BASE}/tryon`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ person: modelImageBase64, garment: await garmentDataUrl(garmentImageUrl), area }),
+    signal: AbortSignal.timeout(TIMEOUT_MS)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || typeof data.image !== 'string' || !data.image.startsWith('data:image/jpeg;base64,')) {
+    return { success: false, message: data.detail || 'The fitting could not be made. Try a clearer, front-facing photo.' };
+  }
+
+  const name = `${crypto.randomBytes(16).toString('hex')}.jpg`;
+  fs.writeFileSync(path.join(RESULT_DIR, name), Buffer.from(data.image.split(',')[1], 'base64'));
+  return {
+    success: true,
+    resultImageUrl: `/uploads/tryon/${name}`,
+    message: `Preview made in ${data.seconds}s`
+  };
+}
+
+module.exports = { health, executeTryOn, AREA_BY_GARMENT };

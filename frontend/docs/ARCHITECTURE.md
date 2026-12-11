@@ -4,7 +4,7 @@
 
 The repository contained a standalone HTML site, an unfinished Next.js React frontend, Express/Mongoose APIs, and a separate Expo app. The three implementations did not share consistent catalog IDs, cart totals, authentication or checkout behavior. Web checkout submitted invented payment IDs/signatures; mobile accepted arbitrary credentials and recorded local-only orders as confirmed. Several order operations lacked ownership checks. The API served the repository root, the OTP adapter accepted arbitrary codes, and the seed script deleted data and created a known admin password and a fake paid order.
 
-The migration builds on the existing React code rather than flattening HTML into React wrappers. Old pages and scripts are retained in `frontend/legacy` for reference and are not served. Previous native screens are in `mobile-app/legacy` and excluded from TypeScript compilation.
+The migration builds on the existing React code rather than flattening HTML into React wrappers. Previous native screens are in `mobile-app/legacy` and excluded from TypeScript compilation.
 
 ## Repository
 

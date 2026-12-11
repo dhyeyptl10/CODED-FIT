@@ -55,6 +55,15 @@ app.use(
   })
 );
 
+// Finished try-on previews: random 32-character names, deleted after 7 days.
+app.use(
+  '/uploads/tryon',
+  express.static(path.join(__dirname, 'uploads/tryon'), {
+    fallthrough: false,
+    setHeaders: res => res.set({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=86400' })
+  })
+);
+
 // The website is the Next.js app in /frontend; this server only answers the API and media.
 app.use((req, res) => res.status(404).json({ success: false, message: 'Not found.' }));
 

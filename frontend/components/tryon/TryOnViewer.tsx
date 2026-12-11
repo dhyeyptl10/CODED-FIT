@@ -92,7 +92,7 @@ export const TryOnViewer: React.FC = () => {
       const task = await api.createTryOnTask(selectedGarment, await shrink(photo));
       if (task.resultImageUrl) { setResultPhoto(task.resultImageUrl); return; }
       if (task.taskId) {
-        for (let attempt = 0; attempt < 30; attempt++) {
+        for (let attempt = 0; attempt < 90; attempt++) {
           await new Promise(resolve => setTimeout(resolve, 2000));
           const { task: t } = await api.getTryOnStatus(task.taskId);
           if (t.resultImageUrl) { setResultPhoto(t.resultImageUrl); return; }
@@ -102,7 +102,7 @@ export const TryOnViewer: React.FC = () => {
       }
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;
-      setProviderNotice(status === 503 ? 'Photo try-on isn’t switched on for this store yet. You can still use the 3D preview in the design studio.' : errorMessage(e));
+      setProviderNotice(status === 503 ? (errorMessage(e) || 'Photo try-on isn’t switched on yet.') : errorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -110,7 +110,7 @@ export const TryOnViewer: React.FC = () => {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 max-w-6xl mx-auto p-4 sm:p-6">
-      <div className="p-4 bg-white rounded-xl space-y-3 lg:col-span-2"><label className="block text-sm">Garment<select className="block border p-2 rounded-lg w-full" value={selectedGarment} onChange={e=>setSelectedGarment(e.target.value)}><option value="">Choose a piece</option>{products.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><label className="flex gap-2 text-xs"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} />I agree to send this photo to our try-on partner to make the preview. It isn’t stored. It’s my photo, or I have permission to use it.</label></div>
+      <div className="p-4 bg-white rounded-xl space-y-3 lg:col-span-2"><label className="block text-sm">Garment<select className="block border p-2 rounded-lg w-full" value={selectedGarment} onChange={e=>setSelectedGarment(e.target.value)}><option value="">Choose a piece</option>{products.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><label className="flex gap-2 text-xs"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} />I agree to use this photo to make the preview. It’s processed on our own server and isn’t stored; only the finished preview is kept, for up to 7 days. It’s my photo, or I have permission to use it.</label></div>
       {/* 1. Viewport / Split Screen */}
       <div className="flex-1 bg-porcelain rounded-2xl border border-border-light overflow-hidden shadow-sm flex flex-col items-center justify-center min-h-[520px] relative">
         {cameraActive ? (

@@ -15,6 +15,7 @@
  */
 const crypto = require('crypto');
 const youcamService = require('./youcamService');
+const localTryOnService = require('./localTryOnService');
 
 const TASK_TTL_MS = 15 * 60 * 1000;
 const MAX_IMAGE_CHARS = 14 * 1024 * 1024; // ~10MB binary as base64, under the 15mb body limit
@@ -43,13 +44,36 @@ function providerName() {
 }
 
 function isAvailable() {
+  if (providerName() === 'local') return true; // checked per request through health()
   if (providerName() !== 'youcam') return false;
   return youcamService.isConfigured();
 }
 
+/** Runs a local GPU fitting in the background; the client polls GET /api/try-on/:taskId. */
+function runLocal(task, photo, garment, garmentType, onComplete) {
+  localTryOnService
+    .executeTryOn({ modelImageBase64: photo, garmentImageUrl: garment, garmentType })
+    .then(result => {
+      if (!result || result.success !== true || !result.resultImageUrl) {
+        task.status = 'failed';
+        task.error = (result && result.message) || 'The fitting could not be made. Please try again.';
+        return;
+      }
+      task.status = 'completed';
+      task.resultImageUrl = result.resultImageUrl;
+      task.fitScore = null;
+      task.message = result.message || 'Fitting ready';
+      if (onComplete) Promise.resolve(onComplete(task)).catch(() => {});
+    })
+    .catch(() => {
+      task.status = 'failed';
+      task.error = 'The fitting could not be made. Please try again in a moment.';
+    });
+}
+
 function unavailableReason() {
-  if (providerName() !== 'youcam') {
-    return `Try-on provider "${providerName()}" is not implemented. Set VTO_PROVIDER=youcam with valid YouCam credentials.`;
+  if (!['youcam', 'local'].includes(providerName())) {
+    return `Try-on provider "${providerName()}" is not implemented. Set VTO_PROVIDER=local or youcam.`;
   }
   return 'AI Try-On is currently unavailable. The virtual fitting provider is not configured on the server.';
 }
@@ -90,7 +114,7 @@ function publicTask(task) {
   return out;
 }
 
-async function createTryOnTask({ modelImage, garmentImage, garmentType = 'top', garmentMeta, bodyParameters }) {
+async function createTryOnTask({ modelImage, garmentImage, garmentType = 'top', garmentMeta, bodyParameters, onComplete }) {
   const photo = validateImage(modelImage, 'Photo');
   if (!photo) {
     fail('Please upload a clear, front-facing photo in good lighting.');
@@ -130,6 +154,19 @@ async function createTryOnTask({ modelImage, garmentImage, garmentType = 'top', 
     task.unavailable = true;
     task.error = unavailableReason();
     return { task, unavailable: true };
+  }
+
+  if (providerName() === 'local') {
+    if (!photo.startsWith('data:')) fail('Upload a photo from your device.');
+    const h = await localTryOnService.health();
+    if (!h.ready) {
+      task.status = 'failed';
+      task.unavailable = true;
+      task.error = h.error || 'The try-on model is still loading. Try again in a minute.';
+      return { task, unavailable: true };
+    }
+    runLocal(task, photo, garment, garmentType, onComplete);
+    return { task };
   }
 
   try {
