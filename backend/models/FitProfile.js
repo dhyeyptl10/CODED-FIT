@@ -71,8 +71,18 @@ const fitProfileSchema = new mongoose.Schema(
     },
     source: {
       type: String,
-      enum: ['manual', 'camera_scan', 'photo_scan', 'ai_recommendation', 'fit_twin'],
+      enum: ['manual', 'reference_garment', 'camera_scan', 'photo_scan', 'ai_recommendation', 'fit_twin'],
       default: 'manual'
+    },
+    // A shirt the customer already loves, measured flat (circumferences in inches).
+    referenceGarment: {
+      chestIn: Number,
+      waistIn: Number,
+      shoulderIn: Number,
+      sleeveIn: Number,
+      lengthIn: Number,
+      collarIn: Number,
+      measuredAt: Date
     },
     // Body scan. Files live in uploads/private and are only ever streamed to their owner.
     consent: {
