@@ -23,6 +23,34 @@ const RANGES = {
   neckIn: [11, 24, 'Neck']
 };
 
+// A shirt that already fits well, measured lying flat (circumferences, so pit-to-pit × 2).
+// Kept as typed so the tailor can cut from the garment itself, not only from our conversion.
+const GARMENT_RANGES = {
+  chestIn: [30, 70, 'Shirt chest'],
+  waistIn: [26, 68, 'Shirt waist'],
+  shoulderIn: [12, 30, 'Shirt shoulder'],
+  sleeveIn: [15, 40, 'Shirt sleeve'],
+  lengthIn: [22, 40, 'Shirt length'],
+  collarIn: [12, 24, 'Collar']
+};
+const GARMENT_REQUIRED = ['chestIn', 'shoulderIn', 'sleeveIn', 'lengthIn'];
+
+function referenceGarment(raw) {
+  if (!raw || typeof raw !== 'object') throw new AppError(400, 'Add the measurements of your best-fitting shirt.');
+  const out = {};
+  for (const [key, [min, max, label]] of Object.entries(GARMENT_RANGES)) {
+    if (raw[key] === undefined || raw[key] === null || raw[key] === '') {
+      if (GARMENT_REQUIRED.includes(key)) throw new AppError(400, `Add the ${label.toLowerCase()}.`);
+      continue;
+    }
+    const v = num(raw[key]);
+    if (!Number.isFinite(v) || v < min || v > max) throw new AppError(400, `${label} must be between ${min} and ${max} inches.`);
+    out[key] = Math.round(v * 10) / 10;
+  }
+  out.measuredAt = new Date();
+  return out;
+}
+
 /** Picks the measurements present in body; throws on any that are out of range. */
 function measurements(body) {
   const out = {};
@@ -167,7 +195,12 @@ exports.saveFitProfile = ah(async (req, res) => {
   }
   Object.assign(profile, values);
   const hasPhoto = !!(profile.photo && profile.photo.uploadedAt);
-  profile.source = body.source === 'photo_scan' && hasPhoto ? 'photo_scan' : hasPhoto ? profile.source : 'manual';
+  if (body.source === 'reference_garment') {
+    profile.referenceGarment = referenceGarment(body.referenceGarment);
+    profile.source = 'reference_garment';
+  } else {
+    profile.source = body.source === 'photo_scan' && hasPhoto ? 'photo_scan' : hasPhoto ? profile.source : 'manual';
+  }
   await profile.save();
   res.json({ success: true, message: 'Your body profile is saved.', fitProfile: profile });
 });

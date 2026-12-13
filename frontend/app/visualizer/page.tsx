@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Camera, Loader2, Pencil, Ruler, ShieldCheck, Trash2, UserRound } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
-import { useFitStore } from '@/store/fitStore';
+import { syncFitStore } from '@/lib/fitProfile';
 import { api, errorMessage, type BodyProfile } from '@/services/api';
 import { BodyFigure, type GarmentOverlay } from '@/components/visualizer/BodyFigure';
 import { FitPreview } from '@/components/visualizer/FitPreview';
@@ -25,16 +25,6 @@ const toMeasures = (p: BodyProfile | null): Measures =>
       }
     : DEFAULTS;
 
-/** Keeps the size suggestions on product pages in step with the saved profile. */
-function syncFitStore(p: BodyProfile | null) {
-  if (!p) return;
-  useFitStore.setState({
-    heightCm: p.heightCm, weightKg: p.weightKg, chestIn: p.chestIn, waistIn: p.waistIn, hipIn: p.hipIn,
-    shoulderIn: p.shoulderIn, inseamIn: p.inseamIn, bodyShape: p.bodyShape, preferredFit: p.preferredFit,
-    bmi: p.bmi ?? 0, recommendedSize: p.recommendedSize as never, verifiedByUser: true, isAIEstimated: p.source === 'photo_scan'
-  });
-}
-
 export default function VisualizerPage() {
   const { isAuthenticated, ready, openLoginModal } = useAuthStore();
   const [profile, setProfile] = useState<BodyProfile | null>(null);
@@ -53,7 +43,9 @@ export default function VisualizerPage() {
       const { fitProfile } = await api.getBodyProfile();
       setProfile(fitProfile);
       syncFitStore(fitProfile);
-      setMode(fitProfile ? 'view' : 'scan');
+      // /fit sends people straight to the method they picked.
+      const start = new URLSearchParams(window.location.search).get('start');
+      setMode(start === 'edit' || start === 'scan' ? start : fitProfile ? 'view' : 'scan');
     } catch (e) {
       setLoadError(errorMessage(e));
     } finally {

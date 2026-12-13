@@ -14,7 +14,7 @@ const LINKS: [string, string][] = [
   ['Collections', '/#collection'],
   ['New Beginning', '/#looks'],
   ['Design studio', '/studio'],
-  ['Find my size', '/visualizer'],
+  ['My fit', '/fit'],
   ['About', '#about'],
   ['FAQ', '#faq']
 ];
@@ -22,7 +22,7 @@ const MENU: [string, string][] = [['T-shirts', '/shop?category=t-shirts'], ['Swe
 const TOOLS: [typeof Ruler, string, string][] = [
   [Palette, 'Design studio', '/studio'],
   [Scissors, 'Made to measure', '/bespoke?mode=tailoring'],
-  [Ruler, 'Find my size', '/visualizer'],
+  [Ruler, 'My fit', '/fit'],
   [Camera, 'Photo try-on', '/try-on']
 ];
 const TICKER = ['Free standard shipping over ₹1,999', 'Use code CODED10 for 10% off', 'New drops every week', 'Design your own in the studio', 'Sizes from your own measurements'];

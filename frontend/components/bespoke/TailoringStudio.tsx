@@ -35,11 +35,11 @@ export default function BespokeStudioPage() {
         {/* Quick Links to Fit Profile & Try-On */}
         <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
           <Link
-            href="/visualizer"
+            href="/fit"
             className="bg-alabaster hover:bg-gold/10 text-obsidian px-3 py-2 rounded-lg border border-border-light flex items-center gap-1.5 transition-colors"
           >
             <Ruler size={13} className="text-gold" />
-            <span>CALIBRATE 3D FIT</span>
+            <span>MY FIT</span>
           </Link>
 
           <Link
@@ -47,7 +47,7 @@ export default function BespokeStudioPage() {
             className="bg-alabaster hover:bg-gray-200 text-obsidian px-3 py-2 rounded-lg border border-border-light flex items-center gap-1.5 transition-colors"
           >
             <Camera size={13} />
-            <span>AR TRY-ON</span>
+            <span>PHOTO TRY-ON</span>
           </Link>
 
           <div className="ml-1">

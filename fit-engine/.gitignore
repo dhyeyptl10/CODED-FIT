@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+# Big or private files never belong in the repo; they live in %CFVTON_HOME%.
+*.safetensors
+*.onnx
+*.pt
+*.pth
+dataset/
+runs/
+cache/
+reports/
+tryon-result*.jpg

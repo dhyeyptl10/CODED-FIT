@@ -1,0 +1,16 @@
+# PyTorch first, with CUDA:  pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
+safetensors
+huggingface_hub
+pillow
+numpy
+opencv-python-headless
+tqdm
+einops
+matplotlib
+onnxruntime-gpu>=1.22,<1.24  # CUDA 12 builds, matching PyTorch cu126 (1.24+ needs CUDA 13)
+scikit-image
+fastapi
+uvicorn
+pytest
+# FASHN VTON v1.5 is installed from source with --no-deps (see setup.ps1),
+# so its human parser (NVIDIA SegFormer licence, non-commercial) never is.

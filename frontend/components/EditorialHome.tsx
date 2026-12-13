@@ -13,10 +13,18 @@ const FILMS = { left: '/videos/check-suit-rails.mp4', right: '/videos/shirt-mirr
 const LEFT: [string, string][] = [['T-shirts', 't-shirts'], ['Hoodies', 'hoodies'], ['Zip Hoodies', 'zip-hoodies'], ['Sweatshirts', 'sweatshirts'], ['Jackets', 'jackets'], ['Windbreakers', 'windbreakers']];
 const RIGHT: [string, string][] = [['Tank Tops', 'tank-tops'], ['Long Sleeve', 'long-sleeve'], ['Polo Shirts', 'polo-shirts'], ['Cardigans', 'cardigans'], ['Denim Jackets', 'denim-jackets'], ['Puffer Jackets', 'puffer-jackets']];
 const TOOLS: { title: string; body: string; href: string }[] = [
+  { title: 'Made to measure', body: 'Choose fabric, collar, cuffs and a monogram. Cut to your saved fit.', href: '/bespoke?mode=tailoring' },
+  { title: 'Save your fit', body: 'Measure your best-fitting shirt once. Every order after that starts from it.', href: '/fit' },
   { title: 'Design studio', body: 'Put your own text and artwork on a real garment, front and back, and order it.', href: '/studio' },
-  { title: 'Made to measure', body: 'Choose fabric, collar, cuffs and a monogram. Cut to your measurements.', href: '/bespoke?mode=tailoring' },
-  { title: 'Find my size', body: 'Build a private body profile from one photo and get a size for every piece.', href: '/visualizer' },
   { title: 'Photo try-on', body: 'Preview a piece on your own photo before you buy.', href: '/try-on' }
+];
+// The one journey the whole store is built around.
+const FLOW: [string, string][] = [
+  ['Measure once', 'Lay your best shirt flat and measure it, or enter your body numbers.'],
+  ['Save your fit', 'It stays on your account. No more guessing S, M or L.'],
+  ['Customize', 'Fabric, collar, cuffs, buttons and your initials.'],
+  ['Order', 'Cut to your fit and delivered in 7–14 days.'],
+  ['Reorder', 'Your next shirt is one click away.']
 ];
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -111,7 +119,7 @@ export default function EditorialHome() {
         <div className="hero-foot">
           <span>VOL. 01</span>
           <p>Relaxed silhouettes, soft layers and everyday essentials. Streetwear that reads like a statement and wears like a favourite.</p>
-          <a className="ed-cta magnetic" href="#collection">Explore now <b>→</b></a>
+          <Link className="ed-cta magnetic" href="/fit">Make your perfect-fit shirt <b>→</b></Link>
           <span>A/W 2026</span>
         </div>
       </section>
@@ -119,6 +127,20 @@ export default function EditorialHome() {
       <div className="big-marquee" aria-hidden="true"><div>
         {[0, 1].map(n => <p key={n}><span>Street style</span><span>✶</span><span>Coded fit</span><span>✶</span><span>A/W 26</span><span>✶</span></p>)}
       </div></div>
+
+      <section className="ed-flow" aria-labelledby="flow-title">
+        <div className="ed-flow-head">
+          <p className="cf-kicker">How Coded Fit works</p>
+          <h2 id="flow-title">Shirts cut to your fit. Measure once, reorder forever.</h2>
+        </div>
+        <ol className="ed-flow-steps">
+          {FLOW.map(([t, b], i) => <li key={t}><span>{String(i + 1).padStart(2, '0')}</span><strong>{t}</strong><p>{b}</p></li>)}
+        </ol>
+        <div className="ed-flow-ctas">
+          <Link className="cf-btn cf-btn-primary" href="/fit">Save my fit <b aria-hidden="true">→</b></Link>
+          <Link className="cf-btn cf-btn-secondary" href="/shop">Just browse the shop</Link>
+        </div>
+      </section>
 
       <section className="banner" aria-label="New Beginning">
         <img src="/images/editorial/hero.jpg" alt="Model wearing a stone-grey tracksuit" />

@@ -137,6 +137,7 @@ export interface BodyProfile {
   bmi?: number;
   recommendedSize: string;
   source: string;
+  referenceGarment?: { chestIn: number; waistIn?: number; shoulderIn: number; sleeveIn: number; lengthIn: number; collarIn?: number; measuredAt?: string };
   consent?: { photoProcessing: boolean; acceptedAt?: string; version?: string };
   photo?: { hasPhoto: boolean; width?: number; height?: number; cutoutWidth?: number; cutoutHeight?: number; uploadedAt?: string };
   scan?: {
