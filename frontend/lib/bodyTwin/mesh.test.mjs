@@ -83,3 +83,15 @@ test('disposeTree disposes', () => {
   disposeTree(group);
   assert.ok(disposed);
 });
+
+test('disposeTree can keep a shared texture', () => {
+  const texture = new THREE.Texture();
+  let disposed = false;
+  texture.addEventListener('dispose', () => { disposed = true; });
+  const spec = bodySpec({});
+  const garment = buildGarment(garmentSpec(tee(44.5), spec), { mode: 'product', color: '#222222', texture }, VERDICT_COLOR);
+  disposeTree(garment, { keepTextures: true });
+  assert.equal(disposed, false);
+  disposeTree(garment);
+  assert.equal(disposed, true);
+});

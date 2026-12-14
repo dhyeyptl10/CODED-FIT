@@ -126,3 +126,14 @@ test('base layers cover the body', () => {
 test('compare sizes', () => {
   assert.deepEqual(compareSizes(['S', 'M', 'L', 'Custom Bespoke', 'One size'], 'M'), ['S', 'L']);
 });
+
+test('the neck reaches into the head', () => {
+  for (const m of [{}, { heightCm: 150, neckIn: 20 }, { heightCm: 200, neckIn: 13 }]) {
+    const b = bodySpec(m);
+    const top = b.neck[b.neck.length - 1];
+    const { cy, rx, ry } = b.head;
+    assert.ok(top.y > cy - ry, `neck top ${top.y} is below the head's bottom ${cy - ry}`);
+    const halfWidth = rx * Math.sqrt(1 - ((top.y - cy) / ry) ** 2);
+    assert.ok(top.rx < halfWidth, `neck (${top.rx}) pokes out of the head (${halfWidth}) at ${top.y}`);
+  }
+});

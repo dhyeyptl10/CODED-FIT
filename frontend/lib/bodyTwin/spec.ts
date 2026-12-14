@@ -140,10 +140,15 @@ export function bodySpec(input: Partial<Measurements>): BodySpec {
     neckBase
   ], 3);
 
-  const neckTop = section(levels.chin - 0.012 * H, m.neckIn * IN * 0.92, 0.95);
-  const neck = interpolate([neckBase, { ...neckTop, cz: 0.004 }], 2);
   const ry = 0.068 * H;
   const head = { cy: levels.crown - ry, rx: 0.044 * H, ry, rz: 0.055 * H };
+  // The neck runs up into the head (to about the ears), never wider than the head there.
+  const neckTopY = levels.chin + 0.03 * H;
+  const inside = Math.sqrt(1 - ((neckTopY - head.cy) / ry) ** 2) * 0.85;
+  const neckTop = section(neckTopY, m.neckIn * IN * 0.92, 0.95);
+  const neck = interpolate([neckBase, {
+    ...neckTop, cz: 0.004, rx: Math.min(neckTop.rx, head.rx * inside), rz: Math.min(neckTop.rz, head.rz * inside)
+  }], 2);
 
   // Arms hang from the shoulder point in an A-pose, 12° out from the body.
   const armLength = clamp(m.sleeveIn * IN, 0.29 * H, 0.4 * H);

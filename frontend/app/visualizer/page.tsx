@@ -1,13 +1,21 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { Camera, Loader2, Pencil, Ruler, ShieldCheck, Trash2, UserRound } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { syncFitStore } from '@/lib/fitProfile';
-import { api, errorMessage, type BodyProfile } from '@/services/api';
+import { api, errorMessage, type BodyProfile, type StoreProduct } from '@/services/api';
 import { BodyFigure, type GarmentOverlay } from '@/components/visualizer/BodyFigure';
 import { FitPreview } from '@/components/visualizer/FitPreview';
 import { ScanFlow } from '@/components/visualizer/ScanFlow';
+
+const STAGE_HEIGHT = 'h-[60vh] lg:h-[min(78vh,680px)]';
+// three.js only runs in the browser, and only once someone opens the 3D tab.
+const BodyTwin3D = dynamic(() => import('@/components/visualizer/BodyTwin3D'), {
+  ssr: false,
+  loading: () => <div className={`cf-body-stage grid ${STAGE_HEIGHT} place-items-center rounded text-white/60`}><Loader2 className="animate-spin" /></div>
+});
 import { MeasurementsForm, checkMeasures, FIELDS, SHAPES, type Measures } from '@/components/visualizer/MeasurementsForm';
 
 type Mode = 'view' | 'scan' | 'edit';
@@ -34,6 +42,8 @@ export default function VisualizerPage() {
   const [cutoutUrl, setCutoutUrl] = useState('');
   const [imageError, setImageError] = useState('');
   const [overlay, setOverlay] = useState<GarmentOverlay | null>(null);
+  const [stagePick, setStagePick] = useState<'outline' | '3d' | null>(null);
+  const [selection, setSelection] = useState<{ product: StoreProduct; size: string } | null>(null);
   const [notice, setNotice] = useState('');
 
   const load = useCallback(async () => {
@@ -95,6 +105,9 @@ export default function VisualizerPage() {
   };
 
   const onOverlay = useCallback((o: GarmentOverlay | null) => setOverlay(o), []);
+  const onSelection = useCallback((s: { product: StoreProduct; size: string } | null) => setSelection(s), []);
+  // Without a photo the outline has nothing to draw on, so the 3D twin comes first.
+  const stage = stagePick ?? (hasPhoto ? 'outline' : '3d');
 
   if (!ready || (isAuthenticated && loading)) {
     return (
@@ -192,7 +205,16 @@ export default function VisualizerPage() {
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="lg:sticky lg:top-24 lg:self-start">
-          {cut && cutoutUrl ? (
+          <div role="tablist" aria-label="How to see the fit" className="mb-3 grid grid-cols-2 gap-2">
+            {([['outline', 'Photo outline'], ['3d', '3D twin']] as const).map(([key, label]) => (
+              <button key={key} type="button" role="tab" aria-selected={stage === key} onClick={() => setStagePick(key)} className={`cf-option ${stage === key ? 'is-active' : ''}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {stage === '3d' ? (
+            <BodyTwin3D profile={profile} product={selection?.product ?? null} size={selection?.size ?? ''} />
+          ) : cut && cutoutUrl ? (
             <BodyFigure
               src={cutoutUrl}
               width={cut.width}
@@ -202,10 +224,10 @@ export default function VisualizerPage() {
               bodyBottom={scan?.bodyBottom}
               heightCm={profile.heightCm}
               overlay={overlay}
-              className="h-[60vh] lg:h-[min(78vh,680px)]"
+              className={STAGE_HEIGHT}
             />
           ) : hasPhoto && !imageError ? (
-            <div className="cf-body-stage grid h-[60vh] lg:h-[min(78vh,680px)] place-items-center rounded text-white/60"><Loader2 className="animate-spin" /></div>
+            <div className={`cf-body-stage grid ${STAGE_HEIGHT} place-items-center rounded text-white/60`}><Loader2 className="animate-spin" /></div>
           ) : (
             <div className="cf-body-stage flex h-[50vh] lg:h-[min(60vh,560px)] flex-col items-center justify-center gap-4 rounded p-8 text-center text-white">
               <UserRound size={40} className="text-white/40" />
@@ -213,11 +235,11 @@ export default function VisualizerPage() {
               <button type="button" onClick={() => setMode('scan')} className="cf-btn cf-btn-primary">Add a photo</button>
             </div>
           )}
-          {overlay && cut && <p className="mt-2 text-center text-[12px] text-gray-500">Fit sketch, not a photo of the garment.</p>}
+          {stage === 'outline' && overlay && cut && <p className="mt-2 text-center text-[12px] text-gray-500">Fit sketch, not a photo of the garment.</p>}
         </div>
 
         <div className="space-y-10">
-          <FitPreview profile={profile} cutout={cut} onOverlay={onOverlay} />
+          <FitPreview profile={profile} cutout={cut} onOverlay={onOverlay} onSelection={onSelection} />
 
           <section aria-labelledby="measures-title">
             <div className="flex flex-wrap items-baseline justify-between gap-2">

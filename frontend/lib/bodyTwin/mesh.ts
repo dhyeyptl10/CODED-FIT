@@ -261,13 +261,16 @@ export function buildGarment(g: GarmentSpec, look: GarmentLook, colors: Record<V
   return group;
 }
 
-/** Frees the GPU memory of everything under root: geometries, materials and their textures. */
-export function disposeTree(root: THREE.Object3D): void {
+/**
+ * Frees the GPU memory of everything under root: geometries, materials and their textures.
+ * keepTextures: leave textures alone (one product photo shared by figures that are rebuilt).
+ */
+export function disposeTree(root: THREE.Object3D, options: { keepTextures?: boolean } = {}): void {
   root.traverse(object => {
     if (!(object instanceof THREE.Mesh)) return;
     object.geometry.dispose();
     for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
-      for (const value of Object.values(material)) if (value instanceof THREE.Texture) value.dispose();
+      if (!options.keepTextures) for (const value of Object.values(material)) if (value instanceof THREE.Texture) value.dispose();
       material.dispose();
     }
   });

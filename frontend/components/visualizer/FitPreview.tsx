@@ -29,10 +29,12 @@ interface Props {
   profile: BodyProfile;
   cutout: { width: number; height: number } | null;
   onOverlay: (o: GarmentOverlay | null) => void;
+  /** The piece and size being looked at, for the 3D twin. */
+  onSelection?: (s: { product: StoreProduct; size: string } | null) => void;
 }
 
 /** Pick a product and size; see how it compares with your measurements and where it sits on your outline. */
-export function FitPreview({ profile, cutout, onOverlay }: Props) {
+export function FitPreview({ profile, cutout, onOverlay, onSelection }: Props) {
   const [category, setCategory] = useState('t-shirts');
   const { products, loading, error, retry } = useCatalog({ category, limit: 12 });
   const [product, setProduct] = useState<StoreProduct | null>(null);
@@ -48,6 +50,10 @@ export function FitPreview({ profile, cutout, onOverlay }: Props) {
   }, [product, suggested]);
 
   const fit = useMemo(() => (product && size ? garmentFit(product, size, profile) : null), [product, size, profile]);
+
+  useEffect(() => {
+    onSelection?.(product && size ? { product, size } : null);
+  }, [product, size, onSelection]);
 
   const cutW = cutout?.width ?? 0;
   const cutH = cutout?.height ?? 0;
