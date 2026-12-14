@@ -4,7 +4,8 @@ The engine as a local web service, speaking the same API as tryon-service/
 
   GET  /health  -> {"ready", "error", "gpu", "model"}
   POST /tryon   {"person": <data URL>, "garment": <data URL>, "area": "upper"|"lower"|"overall",
-                 "seed"?, "steps"?, "garmentType"?: "auto"|"flat-lay"|"model"}
+                 "seed"?, "steps"?, "garmentType"?: "auto"|"flat-lay"|"model",
+                 "mode"?: "auto"|"masked"|"maskless"}
              -> {"image": <JPEG data URL>, "seconds", "model", "notes", "timings"}
   POST /fit     {"body": {...}, "sizeChart": {...}, "category"?: "tops", "preferred"?: "regular"}
              -> size recommendation (see sizefit.py)
@@ -57,6 +58,7 @@ class TryOn(BaseModel):
     seed: int = 42
     steps: int = 20
     garmentType: str = 'auto'
+    mode: str = 'auto'
 
 
 class Fit(BaseModel):
@@ -84,6 +86,8 @@ def tryon(body: TryOn):
         raise HTTPException(400, 'area must be upper, lower or overall.')
     if body.garmentType not in ('auto', 'flat-lay', 'model'):
         raise HTTPException(400, 'garmentType must be auto, flat-lay or model.')
+    if body.mode not in ('auto', 'masked', 'maskless'):
+        raise HTTPException(400, 'mode must be auto, masked or maskless.')
     if not 4 <= body.steps <= 60:
         raise HTTPException(400, 'steps must be between 4 and 60.')
     try:
@@ -94,7 +98,7 @@ def tryon(body: TryOn):
     with gpu_lock:
         try:
             r = engine.tryon(person, garment, AREA_TO_CATEGORY[body.area], garment_type=body.garmentType,
-                             steps=body.steps, seed=body.seed)
+                             steps=body.steps, seed=body.seed, mode=body.mode)
         except torch.cuda.OutOfMemoryError:
             raise HTTPException(503, 'The GPU ran out of memory. Close other GPU apps and try again.')
         finally:

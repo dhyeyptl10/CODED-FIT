@@ -25,6 +25,14 @@ garment photo ┘                 ├─► base model (FASHN VTON v1.5, Apache-
 - **Focus and paste-back** (`compose.py`): the model works on a crop around the main person, and only the
   garment area of its output goes back into the original photo. The result keeps the photo's own resolution
   (up to 2048 px), and other people and the background stay the original pixels.
+- **Old sleeves cleared** (`parse.py`, `--mode auto`, the default): left alone, the model keeps an old long
+  sleeve or cuff under a new short-sleeve top. When the old outfit covers the forearms (or shins), a second
+  pass greys out just the arms (or legs) of the first result, which already wears the new garment, and the
+  model paints them again. Parsing uses MediaPipe's Apache-2.0 segmenter (not FASHN's non-commercial parser);
+  pose and GrabCut tell the top from the trousers. About twice the time when it runs (~65 s).
+  `--mode masked` greys out the whole old outfit instead (prints come out softer); `--mode maskless` skips it.
+- **Other people stay**: anyone else in the photo is found by the pose detector and keeps their own pixels;
+  background the model only redrew goes back to the original pixels.
 - **Face guard**: the face is copied back from the original photo, so the model can never change who the person is.
 - **Garment photos**:
   - Flat-lay / ghost-mannequin product photos work best and are auto-cropped.
@@ -41,7 +49,7 @@ garment photo ┘                 ├─► base model (FASHN VTON v1.5, Apache-
 | Local server, same API as the website's | **works**: tested `/health`, `/tryon`, `/fit` and error cases over HTTP |
 | Dataset checker, sample prep, training, resume, scoring | **works end to end**: smoke-tested on a 4-photo throwaway set (pipeline only, not quality) |
 | Your own trained model | **waiting for the dataset**: see [DATASET.md](DATASET.md) |
-| Unit tests | 19 pass, CPU only, in seconds |
+| Unit tests | 26 pass, CPU only, in seconds |
 
 ## Setup (once)
 
@@ -49,7 +57,7 @@ garment photo ┘                 ├─► base model (FASHN VTON v1.5, Apache-
 .\setup.ps1
 ```
 
-This creates `%USERPROFILE%\coded-fit-engine\` (venv, base model and pose weights, about 8 GB
+This creates `%USERPROFILE%\coded-fit-engine\` (venv, base model, pose and segmenter weights, about 8 GB
 including PyTorch), outside OneDrive. Then check it:
 
 ```powershell
@@ -116,7 +124,8 @@ cfvton/
   pose.py      DWPose wrapper; tells real faces from ones the detector invents on shirts
   garment.py   crops product photos; never repaints them
   protect.py   face mask and restore
-  compose.py   focus crop on the main person; paste only the garment area back
+  compose.py   focus crop on the main person; paste only the garment area back; other people
+  parse.py     clothes/skin parsing; top vs trousers; clearing old sleeves; grey repair
   lora.py      adapters: inject, save, load, merge
   sizefit.py   size recommendation
   dataset.py   dataset layout + checker + held-out split

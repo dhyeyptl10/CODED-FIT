@@ -14,3 +14,4 @@ uvicorn
 pytest
 # FASHN VTON v1.5 is installed from source with --no-deps (see setup.ps1),
 # so its human parser (NVIDIA SegFormer licence, non-commercial) never is.
+# mediapipe, absl-py and certifi are installed by setup.ps1 with --no-deps (see there).

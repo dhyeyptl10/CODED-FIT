@@ -23,6 +23,8 @@ def tryon_main(argv):
     ap.add_argument('--steps', type=int, default=20)
     ap.add_argument('--seed', type=int, default=42)
     ap.add_argument('--model', default=None, help='"base" or a path to your adapter')
+    ap.add_argument('--mode', default='auto', choices=['auto', 'masked', 'maskless'],
+                    help='masked clears the old outfit first; auto does it when sleeves or trousers are long')
     ap.add_argument('--no-face-protect', action='store_true')
     ap.add_argument('--out', default='tryon-result.jpg')
     args = ap.parse_args(argv)
@@ -31,7 +33,7 @@ def tryon_main(argv):
     engine = Engine(model=args.model or config.MODEL)
     print(f'Loaded {engine.model_name} in {engine.load_seconds}s')
     r = engine.tryon(args.person, args.garment, args.category, garment_type=args.garment_type, steps=args.steps,
-                     seed=args.seed, protect_face=not args.no_face_protect)
+                     seed=args.seed, protect_face=not args.no_face_protect, mode=args.mode)
     r.image.save(args.out, quality=95)
     print(f'Saved {Path(args.out).resolve()} in {r.seconds}s {r.timings}')
     for n in r.notes:

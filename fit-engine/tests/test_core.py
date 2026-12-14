@@ -251,3 +251,127 @@ def test_paste_back_changes_only_the_garment_area():
     assert out[int(.45 * h), int(.2 * w)].tolist() == [200, 200, 200]   # chest: new garment
     assert out[int(.5 * h), int(.8 * w)].tolist() == [50, 50, 50]       # someone/something else: untouched
     assert out[int(.85 * h), int(.2 * w)].tolist() == [50, 50, 50]      # shins: untouched for a top
+
+
+# ---------------------------------------------------------------- parsing, clearing, repair (synthetic)
+
+H, W = 864, 576
+SKIN, RED, BLUE, WHITE = (200, 150, 120), (200, 30, 40), (30, 50, 160), (245, 245, 245)
+# A person in the middle of the frame: long red sleeves, blue trousers, hands bare.
+CENTRE_PERSON = {0: (.5, .12), 1: (.5, .22), 2: (.38, .23), 3: (.34, .38), 4: (.32, .52), 5: (.62, .23),
+                 6: (.66, .38), 7: (.68, .52), 8: (.43, .52), 9: (.43, .72), 10: (.43, .92), 11: (.57, .52),
+                 12: (.57, .72), 13: (.57, .92)}
+
+
+def _synthetic(friend: bool = False):
+    import cv2
+    from cfvton.parse import BACKGROUND, BODY_SKIN, CLOTHES, FACE_SKIN
+    rgb = np.full((H, W, 3), WHITE, np.uint8)
+    cls = np.full((H, W), BACKGROUND, np.uint8)
+    xy = lambda i: (int(CENTRE_PERSON[i][0] * W), int(CENTRE_PERSON[i][1] * H))  # noqa: E731
+
+    def paint(colour, c, draw):
+        m = np.zeros((H, W), np.uint8)
+        draw(m)
+        rgb[m > 0], cls[m > 0] = colour, c
+
+    paint(SKIN, FACE_SKIN, lambda m: cv2.circle(m, xy(0), 45, 1, -1))
+    paint(BLUE, CLOTHES, lambda m: cv2.rectangle(m, (xy(8)[0] - 40, xy(8)[1] - 10), (xy(11)[0] + 40, xy(13)[1]), 1, -1))
+    paint(RED, CLOTHES, lambda m: cv2.rectangle(m, (xy(2)[0], xy(2)[1] - 10), (xy(5)[0], xy(8)[1] + 10), 1, -1))
+    for a, b, c in ((2, 3, 4), (5, 6, 7)):
+        paint(RED, CLOTHES, lambda m: (cv2.line(m, xy(a), xy(b), 1, 50), cv2.line(m, xy(b), xy(c), 1, 50)))
+        paint(SKIN, BODY_SKIN, lambda m: cv2.circle(m, (xy(c)[0], xy(c)[1] + 35), 28, 1, -1))
+    pose = _pose(CENTRE_PERSON)
+    if friend:   # someone standing at the right edge
+        pose['others'] = [np.array([[.95, .1], [.95, .2], [.9, .21], [.88, .35], [.87, .5], [1.0, .21], [-1, -1],
+                                    [-1, -1], [.92, .5], [.92, .7], [.92, .9], [.99, .5], [.99, .7], [.99, .9]]
+                                   + [[-1, -1]] * 4, np.float32)]
+        rgb[:, int(.85 * W):] = (180, 160, 120)
+        cls[:, int(.85 * W):] = CLOTHES
+    return rgb, cls, pose
+
+
+def test_trousers_are_told_apart_from_the_top():
+    from cfvton.parse import lower_garment
+    rgb, cls, pose = _synthetic()
+    lower = lower_garment(rgb, cls, pose)
+    blue = (rgb == BLUE).all(axis=2)
+    red = (rgb == RED).all(axis=2)
+    assert lower[blue].mean() > 0.95
+    assert lower[red].mean() < 0.02
+
+
+def test_long_sleeves_need_clearing_and_bare_arms_do_not():
+    from cfvton.parse import BODY_SKIN, needs_clearing
+    rgb, cls, pose = _synthetic()
+    assert needs_clearing(cls, pose, 'tops')
+    bare = cls.copy()
+    bare[(rgb == RED).all(axis=2) & (np.arange(H)[:, None] > .3 * H)] = BODY_SKIN
+    assert not needs_clearing(bare, pose, 'tops')
+
+
+def test_clearing_takes_the_top_and_keeps_face_hands_trousers():
+    from cfvton.parse import BODY_SKIN, FACE_SKIN, clear_mask
+    rgb, cls, pose = _synthetic()
+    cleared, core = clear_mask(rgb, cls, pose, 'tops')
+    assert core.sum() <= cleared.sum()
+    assert cleared[(rgb == RED).all(axis=2)].mean() > 0.97
+    assert not cleared[cls == FACE_SKIN].any()
+    hands = (cls == BODY_SKIN)
+    assert cleared[hands].mean() < 0.05
+    blue = (rgb == BLUE).all(axis=2) & (np.arange(H)[:, None] > .6 * H)
+    assert cleared[blue].mean() < 0.02
+
+
+def test_someone_else_is_never_touched():
+    from cfvton.compose import others_mask
+    from cfvton.parse import clear_mask
+    rgb, cls, pose = _synthetic(friend=True)
+    others = others_mask(pose, H, W)
+    assert others[int(.4 * H), int(.97 * W)]          # the friend's body
+    assert not others[int(.35 * H), int(.5 * W)]      # the main person's chest
+    cleared, _ = clear_mask(rgb, cls, pose, 'tops')
+    assert not cleared[:, int(.93 * W):].any()
+
+
+def test_left_grey_is_repaired_from_the_original_or_filled():
+    from cfvton.parse import CLOTHES, repair
+    original = np.full((100, 100, 3), 200, np.uint8)
+    out = original.copy()
+    cleared = np.zeros((100, 100), bool)
+    cleared[20:80, 20:80] = True
+    out[cleared] = 127                       # the model left it all grey
+    core = np.zeros_like(cleared)
+    core[40:60, 40:60] = True                # where the old garment was
+    out_cls = np.zeros((100, 100), np.uint8)
+    fixed, n = repair(out, original, out_cls, cleared, core)
+    assert n > 0
+    assert (fixed[25, 25] == 200).all()      # outside the old garment: the original pixel
+    assert abs(int(fixed[50, 50, 0]) - 200) < 20   # inside: filled in from around it
+    out_cls[:] = CLOTHES                     # a grey garment is not "left grey"
+    assert repair(out, original, out_cls, cleared, core)[1] == 0
+
+
+def test_redrawn_background_goes_back_to_the_original():
+    from cfvton.parse import CLOTHES, unchanged_weight
+    original = np.full((200, 200, 3), 180, np.uint8)
+    cls = np.zeros((200, 200), np.uint8)
+    cls[50:150, 50:150] = CLOTHES            # the person's old garment
+    out = original.copy()
+    out[50:150, 50:150] = (20, 20, 20)       # new garment
+    out[:30] = 184                           # background, redrawn almost the same
+    out[160:, :] = (0, 90, 200)              # something really new over the background
+    wgt = unchanged_weight(out, original, cls, _pose({}))
+    assert wgt[10, 100] < 0.05
+    assert wgt[100, 100] == 1.0
+    assert wgt[190, 100] > 0.95
+
+
+def test_second_pass_paints_sleeves_but_not_trousers_or_hands():
+    from cfvton.parse import BODY_SKIN, limb_mask
+    rgb, cls, pose = _synthetic()
+    m = limb_mask(rgb, cls, pose, 'tops', rgb, cls)
+    forearm = (int(.45 * H), int(.33 * W))
+    assert m[forearm]
+    assert m[(cls == BODY_SKIN)].mean() < 0.05
+    assert m[(rgb == BLUE).all(axis=2)].mean() < 0.005   # at most the waist seam's edge pixels

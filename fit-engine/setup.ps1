@@ -23,8 +23,11 @@ if (-not (Test-Path $Vendor)) {
 }
 # --no-deps: its human parser (non-commercial licence) is deliberately not installed.
 & $Py -m pip install --no-deps -e $Vendor
+# MediaPipe for the clothes/skin segmenter. --no-deps: its own deps would add opencv-contrib-python,
+# which clashes with opencv-python-headless (both are cv2), plus audio packages the engine never uses.
+& $Py -m pip install --no-deps mediapipe==1.4.0 absl-py certifi
 
-Write-Host 'Downloading weights (base model ~2 GB, DWPose ~360 MB)...'
+Write-Host 'Downloading weights (base model ~2 GB, DWPose ~360 MB, segmenter 16 MB)...'
 & $Py -c @"
 import os
 from huggingface_hub import hf_hub_download
@@ -32,6 +35,15 @@ w = os.path.join(r'$Home_', 'weights')
 hf_hub_download('fashn-ai/fashn-vton-1.5', 'model.safetensors', local_dir=os.path.join(w, 'fashn-vton-1.5'))
 for f in ('yolox_l.onnx', 'dw-ll_ucoco_384.onnx'):
     hf_hub_download('fashn-ai/DWPose', f, local_dir=os.path.join(w, 'dwpose'))
+# MediaPipe multiclass selfie segmenter (Apache-2.0): hair, face skin, body skin, clothes, accessories.
+import hashlib, urllib.request
+seg = os.path.join(w, 'segmenter', 'selfie_multiclass_256x256.tflite')
+if not os.path.exists(seg):
+    os.makedirs(os.path.dirname(seg), exist_ok=True)
+    urllib.request.urlretrieve('https://storage.googleapis.com/mediapipe-models/image_segmenter/'
+                               'selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite', seg)
+digest = hashlib.sha256(open(seg, 'rb').read()).hexdigest()
+assert digest == 'c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0', 'segmenter download is corrupt'
 print('Weights ready in', w)
 "@
 Write-Host "Done. Run the tests:  & '$Py' -m pytest '$PSScriptRoot\tests'"

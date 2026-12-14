@@ -44,6 +44,49 @@ def body_points(pose: dict) -> dict:
     return pts
 
 
+SKELETON = ((1, 2), (1, 5), (2, 3), (3, 4), (5, 6), (6, 7), (1, 8), (8, 9), (9, 10), (1, 11), (11, 12),
+            (12, 13), (1, 0), (0, 14), (14, 16), (0, 15), (15, 17), (2, 8), (5, 11))
+
+
+def _skeleton_distance(people, height: int, width: int, fill_torso: bool) -> np.ndarray:
+    """Distance in pixels from every pixel to the nearest bone of any of these people
+    (each an (18, 2) array of 0..1 points, -1 where not visible); 0 inside the torso if fill_torso."""
+    canvas = np.full((height, width), 255, np.uint8)
+    for pts in people:
+        pts = np.asarray(pts, np.float32).reshape(-1, 2)
+        ok = lambda i: i < len(pts) and pts[i][0] >= 0 and pts[i][1] >= 0  # noqa: E731
+        xy = lambda i: (int(pts[i][0] * width), int(pts[i][1] * height))  # noqa: E731
+        for a, b in SKELETON:
+            if ok(a) and ok(b):
+                cv2.line(canvas, xy(a), xy(b), 0, 3)
+        torso = [xy(i) for i in (2, 5, 11, 8) if ok(i)]
+        if fill_torso and len(torso) == 4:
+            cv2.fillConvexPoly(canvas, np.array(torso, np.int32), 0)
+    return cv2.distanceTransform(canvas, cv2.DIST_L2, 5)
+
+
+def others_mask(pose: dict, height: int, width: int, margin: float = 0.35) -> np.ndarray:
+    """Pixels that belong to someone else in the photo: clearly closer to another person's bones
+    than to the main person's, and not on the main person's own body. Nothing there may change.
+    The main person is assumed in front (they are the biggest, most central one), so their torso
+    and the band around their bones (margin x shoulder width) always stay theirs. All False when
+    they are alone."""
+    others = pose.get('others') or []
+    pts = body_points(pose)
+    if not others or not pts:
+        return np.zeros((height, width), bool)
+    main = np.full((18, 2), -1.0, np.float32)
+    for i, xy in pts.items():
+        main[i] = xy
+    if R_SH in pts and L_SH in pts:
+        sw = np.hypot((pts[R_SH][0] - pts[L_SH][0]) * width, (pts[R_SH][1] - pts[L_SH][1]) * height)
+    else:
+        sw = 0.15 * width
+    d_main = _skeleton_distance([main], height, width, fill_torso=True)
+    d_other = _skeleton_distance(others, height, width, fill_torso=False)
+    return (d_other < 0.8 * d_main) & (d_main > margin * sw)
+
+
 def focus_box(pose: dict, width: int, height: int):
     """Crop (left, top, right, bottom) in pixels around the main person, in the model's shape.
     None when there is no clear person, or when the crop would keep most of the photo."""
@@ -80,6 +123,18 @@ def focus_box(pose: dict, width: int, height: int):
 def change_region(pose: dict, height: int, width: int, category: str) -> np.ndarray:
     """0..1 mask of where the garment may appear, in the frame the pose came from.
     All ones when the body is not clear enough to tell (the whole frame may change)."""
+    area, sw = garment_area(pose, height, width, category)
+    if area is None:
+        return np.ones((height, width), np.float32)
+    grow = int(0.12 * sw) | 1
+    mask = cv2.dilate(area, np.ones((grow, grow), np.uint8))
+    feather = int(0.15 * sw) | 1
+    return cv2.GaussianBlur(mask.astype(np.float32), (feather, feather), 0)
+
+
+def garment_area(pose: dict, height: int, width: int, category: str):
+    """(hard uint8 mask of the body area a garment of this category can cover, shoulder width in px),
+    or (None, 0) when the body is not clear enough to tell."""
     pts = body_points(pose)
     p = {i: np.array([x * width, y * height]) for i, (x, y) in pts.items()}
     has = lambda *ids: all(i in p for i in ids)  # noqa: E731
@@ -88,7 +143,7 @@ def change_region(pose: dict, height: int, width: int, category: str) -> np.ndar
     shoulders = [p[i] for i in (R_SH, L_SH) if i in p]
     hips = [p[i] for i in (R_HIP, L_HIP) if i in p]
     if len(shoulders) < 2 and len(hips) < 2:
-        return np.ones((height, width), np.float32)
+        return None, 0
     sw = np.linalg.norm(p[R_SH] - p[L_SH]) if has(R_SH, L_SH) else np.linalg.norm(p[R_HIP] - p[L_HIP]) * 1.3
     sw = max(sw, 0.05 * width)
 
@@ -131,11 +186,8 @@ def change_region(pose: dict, height: int, width: int, category: str) -> np.ndar
             limb(a, b, 0.75 * hw)
 
     if mask.max() == 0:
-        return np.ones((height, width), np.float32)
-    grow = int(0.12 * sw) | 1
-    mask = cv2.dilate(mask, np.ones((grow, grow), np.uint8))
-    feather = int(0.15 * sw) | 1
-    return cv2.GaussianBlur(mask.astype(np.float32), (feather, feather), 0)
+        return None, 0
+    return mask, sw
 
 
 def paste_back(original: np.ndarray, generated: np.ndarray, region: np.ndarray, box) -> np.ndarray:

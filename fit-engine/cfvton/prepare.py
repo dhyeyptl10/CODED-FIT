@@ -80,7 +80,8 @@ def prepare(root: Path = config.DATASET, steps: int = 20, seed: int = 0, limit: 
             worn = shrink(load(pair.worn_photo), max(H, W))
             # "before": the real photo re-dressed in another product, face restored from the real photo.
             before = engine.tryon(worn, load(other.product_photo), pair.category, garment_type='flat-lay',
-                                  steps=steps, seed=rng.randrange(1 << 30), protect_face=True, focus=False).image
+                                  steps=steps, seed=rng.randrange(1 << 30), protect_face=True, focus=False,
+                                  mode='maskless').image
             prep = engine.prepare(worn, load(pair.product_photo), pair.category, garment_type='flat-lay')
             target, _ = fit(np.asarray(worn), W, H)
             before_c, _ = fit(np.asarray(before.resize(worn.size, Image.LANCZOS)), W, H)
