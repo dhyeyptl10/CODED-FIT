@@ -9,10 +9,12 @@ import { familyOf, garmentFit, VERDICT_LABEL } from '@/lib/fitPreview';
 import { VERDICT_COLOR, baseLayer, bodySpec, compareSizes, garmentSpec, type Verdict } from '@/lib/bodyTwin/spec';
 import { buildBody, buildGarment, disposeTree } from '@/lib/bodyTwin/mesh';
 import { loadGarmentLook } from '@/lib/bodyTwin/look';
+import { frameCamera } from '@/lib/bodyTwin/frame';
 
 const BASE_TROUSERS = '#2b2d33';
 const BASE_TEE = '#ecebe6';
 const GAP = 0.9; // metres between two figures side by side
+const FIGURE_WIDTH = 0.8; // one figure, arms out, in metres
 const VERDICTS: Verdict[] = ['tight', 'close', 'regular', 'loose', 'roomy'];
 
 interface Label { key: string; text: string; color?: string; world: THREE.Vector3; normal: THREE.Vector3 | null }
@@ -27,6 +29,7 @@ export default function BodyTwin3D({ profile, product, size }: { profile: BodyPr
   const labelsRef = useRef<Label[]>([]);
   const labelEls = useRef(new Map<string, HTMLDivElement>());
   const rotating = useRef(true);
+  const framed = useRef('');
 
   const [ready, setReady] = useState(false);
   const [noGl, setNoGl] = useState(false);
@@ -207,12 +210,26 @@ export default function BodyTwin3D({ profile, product, size }: { profile: BodyPr
           }
         }
       }
-      if (sizes.length > 1) next.push({ key: `${i}-size`, text: s, world: new THREE.Vector3(x, L.crown + 0.1, 0), normal: null });
+      // Beside the head, not above it: the fit-map legend covers the top of the stage.
+      if (sizes.length > 1) next.push({ key: `${i}-size`, text: s, world: new THREE.Vector3(x + 0.2, L.crown - 0.1, 0), normal: null });
       all.add(figure);
     });
     t.scene.add(all);
     figures.current = all;
-    t.controls.target.set(0, L.crown * 0.53, 0);
+    // Frame the figure(s) when their number or height changes; other changes keep the person's view.
+    const frameKey = `${sizes.length}-${L.crown.toFixed(3)}`;
+    if (framed.current !== frameKey) {
+      framed.current = frameKey;
+      const { distance, targetY } = frameCamera({
+        stature: L.crown, width: sizes.length > 1 ? GAP + FIGURE_WIDTH : FIGURE_WIDTH, aspect: t.camera.aspect, fovDeg: t.camera.fov
+      });
+      const dir = t.camera.position.clone().sub(t.controls.target).normalize();
+      t.controls.target.set(0, targetY, 0);
+      t.camera.position.copy(t.controls.target).addScaledVector(dir, distance);
+      t.controls.maxDistance = Math.max(7, distance * 1.6);
+      t.controls.update();
+      t.controls.saveState();
+    }
     labelsRef.current = next;
     setLabels(next);
   }, [ready, profile, fits, look, skin, photo, photoUrl, product]);
@@ -242,6 +259,7 @@ export default function BodyTwin3D({ profile, product, size }: { profile: BodyPr
   }
 
   return (
+    <div>
     <div className="relative h-[60vh] overflow-hidden rounded border border-gray-200 bg-[#e9e6e0] lg:h-[min(78vh,680px)]">
       <div ref={mount} className="absolute inset-0" role="img" aria-label={summary} />
 
@@ -282,7 +300,7 @@ export default function BodyTwin3D({ profile, product, size }: { profile: BodyPr
         <p className="absolute left-3 right-3 top-14 rounded bg-white/90 px-3 py-2 text-[13px] text-gray-700">3D fit isn&apos;t available for this piece yet.</p>
       )}
 
-      <div className="absolute bottom-3 left-3 right-3 space-y-2 rounded bg-white/90 p-2.5 text-[12px] backdrop-blur">
+      <div className="absolute bottom-3 left-3 right-3 rounded bg-white/90 p-2 text-[12px] backdrop-blur">
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => turn(-45)} aria-label="Turn left" className="rounded border border-gray-300 p-1.5 hover:bg-gray-100"><ChevronLeft size={14} /></button>
           <button type="button" onClick={() => turn(45)} aria-label="Turn right" className="rounded border border-gray-300 p-1.5 hover:bg-gray-100"><ChevronRight size={14} /></button>
@@ -304,8 +322,9 @@ export default function BodyTwin3D({ profile, product, size }: { profile: BodyPr
             <input type="color" value={skin} onChange={e => setSkin(e.target.value)} aria-label="Skin tone" className="h-6 w-7 cursor-pointer border-0 bg-transparent p-0" />
           </label>
         </div>
-        <p className="text-gray-500">Estimate from your measurements and our size chart. Drag to turn; pinch or Ctrl + scroll to zoom.</p>
       </div>
+    </div>
+    <p className="mt-2 text-center text-[12px] text-gray-500">Estimate from your measurements and our size chart. Drag to turn; pinch or Ctrl + scroll to zoom.</p>
     </div>
   );
 }
