@@ -2,13 +2,13 @@
 The try-on engine: person photo + garment photo -> the person wearing the garment.
 
 Inputs are prepared the way the base model (FASHN VTON v1.5) was trained to see
-them, in its maskless mode: the person photo as it is plus a drawing of their
+them: the person photo (as it is, or with the old outfit greyed out: see parse.py) plus a drawing of their
 pose, and the garment photo plus its pose (an empty pose for flat-lays).
-FASHN's human parser is never loaded. Garment photos worn by a model are
+FASHN's human parser (non-commercial weights) is never loaded. Garment photos worn by a model are
 isolated from pose geometry instead (see isolate_worn_garment).
 """
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Optional
 
@@ -18,12 +18,15 @@ import torch
 from PIL import Image
 
 from . import config, lora
+from .compose import change_region, focus_box, others_mask, paste_back
 from .garment import prepare as prepare_garment
 from .images import Box, fit, from_tensor_range, load, shrink, to_tensor_range
 from .pose import PoseDetector, found_person, is_worn
 from .protect import face_mask, restore_face
 
 GREY = 127  # what the base model was trained to read as "not garment"
+MODES = ('auto', 'masked', 'maskless')
+OUTPUT_MAX_SIDE = 2048  # focused try-ons come back at the photo's size, up to this
 
 
 @dataclass
@@ -38,6 +41,11 @@ class Prepared:
     person_full: np.ndarray     # the person photo at working size (for the face)
     face: np.ndarray            # soft face mask at working size
     notes: list = field(default_factory=list)
+    pose: Optional[dict] = None  # the person's pose at working size
+    cleared: Optional[np.ndarray] = None  # what was greyed out of the person photo (masked mode)
+    cleared_core: Optional[np.ndarray] = None  # of that, the old garment and skin (no workspace)
+    refine_limbs: bool = False  # auto mode: paint the arms (or legs) again in a second pass
+    classes: Optional[np.ndarray] = None  # parsing of the person photo (see parse.py), when made
 
     def tensors(self, device, dtype):
         def t(a):
@@ -54,6 +62,7 @@ class Result:
     timings: dict
     notes: list
     model: str
+    prep: Optional[Prepared] = None
 
 
 def isolate_worn_garment(rgb: np.ndarray, pose: dict, category: str) -> np.ndarray:
@@ -138,12 +147,24 @@ class Engine:
             if merge:
                 lora.merge(self.net)
         self.pose = PoseDetector(device=self.device.type)
+        self._segmenter = None
         self.load_seconds = round(time.time() - started, 1)
 
     # ------------------------------------------------------------------ inputs
 
+    @property
+    def segmenter(self):
+        if self._segmenter is None:
+            from .parse import Segmenter
+            self._segmenter = Segmenter()
+        return self._segmenter
+
     def prepare(self, person: Image.Image, garment: Image.Image, category: str = 'tops',
-                garment_type: str = 'auto') -> Prepared:
+                garment_type: str = 'auto', mode: str = 'maskless') -> Prepared:
+        """mode: "maskless" shows the model the person as photographed (sharpest prints, but an old
+        long sleeve or trouser leg tends to stay); "masked" greys out the old outfit first (see
+        parse.py); "auto" is maskless, plus a second pass that paints the arms (or legs) again when
+        the old outfit covered them (see refine_limbs)."""
         if category not in config.CATEGORIES:
             raise ValueError(f'category must be one of {config.CATEGORIES}')
         H, W = config.INPUT_H, config.INPUT_W
@@ -172,12 +193,31 @@ class Engine:
             g_np = isolate_worn_garment(g_np, g_pose, category)
             notes.append('Garment photo is worn by a model; a flat-lay product photo gives sharper results.')
 
-        person_canvas, box = fit(p_np, W, H)
+        cleared = core = None
+        refine = False
+        cls = None
+        if mode not in MODES:
+            raise ValueError(f'mode must be one of {MODES}')
+        if mode != 'maskless' and found_person(p_pose):
+            from .parse import clear_mask, needs_clearing
+            cls = self.segmenter(p_np)
+            if mode == 'masked':
+                masks = clear_mask(p_np, cls, p_pose, category)
+                if masks is not None:
+                    cleared, core = masks
+            else:
+                refine = needs_clearing(cls, p_pose, category)
+        p_in = p_np
+        if cleared is not None:
+            p_in = p_np.copy()
+            p_in[cleared] = GREY
+            notes.append('Cleared the old outfit first (masked mode).')
+        person_canvas, box = fit(p_in, W, H)
         person_pose, _ = fit(PoseDetector.draw(p_pose, *p_np.shape[:2]), W, H, nearest=True)
         garment_canvas, _ = fit(g_np, W, H)
         garment_pose, _ = fit(PoseDetector.draw(g_pose, *g_np.shape[:2]), W, H, nearest=True)
         return Prepared(person_canvas, person_pose, garment_canvas, garment_pose, category, box,
-                        p_np, face_mask(p_pose, *p_np.shape[:2]), notes)
+                        p_np, face_mask(p_pose, *p_np.shape[:2]), notes, p_pose, cleared, core, refine, cls)
 
     # ---------------------------------------------------------------- sampling
 
@@ -206,10 +246,82 @@ class Engine:
         return x[0].float().clamp(-1, 1)
 
     def tryon(self, person, garment, category: str = 'tops', garment_type: str = 'auto', steps: int = 20,
-              guidance: float = 1.5, seed: int = 42, protect_face: bool = True, cfg_until: float = 0.5) -> Result:
+              guidance: float = 1.5, seed: int = 42, protect_face: bool = True, cfg_until: float = 0.5,
+              focus: bool = True, mode: str = 'auto') -> Result:
+        """focus=True: work on a crop around the main person and change only the garment area of the
+        original photo, at its own resolution (see compose.py). focus=False: the whole photo goes
+        through the model and comes back at the model's size (what training data prep expects)."""
+        if not focus:
+            return self._tryon_frame(person, garment, category, garment_type, steps, guidance, seed,
+                                     protect_face, cfg_until, mode=mode)
+        t0 = time.time()
+        full = shrink(load(person), OUTPUT_MAX_SIDE)
+        full_np = np.asarray(full)
+        small = np.asarray(shrink(full, max(config.INPUT_H, config.INPUT_W)))
+        box = focus_box(self.pose(small), full.width, full.height)
+        crop = full.crop(box) if box else full
+        r = self._tryon_frame(crop, garment, category, garment_type, steps, guidance, seed, protect_face,
+                              cfg_until, keep_prep=True, mode=mode)
+        t1 = time.time()
+        prep = r.prep
+        region = change_region(prep.pose, *prep.person_full.shape[:2], category)
+        if prep.cleared is not None:
+            # Everything greyed out was painted fresh: all of it must come back, with a soft edge.
+            k = max(3, int(0.02 * prep.cleared.shape[0])) | 1
+            grown = cv2.dilate(prep.cleared.astype(np.uint8), np.ones((k, k), np.uint8)).astype(np.float32)
+            region = np.maximum(region, cv2.GaussianBlur(grown, (2 * k + 1, 2 * k + 1), 0))
+        # Background and other people: where the model only redrew them, the original pixels return.
+        from .parse import unchanged_weight
+        classes = prep.classes if prep.classes is not None else self.segmenter(prep.person_full)
+        region = region * unchanged_weight(np.asarray(r.image), prep.person_full, classes, prep.pose)
+        others = others_mask(prep.pose, *prep.person_full.shape[:2])
+        if others.any():
+            # Other people in the photo keep their own pixels (a soft edge, inside their side).
+            k = max(3, int(0.01 * others.shape[0])) | 1
+            keep = cv2.erode(others.astype(np.uint8), np.ones((k, k), np.uint8)).astype(np.float32)
+            region = region * (1 - cv2.GaussianBlur(keep, (2 * k + 1, 2 * k + 1), 0))
+        out = paste_back(full_np, np.asarray(r.image), region, box or (0, 0, full.width, full.height))
+        r.timings['finish'] = round(r.timings['finish'] + time.time() - t1, 2)
+        if box:
+            r.notes.append(f'Focused on the main person ({box[2] - box[0]}x{box[3] - box[1]} px of the photo).')
+        return Result(Image.fromarray(out), round(time.time() - t0, 2), r.timings, r.notes, self.model_name)
+
+    def refine_limbs(self, prep: Prepared, img: Image.Image, steps: int = 20, guidance: float = 1.5,
+                     seed: int = 42, cfg_until: float = 0.5) -> Image.Image:
+        """Second pass of auto mode. The first (maskless) pass dresses the person in the new garment
+        but tends to keep an old long sleeve. Here its result, which already wears the new garment,
+        has only the arms (or legs) greyed out, and the model paints them again: bare arms under a
+        short sleeve, the right sleeve under a long one. Prints on the body stay from the first pass.
+        prep.cleared becomes that area, so paste-back takes it from this pass."""
+        from .parse import CLOTHES, limb_mask, repair
+        first = np.asarray(img)
+        original_cls = prep.classes if prep.classes is not None else self.segmenter(prep.person_full)
+        m = limb_mask(first, self.segmenter(first), prep.pose, prep.category, prep.person_full, original_cls)
+        if m is None:
+            return img
+        grey = first.copy()
+        grey[m] = GREY
+        canvas, _ = fit(grey, config.INPUT_W, config.INPUT_H)
+        out = from_tensor_range(self.sample(replace(prep, person=canvas), steps=steps, guidance=guidance,
+                                            seed=seed + 1, cfg_until=cfg_until))
+        b = prep.box
+        h, w = first.shape[:2]
+        out = np.asarray(out.crop((b.left, b.top, b.left + b.width, b.top + b.height)).resize((w, h), Image.LANCZOS))
+        # Grey the model left where the old garment was (a cuff by the hand) is filled in from around
+        # it; elsewhere the first pass's pixels come back.
+        out, _ = repair(out, first, self.segmenter(out), m, m & (original_cls == CLOTHES))
+        k = max(3, int(0.006 * h)) | 1
+        soft = cv2.GaussianBlur(m.astype(np.float32), (2 * k + 1, 2 * k + 1), 0)[..., None]
+        merged = (out.astype(np.float32) * soft + first.astype(np.float32) * (1 - soft)).round().astype(np.uint8)
+        prep.cleared = m if prep.cleared is None else (prep.cleared | m)
+        prep.notes.append('Painted the arms or legs again: the old outfit covered them (auto mode).')
+        return Image.fromarray(merged)
+
+    def _tryon_frame(self, person, garment, category, garment_type, steps, guidance, seed, protect_face,
+                     cfg_until, keep_prep: bool = False, mode: str = 'maskless') -> Result:
         timings = {}
         t0 = time.time()
-        prep = self.prepare(person, garment, category, garment_type)
+        prep = self.prepare(person, garment, category, garment_type, mode)
         timings['prepare'] = round(time.time() - t0, 2)
 
         t1 = time.time()
@@ -224,7 +336,20 @@ class Engine:
         img = img.crop((b.left, b.top, b.left + b.width, b.top + b.height))
         h, w = prep.person_full.shape[:2]
         img = img.resize((w, h), Image.LANCZOS)
+        if prep.cleared is not None:
+            from .parse import repair
+            fixed, n = repair(np.asarray(img), prep.person_full, self.segmenter(np.asarray(img)),
+                              prep.cleared, prep.cleared_core)
+            if n:
+                img = Image.fromarray(fixed)
+                prep.notes.append(f'Repaired {n} px the model left grey.')
+        if prep.refine_limbs:
+            t3 = time.time()
+            img = self.refine_limbs(prep, img, steps=steps, guidance=guidance, seed=seed, cfg_until=cfg_until)
+            timings['refine'] = round(time.time() - t3, 2)
+            t2 += timings['refine']   # 'finish' counts only the finishing work
         if protect_face:
             img = Image.fromarray(restore_face(prep.person_full, np.asarray(img), prep.face))
         timings['finish'] = round(time.time() - t2, 2)
-        return Result(img, round(time.time() - t0, 2), timings, prep.notes, self.model_name)
+        return Result(img, round(time.time() - t0, 2), timings, prep.notes, self.model_name,
+                      prep if keep_prep else None)

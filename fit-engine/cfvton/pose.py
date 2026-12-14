@@ -8,6 +8,7 @@ from . import config
 # DWPose also "finds" a face on a shirt with no one in it. Measured mean confidence of the
 # 68 face points: real faces 0.89-1.0, invented ones on flat-lay shirts 0.09-0.40.
 FACE_MIN_SCORE = 0.6
+VISIBLE = 0.3  # keypoint score DWPose itself treats as visible
 
 
 class PoseDetector:
@@ -22,7 +23,8 @@ class PoseDetector:
 
     def __call__(self, rgb: np.ndarray) -> dict:
         """Pose of the main person in an RGB uint8 image. Coordinates are 0..1, -1 where not visible.
-        Adds 'face_score': mean confidence of the face points (see FACE_MIN_SCORE)."""
+        Adds 'face_score': mean confidence of the face points (see FACE_MIN_SCORE), and 'others':
+        the 18 body points of everyone else in the photo (see compose.others_mask)."""
         raw = {}
         estimate = self._det.pose_estimation
 
@@ -36,9 +38,20 @@ class PoseDetector:
             pose = self._det(np.ascontiguousarray(rgb[..., ::-1]))
         finally:
             self._det.pose_estimation = estimate
-        sub = raw.get('sub')
+        sub, cand = raw.get('sub'), raw.get('cand')
+        pose['others'] = []
         if sub is not None and len(sub) > 1:
-            _, sub = self._det._find_best_candidate(sub, raw['cand'])
+            best_cand, best_sub = self._det._find_best_candidate(sub, cand)
+            best = int(np.argmin(np.abs(cand - best_cand).reshape(len(cand), -1).sum(axis=1)))
+            h, w = rgb.shape[:2]
+            for i in range(len(cand)):
+                if i == best:
+                    continue
+                pts = cand[i, :18] / np.array([w, h], np.float32)
+                pts[sub[i, :18] < VISIBLE] = -1
+                if int((sub[i, :18] >= VISIBLE).sum()) >= 4:
+                    pose['others'].append(pts)
+            sub = best_sub
         pose['face_score'] = float(sub[0][24:92].mean()) if sub is not None and len(sub) else 0.0
         return pose
 
