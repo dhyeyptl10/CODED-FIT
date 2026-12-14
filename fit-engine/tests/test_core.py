@@ -206,3 +206,48 @@ def test_merged_adapter_gives_the_same_output():
         assert lora.merge(net) == 2
         assert isinstance(net.single_blocks[0]['linear1'], torch.nn.Linear)
         assert torch.allclose(net(x), expected, atol=1e-5)
+
+
+# ---------------------------------------------------------------- focus and paste-back
+
+def _pose(points: dict) -> dict:
+    """A one-person pose from {body index: (x, y)} in 0..1."""
+    cand = [[x, y] for x, y in points.values()]
+    subset = np.full((1, 20), -1.0)
+    for k, i in enumerate(points):
+        subset[0, i] = k
+    return {'bodies': {'candidate': cand, 'subset': subset}}
+
+
+# A person standing in the left third of a wide photo.
+LEFT_PERSON = _pose({0: (.2, .2), 1: (.2, .28), 2: (.15, .29), 3: (.13, .42), 4: (.12, .54), 5: (.25, .29),
+                     6: (.27, .42), 7: (.28, .54), 8: (.17, .58), 9: (.17, .75), 10: (.17, .9),
+                     11: (.23, .58), 12: (.23, .75), 13: (.23, .9)})
+
+
+def test_focus_box_frames_the_person_in_model_shape():
+    from cfvton.compose import focus_box
+    box = focus_box(LEFT_PERSON, 1800, 1200)
+    assert box is not None
+    left, top, right, bottom = box
+    assert 0 <= left and right <= 1800 and 0 <= top and bottom <= 1200
+    assert abs((right - left) / (bottom - top) - config.INPUT_W / config.INPUT_H) < 0.02
+    assert left < 0.12 * 1800 and right > 0.28 * 1800      # wrists inside
+    assert right < 0.6 * 1800                                # the rest of the photo left out
+
+
+def test_no_person_means_no_focus():
+    from cfvton.compose import focus_box
+    assert focus_box({'bodies': {'candidate': [], 'subset': np.zeros((0, 20))}}, 800, 1200) is None
+
+
+def test_paste_back_changes_only_the_garment_area():
+    from cfvton.compose import change_region, paste_back
+    h, w = 1200, 1800
+    original = np.full((h, w, 3), 50, np.uint8)
+    generated = np.full((h, w, 3), 200, np.uint8)
+    region = change_region(LEFT_PERSON, h, w, 'tops')
+    out = paste_back(original, generated, region, (0, 0, w, h))
+    assert out[int(.45 * h), int(.2 * w)].tolist() == [200, 200, 200]   # chest: new garment
+    assert out[int(.5 * h), int(.8 * w)].tolist() == [50, 50, 50]       # someone/something else: untouched
+    assert out[int(.85 * h), int(.2 * w)].tolist() == [50, 50, 50]      # shins: untouched for a top

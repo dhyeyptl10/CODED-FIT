@@ -18,12 +18,14 @@ import torch
 from PIL import Image
 
 from . import config, lora
+from .compose import change_region, focus_box, paste_back
 from .garment import prepare as prepare_garment
 from .images import Box, fit, from_tensor_range, load, shrink, to_tensor_range
 from .pose import PoseDetector, found_person, is_worn
 from .protect import face_mask, restore_face
 
 GREY = 127  # what the base model was trained to read as "not garment"
+OUTPUT_MAX_SIDE = 2048  # focused try-ons come back at the photo's size, up to this
 
 
 @dataclass
@@ -38,6 +40,7 @@ class Prepared:
     person_full: np.ndarray     # the person photo at working size (for the face)
     face: np.ndarray            # soft face mask at working size
     notes: list = field(default_factory=list)
+    pose: Optional[dict] = None  # the person's pose at working size
 
     def tensors(self, device, dtype):
         def t(a):
@@ -54,6 +57,7 @@ class Result:
     timings: dict
     notes: list
     model: str
+    prep: Optional[Prepared] = None
 
 
 def isolate_worn_garment(rgb: np.ndarray, pose: dict, category: str) -> np.ndarray:
@@ -177,7 +181,7 @@ class Engine:
         garment_canvas, _ = fit(g_np, W, H)
         garment_pose, _ = fit(PoseDetector.draw(g_pose, *g_np.shape[:2]), W, H, nearest=True)
         return Prepared(person_canvas, person_pose, garment_canvas, garment_pose, category, box,
-                        p_np, face_mask(p_pose, *p_np.shape[:2]), notes)
+                        p_np, face_mask(p_pose, *p_np.shape[:2]), notes, p_pose)
 
     # ---------------------------------------------------------------- sampling
 
@@ -206,7 +210,33 @@ class Engine:
         return x[0].float().clamp(-1, 1)
 
     def tryon(self, person, garment, category: str = 'tops', garment_type: str = 'auto', steps: int = 20,
-              guidance: float = 1.5, seed: int = 42, protect_face: bool = True, cfg_until: float = 0.5) -> Result:
+              guidance: float = 1.5, seed: int = 42, protect_face: bool = True, cfg_until: float = 0.5,
+              focus: bool = True) -> Result:
+        """focus=True: work on a crop around the main person and change only the garment area of the
+        original photo, at its own resolution (see compose.py). focus=False: the whole photo goes
+        through the model and comes back at the model's size (what training data prep expects)."""
+        if not focus:
+            return self._tryon_frame(person, garment, category, garment_type, steps, guidance, seed,
+                                     protect_face, cfg_until)
+        t0 = time.time()
+        full = shrink(load(person), OUTPUT_MAX_SIDE)
+        full_np = np.asarray(full)
+        small = np.asarray(shrink(full, max(config.INPUT_H, config.INPUT_W)))
+        box = focus_box(self.pose(small), full.width, full.height)
+        crop = full.crop(box) if box else full
+        r = self._tryon_frame(crop, garment, category, garment_type, steps, guidance, seed, protect_face,
+                              cfg_until, keep_prep=True)
+        t1 = time.time()
+        prep = r.prep
+        region = change_region(prep.pose, *prep.person_full.shape[:2], category)
+        out = paste_back(full_np, np.asarray(r.image), region, box or (0, 0, full.width, full.height))
+        r.timings['finish'] = round(r.timings['finish'] + time.time() - t1, 2)
+        if box:
+            r.notes.append(f'Focused on the main person ({box[2] - box[0]}x{box[3] - box[1]} px of the photo).')
+        return Result(Image.fromarray(out), round(time.time() - t0, 2), r.timings, r.notes, self.model_name)
+
+    def _tryon_frame(self, person, garment, category, garment_type, steps, guidance, seed, protect_face,
+                     cfg_until, keep_prep: bool = False) -> Result:
         timings = {}
         t0 = time.time()
         prep = self.prepare(person, garment, category, garment_type)
@@ -227,4 +257,5 @@ class Engine:
         if protect_face:
             img = Image.fromarray(restore_face(prep.person_full, np.asarray(img), prep.face))
         timings['finish'] = round(time.time() - t2, 2)
-        return Result(img, round(time.time() - t0, 2), timings, prep.notes, self.model_name)
+        return Result(img, round(time.time() - t0, 2), timings, prep.notes, self.model_name,
+                      prep if keep_prep else None)

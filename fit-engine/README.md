@@ -22,6 +22,9 @@ garment photo ┘                 ├─► base model (FASHN VTON v1.5, Apache-
   pixels (sharp prints and text). Apache-2.0, so commercial use is allowed. See [LICENSES.md](LICENSES.md).
 - **Your model** = base + an adapter (about 88 MB) learned only from your own photos. Training
   teaches it your garments, fabrics, fits and photo style.
+- **Focus and paste-back** (`compose.py`): the model works on a crop around the main person, and only the
+  garment area of its output goes back into the original photo. The result keeps the photo's own resolution
+  (up to 2048 px), and other people and the background stay the original pixels.
 - **Face guard**: the face is copied back from the original photo, so the model can never change who the person is.
 - **Garment photos**:
   - Flat-lay / ghost-mannequin product photos work best and are auto-cropped.
@@ -38,7 +41,7 @@ garment photo ┘                 ├─► base model (FASHN VTON v1.5, Apache-
 | Local server, same API as the website's | **works**: tested `/health`, `/tryon`, `/fit` and error cases over HTTP |
 | Dataset checker, sample prep, training, resume, scoring | **works end to end**: smoke-tested on a 4-photo throwaway set (pipeline only, not quality) |
 | Your own trained model | **waiting for the dataset**: see [DATASET.md](DATASET.md) |
-| Unit tests | 16 pass, CPU only, in seconds |
+| Unit tests | 19 pass, CPU only, in seconds |
 
 ## Setup (once)
 
@@ -113,6 +116,7 @@ cfvton/
   pose.py      DWPose wrapper; tells real faces from ones the detector invents on shirts
   garment.py   crops product photos; never repaints them
   protect.py   face mask and restore
+  compose.py   focus crop on the main person; paste only the garment area back
   lora.py      adapters: inject, save, load, merge
   sizefit.py   size recommendation
   dataset.py   dataset layout + checker + held-out split
