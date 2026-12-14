@@ -6,9 +6,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from 'lucide-react';
 import type { BodyProfile, StoreProduct } from '@/services/api';
 import { familyOf, garmentFit, VERDICT_LABEL } from '@/lib/fitPreview';
-import { VERDICT_COLOR, baseLayer, bodySpec, compareSizes, garmentSpec, type Verdict } from '@/lib/bodyTwin/spec';
+import { UNRATED_COLOR, VERDICT_COLOR, baseLayer, bodySpec, compareSizes, garmentSpec, type Verdict } from '@/lib/bodyTwin/spec';
 import { buildBody, buildGarment, disposeTree } from '@/lib/bodyTwin/mesh';
-import { loadGarmentLook } from '@/lib/bodyTwin/look';
+import { garmentColor, loadGarmentLook } from '@/lib/bodyTwin/look';
 import { frameCamera } from '@/lib/bodyTwin/frame';
 
 const BASE_TROUSERS = '#2b2d33';
@@ -38,6 +38,7 @@ export default function BodyTwin3D({ profile, product, size }: { profile: BodyPr
   const [skin, setSkin] = useState('#c08a68');
   const [autoRotate, setAutoRotate] = useState(true);
   const [labels, setLabels] = useState<Label[]>([]);
+  const [unrated, setUnrated] = useState(false);
   const [photo, setPhoto] = useState<{ url: string; texture: THREE.Texture | null; color: string } | null>(null);
 
   useEffect(() => { rotating.current = autoRotate; }, [autoRotate]);
@@ -136,7 +137,9 @@ export default function BodyTwin3D({ profile, product, size }: { profile: BodyPr
       if (figures.current) disposeTree(figures.current, { keepTextures: true });
       figures.current = null;
       disposeTree(scene);
+      key.dispose(); // frees its shadow map, which renderer.dispose() leaves on the GPU
       renderer.dispose();
+      renderer.forceContextLoss(); // release the WebGL context now, not at garbage collection
       renderer.domElement.remove();
       three.current = null;
     };
@@ -182,6 +185,7 @@ export default function BodyTwin3D({ profile, product, size }: { profile: BodyPr
     const L = spec.levels;
     const all = new THREE.Group();
     const next: Label[] = [];
+    let anyUnrated = false;
     const sizes = fits.length ? fits : [{ size: '', fit: null }];
     const productPhoto = photo && photo.url === photoUrl ? photo : null;
 
@@ -200,9 +204,11 @@ export default function BodyTwin3D({ profile, product, size }: { profile: BodyPr
         const keep = g.kind === 'top' ? (y: number) => y <= g.hemY + 0.03 : (y: number) => y >= L.waist - 0.03;
         const torso = base.torso.filter(sec => keep(sec.y));
         figure.add(buildGarment({ ...base, torso: torso.length >= 2 ? torso : [] }, { mode: 'product', color: g.kind === 'top' ? BASE_TROUSERS : BASE_TEE }, VERDICT_COLOR));
+        anyUnrated ||= g.torso.some(sec => sec.clamped);
         figure.add(buildGarment(g, look === 'fit'
           ? { mode: 'fit' }
-          : { mode: 'product', color: productPhoto?.color ?? product?.colors[0]?.hex ?? '#777777', texture: productPhoto?.texture ?? undefined }, VERDICT_COLOR));
+          : { mode: 'product', color: garmentColor(product?.colors[0]?.hex, productPhoto?.color), texture: productPhoto?.texture ?? undefined },
+        VERDICT_COLOR, UNRATED_COLOR));
         if (look === 'fit') {
           for (const a of g.anchors) {
             const normal = Math.abs(a.x) > Math.abs(a.z) ? new THREE.Vector3(Math.sign(a.x), 0, 0) : new THREE.Vector3(0, 0, 1);
@@ -232,6 +238,7 @@ export default function BodyTwin3D({ profile, product, size }: { profile: BodyPr
     }
     labelsRef.current = next;
     setLabels(next);
+    setUnrated(anyUnrated);
   }, [ready, profile, fits, look, skin, photo, photoUrl, product]);
 
   const turn = (deg: number) => {
@@ -292,6 +299,12 @@ export default function BodyTwin3D({ profile, product, size }: { profile: BodyPr
                 {VERDICT_LABEL[v]}
               </li>
             ))}
+            {unrated && (
+              <li className="flex items-center gap-1">
+                <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: UNRATED_COLOR }} />
+                Hugs (not in size chart)
+              </li>
+            )}
           </ul>
         )}
       </div>

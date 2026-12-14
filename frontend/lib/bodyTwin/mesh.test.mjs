@@ -95,3 +95,22 @@ test('disposeTree can keep a shared texture', () => {
   disposeTree(garment);
   assert.equal(disposed, true);
 });
+
+test('the fit map paints a hugging, unrated ring neutral', async () => {
+  const { UNRATED_COLOR } = await import('./spec.ts');
+  const spec = bodySpec({ heightCm: 165, chestIn: 36, waistIn: 30, hipIn: 42 });
+  const fit = {
+    family: 'tee', size: 'S', length: 27.5, sleeve: 8, chest: 38, waist: 39.5,
+    areas: [{ area: 'Chest', garment: 38, ease: 2, verdict: 'regular' }, { area: 'Waist', garment: 39.5, ease: 9.5, verdict: 'loose' }]
+  };
+  const shell = buildGarment(garmentSpec(fit, spec), { mode: 'fit' }, VERDICT_COLOR, UNRATED_COLOR).getObjectByName('garment-torso');
+  const want = new THREE.Color(UNRATED_COLOR);
+  const pos = shell.geometry.attributes.position, color = shell.geometry.attributes.color;
+  let checked = 0;
+  for (let i = 0; i < pos.count; i++) {
+    if (Math.abs(pos.getY(i) - spec.levels.hip) > 0.01) continue;
+    checked++;
+    assert.ok(Math.abs(color.getX(i) - want.r) < 0.05 && Math.abs(color.getZ(i) - want.b) < 0.05, `vertex at the hip is (${color.getX(i)}, ${color.getY(i)}, ${color.getZ(i)})`);
+  }
+  assert.ok(checked > 0);
+});

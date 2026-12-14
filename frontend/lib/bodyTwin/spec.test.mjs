@@ -137,3 +137,32 @@ test('the neck reaches into the head', () => {
     assert.ok(top.rx < halfWidth, `neck (${top.rx}) pokes out of the head (${halfWidth}) at ${top.y}`);
   }
 });
+
+test('valid measurements outside the usual range are kept', () => {
+  near(bodySpec({ heightCm: 225 }).stature, 2.25, 1e-9, 'tall stature');
+  const b = bodySpec({ chestIn: 25.5 });
+  near(perimeter(at(b.torso, b.levels.chest)), 25.5 * IN, 0.01 * 25.5 * IN, 'small chest');
+});
+
+test('impossible measurements are clamped, not swapped for defaults', () => {
+  near(bodySpec({ heightCm: 260 }).stature, 2.3, 1e-9, 'clamped stature');
+  const b = bodySpec({ chestIn: 80 });
+  near(perimeter(at(b.torso, b.levels.chest)), 65 * IN, 0.01 * 65 * IN, 'clamped chest');
+});
+
+test('a top clinging at the hips is not called loose there', () => {
+  // Pear shape: the tee's waist (39.5″) is narrower than the hips (42″), so the hem hugs the hips.
+  const b = bodySpec({ heightCm: 165, chestIn: 36, waistIn: 30, hipIn: 42 });
+  const g = garmentSpec({
+    family: 'tee', size: 'S', length: 27.5, sleeve: 8, chest: 38, waist: 39.5,
+    areas: [
+      { area: 'Chest', garment: 38, ease: 2, verdict: 'regular' },
+      { area: 'Waist', garment: 39.5, ease: 9.5, verdict: 'loose' }
+    ]
+  }, b);
+  // From the hips down the body is wider than the tee's 39.5″, so the shell sits at body + 0.3″.
+  const hugging = g.torso.filter(s => s.y <= b.levels.hip + 1e-9);
+  assert.ok(hugging.length > 0, 'the hem reaches below the hips');
+  for (const s of hugging) assert.equal(s.clamped, true, `ring at ${s.y} hugs the body but is not marked`);
+  assert.notEqual(at(g.torso, b.levels.chest).clamped, true, 'the chest has room and is rated');
+});

@@ -15,6 +15,8 @@ export type Verdict = 'tight' | 'close' | 'regular' | 'loose' | 'roomy';
 export const VERDICT_COLOR: Record<Verdict, string> = {
   tight: '#e5192b', close: '#f59e0b', regular: '#16a34a', loose: '#3b82f6', roomy: '#1d4ed8'
 };
+/** Fit-map colour where the garment hugs the body but the size chart has no measurement for it. */
+export const UNRATED_COLOR = '#a8a29e';
 
 export interface Measurements {
   heightCm: number; chestIn: number; waistIn: number; hipIn: number;
@@ -52,7 +54,12 @@ export interface FitInput {
   waist: number;
 }
 
-export interface ShellSection extends Section { area: string; verdict: Verdict }
+export interface ShellSection extends Section {
+  area: string;
+  verdict: Verdict;
+  /** Held at body + MIN_EASE_IN by the body, not by the chart (e.g. a top's hem over wider hips). */
+  clamped?: boolean;
+}
 export type ShellLimb = (LimbPoint & { area: string; verdict: Verdict })[];
 export interface Anchor { area: string; verdict: Verdict; ease: number; x: number; y: number; z: number }
 
@@ -68,10 +75,10 @@ export interface GarmentSpec {
 const DEFAULTS: Measurements = {
   heightCm: 178, chestIn: 40, waistIn: 32, hipIn: 38, shoulderIn: 18, sleeveIn: 25, inseamIn: 31, neckIn: 15.5
 };
-/** Values outside these are taken as missing or mistyped and replaced by the defaults. */
+/** The limits a saved profile can have (backend/models/FitProfile.js); values outside are clamped. */
 const RANGE: Record<keyof Measurements, [number, number]> = {
-  heightCm: [120, 220], chestIn: [26, 70], waistIn: [20, 70], hipIn: [26, 70],
-  shoulderIn: [12, 26], sleeveIn: [15, 38], inseamIn: [20, 40], neckIn: [11, 24]
+  heightCm: [120, 230], chestIn: [25, 65], waistIn: [20, 60], hipIn: [25, 65],
+  shoulderIn: [12, 30], sleeveIn: [15, 40], inseamIn: [20, 42], neckIn: [11, 24]
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -83,7 +90,8 @@ function clean(m: Partial<Measurements>): Measurements {
   for (const key of Object.keys(DEFAULTS) as (keyof Measurements)[]) {
     const v = m[key];
     const [lo, hi] = RANGE[key];
-    if (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi) out[key] = v;
+    // Missing or not a number → the default; a number outside the profile limits → the nearest limit.
+    if (typeof v === 'number' && Number.isFinite(v)) out[key] = clamp(v, lo, hi);
   }
   return out;
 }
@@ -242,6 +250,10 @@ export function garmentSpec(fit: FitInput, body: BodySpec): GarmentSpec {
   const pick = (...names: string[]) => names.map(area).find(Boolean) ?? fit.areas[0];
   const tag = (a: ReturnType<typeof pick>) => ({ area: a?.area ?? 'base', verdict: (a?.verdict ?? 'regular') as Verdict });
   const girth = (s: Section) => ellipsePerimeter(s.rx, s.rz);
+  /** The ring's verdict, marked clamped when the body (not the chart) holds it out and the chart called it roomy enough. */
+  const rate = (s: Section, target: number, t: { area: string; verdict: Verdict }) => ({
+    ...t, clamped: target < girth(s) + MIN_EASE_IN * IN - 1e-9 && t.verdict !== 'tight' && t.verdict !== 'close'
+  });
 
   if (BOTTOMS.has(fit.family)) {
     const waistG = (area('Waist')?.garment ?? fit.waist) * IN;
@@ -253,7 +265,7 @@ export function garmentSpec(fit: FitInput, body: BodySpec): GarmentSpec {
     const torso: ShellSection[] = keys.map(s => {
       const t = clamp((s.y - L.hip) / (L.waist - L.hip), 0, 1);
       const target = s.y <= L.hip ? hipG : lerp(hipG, waistG, smooth(t));
-      return { ...grow(s, target), ...tag(s.y > lerp(L.hip, L.waist, 0.5) ? pick('Waist') : pick('Hips', 'Waist')) };
+      return { ...grow(s, target), ...rate(s, target, tag(s.y > lerp(L.hip, L.waist, 0.5) ? pick('Waist') : pick('Hips', 'Waist'))) };
     });
     const legEase = Math.max(MIN_EASE_IN * IN, hipG - hipBody) / (2 * Math.PI);
     const hips = tag(pick('Hips', 'Waist'));
@@ -298,7 +310,7 @@ export function garmentSpec(fit: FitInput, body: BodySpec): GarmentSpec {
       shell = { ...shell, rx: Math.max(shell.rx, Math.min((shoulderG * IN) / 2, shell.rx * 1.25)) };
     }
     const zone = y > lerp(L.chest, L.shoulder, 0.5) ? pick('Shoulders', 'Chest') : y >= (L.chest + L.waist) / 2 ? chestA : pick('Waist', 'Chest');
-    return { ...shell, ...tag(zone) };
+    return { ...shell, ...rate(s, target, tag(zone)) };
   });
 
   // Sleeves start at the garment's shoulder seam (further down the arm for a dropped shoulder).

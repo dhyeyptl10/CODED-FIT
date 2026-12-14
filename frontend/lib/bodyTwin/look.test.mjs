@@ -55,3 +55,11 @@ test('a studio shot cut off by the frame gives only the colour', () => {
   assert.equal(result.onModel, true);
   assert.equal(result.color, '#1e285a');
 });
+
+test("the product's declared colour wins over a sampled one", async () => {
+  const { garmentColor } = await import('./look.ts');
+  assert.equal(garmentColor('#112233', '#ffffff'), '#112233');
+  assert.equal(garmentColor('#abc', null), '#abc');
+  assert.equal(garmentColor(undefined, '#ffffff'), '#ffffff');
+  assert.equal(garmentColor('not a colour', null), '#777777');
+});

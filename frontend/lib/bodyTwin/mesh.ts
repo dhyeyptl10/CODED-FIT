@@ -167,9 +167,9 @@ export function buildBody(spec: BodySpec, skin: string): THREE.Group {
   return group;
 }
 
-/** Colours per ring from each ring's verdict, softened over neighbouring rings. */
-function ringColors(tags: { verdict: Verdict; area: string }[], colors: Record<Verdict, string>): THREE.Color[] {
-  const raw = tags.map(t => new THREE.Color(colors[t.verdict]));
+/** Colours per ring from each ring's verdict (or `unrated` where it is clamped), softened over neighbours. */
+function ringColors(tags: { verdict: Verdict; area: string; clamped?: boolean }[], colors: Record<Verdict, string>, unrated?: string): THREE.Color[] {
+  const raw = tags.map(t => new THREE.Color(t.clamped && unrated ? unrated : colors[t.verdict]));
   return raw.map((c, i) => {
     const a = raw[Math.max(0, i - 1)], b = raw[Math.min(raw.length - 1, i + 1)];
     // Keep a ring's own colour where its neighbours agree; blend only across area changes.
@@ -225,7 +225,7 @@ function planarUvs(geometry: THREE.BufferGeometry, box: { x0: number; x1: number
  * photo (if any) on the front of the body of the garment. Sleeves and legs stay plain colour:
  * a flat-lay's sleeves lie sideways, so they cannot be mapped onto hanging arms.
  */
-export function buildGarment(g: GarmentSpec, look: GarmentLook, colors: Record<Verdict, string>): THREE.Group {
+export function buildGarment(g: GarmentSpec, look: GarmentLook, colors: Record<Verdict, string>, unrated?: string): THREE.Group {
   const group = new THREE.Group();
   group.name = 'garment';
   const segments = 56;
@@ -235,7 +235,7 @@ export function buildGarment(g: GarmentSpec, look: GarmentLook, colors: Record<V
 
   if (look.mode === 'fit') {
     const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
-    paint(torsoGeometry, ringColors(g.torso, colors), segments);
+    paint(torsoGeometry, ringColors(g.torso, colors, unrated), segments);
     group.add(mesh(torsoGeometry, material, 'garment-torso'));
     limbGeometries.forEach((geometry, i) => {
       paint(geometry, ringColors(limbs[i], colors), 28);

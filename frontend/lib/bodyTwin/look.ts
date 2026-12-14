@@ -100,6 +100,14 @@ export function analysePhoto(data: Uint8ClampedArray, w: number, h: number, kind
   return { x0, y0, x1, y1, color: `#${hex(r)}${hex(g)}${hex(b)}`, onModel };
 }
 
+/** The product's declared colour when it is a valid hex, else the colour sampled from its photo. */
+export function garmentColor(declared: string | null | undefined, sampled: string | null | undefined): string {
+  const hex = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+  if (declared && hex.test(declared)) return declared;
+  if (sampled && hex.test(sampled)) return sampled;
+  return '#777777';
+}
+
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
