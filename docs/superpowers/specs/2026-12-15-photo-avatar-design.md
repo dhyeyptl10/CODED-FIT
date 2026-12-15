@@ -80,9 +80,14 @@ On `/visualizer`, in the "3D twin" tab:
   - `RMBG-2.0` (background removal): CC BY-NC → **not installed**. The cut-out comes from the photo
     scan the site already makes (MediaPipe, Apache-2.0), and the try-on output is re-cut with the
     MediaPipe segmenter already in `fit-engine` (Apache-2.0).
-  - DINOv3 (image encoder): Meta's licence, reported to allow commercial use with conditions; gated
-    on Hugging Face. The owner reads and accepts it with their own account; checked in the spike.
-  - CuMesh, FlexGEMM, o-voxel: reported MIT; confirmed from their LICENSE files in the spike.
+  - DINOv3 (image encoder): Meta's DINOv3 License has no non-commercial clause; it asks for
+    compliance with privacy law and, if the weights are passed on, a copy of the licence (we do not
+    pass them on). Gated on Hugging Face with **manual** approval, so the owner asks early, and reads
+    and accepts the terms with their own account.
+  - FlexGEMM, o-voxel: MIT (LICENSE files read, 2026-12-15).
+  - CuMesh: its own code is MIT, but it compiles in `cubvh`, which ships NVIDIA's instant-ngp licence
+    (research or evaluation only) → **not installed**. TRELLIS.2 only needs it to close small holes
+    and to bake textures; we close holes ourselves and do not bake.
   - Every part and its licence goes into `fit-engine/LICENSES.md`. A part whose licence is not
     confirmed commercial is not installed.
 - **Privacy.** The page currently promises the photo is analysed in the browser and not sent to any
@@ -119,6 +124,19 @@ they can stop the pod.
    orientation/scale of the output.
 5. Show the owner both models turning (screenshots or a short local viewer). **The owner decides
    whether the quality is good enough.** If not, stop and come back with alternatives.
+
+**Checked before renting the pod (2026-12-15, on the laptop, without the model's weights):**
+- As shipped, TRELLIS.2 cannot even be imported without nvdiffrast (`o_voxel/__init__.py` imports
+  its texture baker). With that import removed, CuMesh replaced by a stub and RMBG's class replaced,
+  the image-to-3D pipeline imports and builds with none of the excluded parts loaded, and it asks
+  for no RMBG weights. Whether it then makes a good person is still the spike's question.
+- Its sparse attention needs `flash-attn` or `xformers` (no plain PyTorch path); we use `xformers`
+  (BSD-3), which has a ready wheel for torch 2.6 / CUDA 12.4.
+- Output is Z up; the same swap TRELLIS.2 uses for GLB makes it Y up. Its colours are sRGB, while
+  glTF vertex colours are read as linear: convert on export, or the person looks washed out.
+- A stopped pod frees its GPU. If someone else rents it, the provider refuses to start the pod
+  (RunPod: HTTP 400). The website then shows "The 3D engine couldn't start. Try again later." at
+  once, not after ten minutes.
 
 The spike's scripts are throwaway. Its findings (timings, orientation, any licence surprise) are
 written into this document before the plan is finalised.

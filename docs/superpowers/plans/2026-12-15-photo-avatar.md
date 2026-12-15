@@ -20,7 +20,7 @@
 ## Global Constraints
 
 - Commits: author `dhyeyptl10`, **no** `Co-Authored-By` trailer (owner's standing rule). Never force-push.
-- Licence rule: no non-commercial component anywhere. Never install `nvdiffrast`, `nvdiffrec`, `RMBG-2.0`, or FASHN's human parser. Every new part and its licence goes into `fit-engine/LICENSES.md`; a part whose licence is not confirmed commercial is not installed.
+- Licence rule: no non-commercial component anywhere. Never install `nvdiffrast`, `nvdiffrec`, `CuMesh` (it compiles in `cubvh`, under NVIDIA's research-only instant-ngp licence), `RMBG-2.0`, or FASHN's human parser. Every new part and its licence goes into `fit-engine/LICENSES.md`; a part whose licence is not confirmed commercial is not installed.
 - Privacy: the website only ever sends the signed-in customer's **own saved cut-out** (never an uploaded image). The engine deletes a job's folder when it is fetched/deleted and at most 15 minutes after it finishes; it writes nothing else to disk. Backend model files are stored like the body photo (private folder, mode `0600`), served only to their owner.
 - Secrets (pod SSH, Hugging Face token, provider API key, engine token) are set by the owner on the pod / in `backend/.env`; never pasted into chat, never committed.
 - Engine GLB contract: Y up, feet at y = 0, facing +Z, height 1.0, centred on x/z, vertex colours (RGBA), ≤ 200,000 triangles.
@@ -76,13 +76,15 @@
 - [ ] **Step 1: Write the failing tests** in `test_avatar.py`:
   - `test_normalise_stands_the_mesh_up`: `trimesh.creation.box((0.2, 0.1, 0.5))` with vertex colours, `normalise(m, up='+z', front='+y')` → bounds y min ≈ 0 and max ≈ 1 (±1e-6), x and z centred (|centre| < 1e-6), x extent ≈ 0.4.
   - `test_normalise_decimates_and_keeps_colour`: `icosphere(subdivisions=6)` with colours, `max_faces=5000` → `len(faces) <= 5000`, `visual.vertex_colors.shape[1] == 4`.
-  - `test_glb_round_trip`: `trimesh.load(io.BytesIO(to_glb(m)), file_type='glb', force='mesh')` has the same vertex count and vertex colours.
+  - `test_glb_round_trip`: `trimesh.load(io.BytesIO(to_glb(m)), file_type='glb', force='mesh')` has the same vertex count, and its colours converted back to sRGB match within 1/255.
+  - `test_glb_colours_are_linear`: an sRGB vertex colour (0.8, 0.2, 0.1) is stored in `COLOR_0` as its linear value (±0.002), because glTF and three.js read vertex colours as linear.
+  - `test_small_holes_are_closed`: a sphere with one small and one large hole → the small one is closed, the large one stays, winding stays consistent.
   - `test_job_runs_and_reports_stages`: a fake `run` reporting `'dressing'`, `'building'` and returning `b'glb'` → after `work_once()`, `status(id) == {'status': 'ready', 'error': None}`, `model(id) == b'glb'`; stages were visible to `status` during the run (record them from inside `run`).
   - `test_failed_job_keeps_the_message`: `run` raises `ValueError('no body')` → `{'status': 'failed', 'error': 'no body'}`, `model(id) is None`.
   - `test_jobs_run_one_at_a_time_in_order`: two submits; first `work_once()` runs the first only.
   - `test_delete_and_sweep_remove_the_folder`: `delete(id)` removes `root/id`; a finished job is swept when `clock` passes `keep_seconds`; `status` then returns `None`.
 - [ ] **Step 2: Run and see them fail.** Run: `"$USERPROFILE/coded-fit-engine/venv/Scripts/python.exe" -m pytest fit-engine/tests/test_avatar.py -q`. Expected: FAIL (`ModuleNotFoundError: cfvton.avatar_jobs`), after `pip install trimesh fast-simplification httpx` into the venv.
-- [ ] **Step 3: Implement** `avatar_jobs.py` (a `threading.Lock` around the dict; ids `secrets.token_hex(16)`; `shutil.rmtree` for cleanup) and `avatar_mesh.py` (rotate `up`→+Y and `front`→+Z, translate min-y to 0 and x/z centre to 0, scale height to 1, `simplify_quadric_decimation` when over `max_faces`, export `file_type='glb'`).
+- [ ] **Step 3: Implement** `avatar_jobs.py` (a `threading.Lock` around the dict; ids `secrets.token_hex(16)`; `shutil.rmtree` for cleanup) and `avatar_mesh.py` (rotate `up`→+Y and `front`→+Z, translate min-y to 0 and x/z centre to 0, scale height to 1, `simplify_quadric_decimation` when over `max_faces`, close boundary loops up to 3% of the height with a fan, export a GLB whose `COLOR_0` is **linear**, 16 bit).
 - [ ] **Step 4: Run and see them pass.** Same command → all pass; then the whole engine suite → all pass.
 - [ ] **Step 5: Commit** `git add fit-engine/cfvton/avatar_jobs.py fit-engine/cfvton/avatar_mesh.py fit-engine/tests/test_avatar.py fit-engine/requirements.txt fit-engine/setup.ps1 fit-engine/LICENSES.md && git commit -m "feat(avatar): engine job queue and GLB normaliser"`
 
@@ -153,6 +155,7 @@
 
 - [ ] **Step 1: Write the failing tests** (in-memory `store`/`files`, fake `engine` and `pod` with call logs, a movable `clock`):
   - `needs consent`, `needs a saved photo`, `is off without an engine`, `a piece without a garment photo is refused` (`inputs.garment` → null),
+  - `a refused pod start fails at once` (`pod.start()` rejects, e.g. the GPU was rented by someone else → the job is `failed` with the pod copy on the next tick, not after the 10-minute wait),
   - `one job at a time per person`, `concurrent requests make one job` (`Promise.allSettled` of two `request`s → one fulfilled, one `busy`),
   - `three a day per person` (4th → `limit`; after `clock` + 24 h → allowed), `store-wide cap` (30 across users → `store-cap`),
   - `reuses a ready model for the same piece`,
