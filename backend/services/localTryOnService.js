@@ -83,4 +83,4 @@ async function executeTryOn({ modelImageBase64, garmentImageUrl, garmentType }) 
   };
 }
 
-module.exports = { health, executeTryOn, AREA_BY_GARMENT };
+module.exports = { health, executeTryOn, garmentDataUrl, AREA_BY_GARMENT };

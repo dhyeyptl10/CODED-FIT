@@ -3,6 +3,7 @@ const path = require('path');
 const crypto = require('crypto');
 const FitProfile = require('../models/FitProfile');
 const { bodyDir } = require('../middleware/upload');
+const { removeFor: removeAvatar } = require('./avatarController');
 const { AppError, ah, num, str, bool } = require('../utils/http');
 
 const CONSENT_VERSION = 'body-photo-v1';
@@ -294,8 +295,9 @@ exports.deleteBodyScan = ah(async (req, res) => {
   res.json({ success: true, message: 'Your photo and its analysis are deleted.', fitProfile: profile });
 });
 
-/** Deletes the whole body profile, photos included. */
+/** Deletes the whole body profile, photos and the 3D body included. */
 exports.deleteFitProfile = ah(async (req, res) => {
+  await removeAvatar(req.user._id);
   const profile = await withFiles(FitProfile.findOne({ userId: req.user._id }));
   if (profile) {
     await removeFiles(profile.photo && profile.photo.file, profile.photo && profile.photo.cutoutFile);
