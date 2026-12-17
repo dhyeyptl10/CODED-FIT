@@ -3,6 +3,7 @@
  * Every price, total and stock figure shown in the store comes from these calls.
  */
 import type { Product } from '@coded-fit/shared';
+import type { GarmentDesign } from '@/lib/designer/parts';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api';
 export const TOKEN_KEY = 'coded_token';
@@ -50,12 +51,22 @@ async function upload<T>(endpoint: string, form: FormData): Promise<T> {
   return data as T;
 }
 
-/** Fetches a private image with the token and returns a blob: URL (revoke it when done). */
-async function privateImage(endpoint: string): Promise<string> {
+/** Fetches a private file with the token. */
+async function privateFile(endpoint: string, what: string): Promise<Response> {
   const token = localStorage.getItem(TOKEN_KEY);
-  const res = await fetch(`${API_BASE}${endpoint}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: 'no-store' });
-  if (!res.ok) throw new ApiError('Your photo could not be loaded.', res.status, null);
-  return URL.createObjectURL(await res.blob());
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${endpoint}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: 'no-store' });
+  } catch {
+    throw new ApiError('We couldn’t reach the store. Check your connection and try again.', 0, null);
+  }
+  if (!res.ok) throw new ApiError(`${what} could not be loaded.`, res.status, null);
+  return res;
+}
+
+/** A private image as a blob: URL (revoke it when done). */
+async function privateImage(endpoint: string): Promise<string> {
+  return URL.createObjectURL(await (await privateFile(endpoint, 'Your photo')).blob());
 }
 const send = <T>(method: string, url: string, body?: unknown) =>
   request<T>(url, { method, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -114,9 +125,46 @@ export type StoreProduct = Product & {
   fit: string;
   /** Describes the main photo for screen readers. */
   imageAlt: string;
+  /** Set on the studio's plain garments (tee, hoodie…), which are bases for custom work. */
+  studioType?: string;
   /** Every collection the piece belongs to (category slugs). */
   categories: string[];
 };
+
+/** One piece in the wardrobe of "My 3D". `photo` is its picture on your photo, `files` its 3D. */
+export interface AvatarPiece {
+  key: string;
+  kind: 'top' | 'bottom' | 'shoes' | 'cap';
+  title: string;
+  image: string;
+  productId: string;
+  slug: string;
+  state: 'waiting' | 'working' | 'done' | 'failed';
+  say: string;
+  step: string;
+  minutes: number | null;
+  photo: string | null;
+  files: Record<string, string>;
+  /** A product of the store, not your own picture. */
+  store: boolean;
+  /** Made ready on the side; nobody waits for it. */
+  later: boolean;
+}
+export interface MyAvatar {
+  state: 'waiting' | 'working' | 'done' | 'failed' | 'offline';
+  say: string;
+  step: string;
+  minutes: number | null;
+  hasPhoto: boolean;
+  files: Record<string, string>;
+  /** The numbers of the day the photo was taken; the sliders move away from them. */
+  photoHeightCm: number;
+  photoWeightKg: number;
+  heightCm: number;
+  weightKg: number;
+  wearing: Record<'top' | 'bottom' | 'shoes' | 'cap', string>;
+  pieces: AvatarPiece[];
+}
 
 export type BodyShape = 'athletic' | 'hourglass' | 'rectangle' | 'pear' | 'inverted_triangle' | 'plus';
 export type Landmark = [number, number, number, number];
@@ -164,6 +212,8 @@ export interface OutfitBrief {
   monogram?: string;
   options?: { collar?: string; cuff?: string; button?: string; pocket?: string };
   printLayers: { id: string; kind: string; side: string; text: string; image?: string }[];
+  /** A garment designed from scratch, without its pictures. */
+  garment?: GarmentDesign;
 }
 
 export interface CartLine {
@@ -178,7 +228,7 @@ export interface CartLine {
   lineTotal: number;
   available: number;
   issue?: string | null;
-  custom?: { outfitId?: string; title?: string; fabricName?: string; fit?: string; monogram?: string; previewImage?: string } | null;
+  custom?: { outfitId?: string; title?: string; fabricName?: string; fit?: string; monogram?: string; previewImage?: string; garment?: GarmentDesign } | null;
   outfit?: OutfitBrief | null;
 }
 
@@ -294,6 +344,7 @@ export function toStoreProduct(p: ApiProduct): StoreProduct {
     badge: p.badge || undefined,
     ratings: p.ratings,
     customizable: !!p.customizable,
+    studioType: p.studioType,
     care: p.care,
     tags: p.tags || [],
     fit: p.fit || '',
@@ -333,7 +384,11 @@ export const api = {
   // Catalogue
   getProducts: async (params: Record<string, string | number> = {}) => {
     const qs = new URLSearchParams({ limit: '60', ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])) }).toString();
-    const data = await get<{ items: ApiProduct[]; total: number }>(`/products?${qs}`);
+    const data = await get<{ items: ApiProduct[]; total: number; pages: number }>(`/products?${qs}`);
+    // The server gives one page at a time; ask on until there are as many as wanted.
+    for (let page = 2; !params.page && page <= data.pages && data.items.length < Number(params.limit ?? 60); page++) {
+      data.items.push(...(await get<{ items: ApiProduct[] }>(`/products?${qs}&page=${page}`)).items);
+    }
     return { products: data.items.map(toStoreProduct), total: data.total };
   },
   getProduct: async (idOrSlug: string) => {
@@ -400,6 +455,30 @@ export const api = {
   deleteBodyScan: () => send<{ fitProfile: BodyProfile }>('DELETE', '/fit-profile/body-scan'),
   bodyImage: (kind: 'photo' | 'cutout') => privateImage(`/fit-profile/body-scan/${kind}`),
 
+  // My 3D: your own body and its wardrobe
+  getAvatar: () => get<{ avatar: MyAvatar | null }>('/avatar'),
+  createAvatar: (body: { heightCm: number; weightKg: number }) => {
+    const form = new FormData();
+    form.append('consent', 'true');
+    form.append('heightCm', String(body.heightCm));
+    form.append('weightKg', String(body.weightKg));
+    return upload<{ avatar: MyAvatar }>('/avatar', form);
+  },
+  updateAvatar: (body: Partial<Pick<MyAvatar, 'heightCm' | 'weightKg' | 'wearing'>>) => send<{ success: boolean }>('PATCH', '/avatar', body),
+  deleteAvatar: () => send<{ message: string }>('DELETE', '/avatar'),
+  addAvatarPiece: (piece: { productId: string } | { file: File; kind: string; title?: string }) => {
+    const form = new FormData();
+    if ('file' in piece) {
+      form.append('kind', piece.kind);
+      if (piece.title) form.append('title', piece.title);
+      form.append('garment', piece.file);
+    } else form.append('productId', piece.productId);
+    return upload<{ key: string; avatar: MyAvatar }>('/avatar/pieces', form);
+  },
+  removeAvatarPiece: (key: string) => send<{ avatar: MyAvatar }>('DELETE', `/avatar/pieces/${key}`),
+  avatarFile: async (name: string) => (await privateFile(`/avatar/files/${name}`, 'A part of your 3D body')).arrayBuffer(),
+  avatarPicture: (name: string) => privateImage(`/avatar/files/${name}`),
+
   // Photo try-on
   createTryOnTask: (productId: string, modelImageBase64: string) =>
     send<{ taskId?: string; status?: string; resultImageUrl?: string; message?: string }>('POST', '/try-on', { productId, modelImageBase64 }),
@@ -419,6 +498,8 @@ export const api = {
     order: (id: string) => get<{ order: ApiOrder }>(`/admin/orders/${id}`),
     setOrderStatus: (id: string, body: { status: string; note?: string; tracking?: { carrier?: string; number?: string; url?: string } }) =>
       send<{ order: ApiOrder }>('PATCH', `/admin/orders/${id}/status`, body),
+    /** One custom design with its artwork in full, for the workshop. */
+    design: (id: string) => get<{ outfit: any }>(`/admin/designs/${id}`),
     cancelOrder: (id: string, reason: string) => send<{ order: ApiOrder }>('POST', `/admin/orders/${id}/cancel`, { reason }),
     products: (q = '') => get<{ items: ApiProduct[]; total: number }>(`/admin/products?limit=200${q}`),
     updateProduct: (id: string, body: Record<string, unknown>) => send<{ product: ApiProduct }>('PUT', `/admin/products/${id}`, body),
