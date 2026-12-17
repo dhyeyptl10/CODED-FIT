@@ -4,6 +4,7 @@ const Fabric = require('../models/Fabric');
 const Review = require('../models/Review');
 const Order = require('../models/Order');
 const { productJSON } = require('../services/serialize');
+const { TAILORABLE } = require('../services/madeToMeasure');
 const { AppError, ah, escapeRegex, isId, str, num, bool, paging } = require('../utils/http');
 
 const SORTS = {
@@ -43,9 +44,9 @@ exports.listProducts = ah(async (req, res) => {
     if (Number.isFinite(max)) filter.price.$lte = max;
   }
   if (bool(q.featured)) filter.featured = true;
-  if (bool(q.customizable)) filter.customizable = true;
   // Design-studio blanks are bases for custom work, not shop listings.
-  if (!bool(q.customizable)) filter.studioType = { $exists: false };
+  if (bool(q.customizable)) filter.$and = [TAILORABLE];
+  else filter.studioType = { $exists: false };
 
   const sort = SORTS[q.sort] || SORTS.featured;
   const [items, total] = await Promise.all([
