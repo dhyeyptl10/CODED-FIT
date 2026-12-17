@@ -183,7 +183,8 @@ function MakingNotes({ item }: { item: ApiOrder['items'][number] }) {
   ];
   const g = reopen(c.garment);
   if (g) {
-    facts.splice(4, 4, ['Garment', `${g.parts.cut === 'women' ? 'Women' : 'Men'}, ${g.parts.kind}`], ['Shape', inWords(g.parts)],
+    // The garment's own parts say the fit, collar, cuffs, buttons and pockets: they replace the order's plain words.
+    facts.splice(3, 5, ['Garment', `${g.parts.cut === 'women' ? 'Women' : 'Men'}, ${g.parts.kind}`], ['Shape', inWords(g.parts)],
       ...(Object.keys(OPTIONS[g.parts.kind]) as (keyof typeof g.parts)[]).map((k): [string, string] => [PART_NAMES[k], choices(g.parts, k).find(o => o.id === g.parts[k])?.name || '']),
       ['Colours', [g.look.main, g.look.sleeves, g.look.trim, g.look.detail].filter((v, i, all) => all.indexOf(v) === i).join(', ')],
       ['Pattern', g.look.pattern === 'plain' ? '' : `${PATTERNS.find(p => p.id === g.look.pattern)?.name || g.look.pattern}, with ${g.look.second}`],
@@ -193,7 +194,7 @@ function MakingNotes({ item }: { item: ApiOrder['items'][number] }) {
     <details className="mt-2 text-sm">
       <summary className="cursor-pointer font-semibold">To make: {c.title || item.name}</summary>
       <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-4">
-        {facts.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt className="text-xs text-gray-500">{k}</dt><dd>{v.replace(/-/g, ' ')}</dd></div>)}
+        {facts.filter(([, v]) => v).map(([k, v], i) => <div key={`${k}-${i}`}><dt className="text-xs text-gray-500">{k}</dt><dd>{v.replace(/-/g, ' ')}</dd></div>)}
       </dl>
       {c.outfitId && <Artwork id={String(c.outfitId)} />}
     </details>
