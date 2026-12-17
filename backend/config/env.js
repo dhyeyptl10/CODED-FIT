@@ -56,6 +56,6 @@ module.exports = {
     shippingFee: 99,
     codLimit: 10000,
     paymentWindowMinutes: 30,
-    returnWindowDays: 7
+    returnWindowDays: 15
   }
 };

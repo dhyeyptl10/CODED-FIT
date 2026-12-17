@@ -276,7 +276,7 @@ export default function CheckoutPage() {
           {pendingOrder && <Link href={`/account/orders/${pendingOrder._id}`} className="block text-center cf-link">Pay later from my orders</Link>}
 
           <p className="flex items-center justify-center gap-2 text-xs text-gray-500">
-            <ShieldCheck size={14} className="text-emerald-600" /> Easy returns within 7 days of delivery
+            <ShieldCheck size={14} className="text-emerald-600" /> Easy returns within 15 days of delivery
           </p>
           <p className="flex items-center justify-center gap-2 text-xs text-gray-500 -mt-3">
             <MapPin size={13} /> Delivering across India

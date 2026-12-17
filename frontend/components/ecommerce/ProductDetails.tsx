@@ -150,7 +150,7 @@ export function ProductDetails({ product, styles, reviews, photo }: {
       </details>
       <details className="info-row">
         <summary>Delivery &amp; returns</summary>
-        <p>Free standard delivery on orders over ₹1,999. Cash on delivery or online payment. Return ready-made pieces within 7 days of delivery.</p>
+        <p>Free standard delivery on orders over ₹1,999. Cash on delivery or online payment. Return ready-made pieces within 15 days of delivery.</p>
       </details>
       <details className="info-row" id="reviews">
         <summary>Reviews ({rating?.count || reviews.length})</summary>

@@ -130,7 +130,7 @@ function OrdersTab() {
         </div>
       )}
       <div className="space-y-4">{orders?.map(o => <OrderCard key={o._id} order={o} />)}</div>
-      {orders && orders.length > 0 && <p className="text-xs text-gray-500 mt-4">To return a delivered piece, open the order. Returns are open for 7 days after delivery.</p>}
+      {orders && orders.length > 0 && <p className="text-xs text-gray-500 mt-4">To return a delivered piece, open the order. Returns are open for 15 days after delivery.</p>}
     </section>
   );
 }

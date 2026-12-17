@@ -161,7 +161,7 @@ class OllamaService {
       };
     }
     if (lower.includes('return') || lower.includes('refund') || lower.includes('exchange')) {
-      return { response: 'Ready-made pieces can be returned within 7 days of delivery from My account → Orders. Pieces made for you can’t be returned. Refunds go back to the original payment method once the return is received.', toolsUsed: [] };
+      return { response: 'Ready-made pieces can be returned within 15 days of delivery from My account → Orders. Pieces made for you can’t be returned. Refunds go back to the original payment method once the return is received.', toolsUsed: [] };
     }
     if (lower.includes('delivery') || lower.includes('shipping') || lower.includes('cod') || lower.includes('cash')) {
       return { response: 'Delivery is free on orders over ₹1,999; otherwise it’s ₹99. Cash on delivery is available for orders up to ₹10,000.', toolsUsed: [] };

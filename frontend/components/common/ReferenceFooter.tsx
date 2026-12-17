@@ -13,7 +13,7 @@ const GROUPS: { title: string; links: [string, string][] }[] = [
 
 const PROMISES: [typeof Truck, string][] = [
   [Truck, 'Free delivery over ₹1,999'],
-  [RotateCcw, '7-day returns on ready-made pieces'],
+  [RotateCcw, '15-day returns on ready-made pieces'],
   [Scissors, 'Design or tailor your own'],
   [Ruler, 'Sizes from your measurements']
 ];

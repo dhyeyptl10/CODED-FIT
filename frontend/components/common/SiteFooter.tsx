@@ -14,11 +14,11 @@ const FAQ: [string, string][] = [
   ['How do I find my size?', 'Each product has a size guide with chest measurements. For a personal recommendation, save your measurements once and open My fit, then Find my size.'],
   ['Do you have a discount code?', 'Use CODED10 at checkout for 10% off your order.'],
   ['How much is delivery?', 'Standard delivery is free on orders over ₹1,999. Below that, a flat delivery fee is shown in your bag before you pay.'],
-  ['Can I return something?', 'Ready-made pieces can be returned within 7 days of delivery from your orders page. Custom and made-to-measure pieces are made for you and can’t be returned.']
+  ['Can I return something?', 'Ready-made pieces can be returned within 15 days of delivery from your orders page. Custom and made-to-measure pieces are made for you and can’t be returned.']
 ];
 const PROMISES: [typeof Truck, string][] = [
   [Truck, 'Free delivery over ₹1,999'],
-  [RotateCcw, '7-day returns on ready-made pieces'],
+  [RotateCcw, '15-day returns on ready-made pieces'],
   [Scissors, 'Design or tailor your own'],
   [Ruler, 'Sizes from your measurements']
 ];
