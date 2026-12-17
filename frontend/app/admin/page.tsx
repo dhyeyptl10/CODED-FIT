@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { RefreshCw } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { api, errorMessage, type ApiOrder } from '@/services/api';
+import { measureLabel } from '@/lib/tailoring';
+import { OPTIONS, PART_NAMES, PATTERNS, choices, inWords, reopen } from '@/lib/designer/parts';
+import { drawingUrl } from '@/lib/designer/picture';
 import { RETURN_LABEL, STATUS_LABEL, STATUS_TONE, inr, shortDate } from '@/components/orders/orderStatus';
 
 const NEXT: Record<string, string[]> = { confirmed: ['processing'], processing: ['shipped'], shipped: ['out_for_delivery', 'delivered'], out_for_delivery: ['delivered'] };
@@ -143,6 +146,7 @@ function AdminOrderRow({ order, onSaved }: { order: ApiOrder; onSaved: () => voi
             {customer ? `${customer.name} · ${customer.email}` : order.shippingAddress.fullName} · {order.items.reduce((n, i) => n + i.qty, 0)} items · {inr(order.totals.total)} · {order.payment.method === 'cod' ? 'COD' : 'Online'} ({order.payment.status})
           </p>
           <p className="text-xs text-gray-500">{order.items.map(i => `${i.name} (${i.size}) ×${i.qty}`).join(', ')}</p>
+          {order.items.filter(i => i.kind === 'custom' && i.custom).map(i => <MakingNotes key={i._id} item={i} />)}
         </div>
         <span className="cf-status" data-tone={STATUS_TONE[order.status]}>{STATUS_LABEL[order.status] || order.status}</span>
       </div>
@@ -163,6 +167,66 @@ function AdminOrderRow({ order, onSaved }: { order: ApiOrder; onSaved: () => voi
         </div>
       )}
       {error && <p className="cf-error">{error}</p>}
+    </div>
+  );
+}
+
+/** What the workshop needs for one made-to-order piece. */
+function MakingNotes({ item }: { item: ApiOrder['items'][number] }) {
+  const c = item.custom;
+  const o = c.options || {};
+  const facts: [string, string][] = [
+    ['Size', item.size], ['Colour', item.color || ''], ['Fabric', c.fabricName || ''], ['Fit', c.fit || ''],
+    ['Collar', o.collar || ''], ['Cuff', o.cuff || ''], ['Buttons', o.button || ''], ['Pocket', o.pocket === 'none' ? '' : o.pocket || ''],
+    ['Monogram', c.monogram || ''], ['Notes', c.notes || ''],
+    ...Object.entries((c.measurements || {}) as Record<string, number>).map(([k, v]): [string, string] => [measureLabel(k), String(v)])
+  ];
+  const g = reopen(c.garment);
+  if (g) {
+    facts.splice(4, 4, ['Garment', `${g.parts.cut === 'women' ? 'Women' : 'Men'}, ${g.parts.kind}`], ['Shape', inWords(g.parts)],
+      ...(Object.keys(OPTIONS[g.parts.kind]) as (keyof typeof g.parts)[]).map((k): [string, string] => [PART_NAMES[k], choices(g.parts, k).find(o => o.id === g.parts[k])?.name || '']),
+      ['Colours', [g.look.main, g.look.sleeves, g.look.trim, g.look.detail].filter((v, i, all) => all.indexOf(v) === i).join(', ')],
+      ['Pattern', g.look.pattern === 'plain' ? '' : `${PATTERNS.find(p => p.id === g.look.pattern)?.name || g.look.pattern}, with ${g.look.second}`],
+      ...g.layers.map((l, i): [string, string] => [`Print ${i + 1}`, `${l.side}: ${l.kind === 'text' ? `“${l.text}” in ${l.color}` : 'picture'}, at ${Math.round(l.x)}% across, ${Math.round(l.y)}% down`]));
+  }
+  return (
+    <details className="mt-2 text-sm">
+      <summary className="cursor-pointer font-semibold">To make: {c.title || item.name}</summary>
+      <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-4">
+        {facts.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt className="text-xs text-gray-500">{k}</dt><dd>{v.replace(/-/g, ' ')}</dd></div>)}
+      </dl>
+      {c.outfitId && <Artwork id={String(c.outfitId)} />}
+    </details>
+  );
+}
+
+/** The customer's design drawn large, with their own pictures, front and back: what the workshop cuts and prints from. */
+function Artwork({ id }: { id: string }) {
+  const [state, setState] = useState<{ urls: [string, string][]; error: string } | null>(null);
+  const load = async () => {
+    setState({ urls: [], error: '' });
+    try {
+      const { outfit } = await api.admin.design(id);
+      const g = outfit.source === 'design' && reopen({ ...outfit.garment, name: outfit.title });
+      const urls: [string, string][] = g ? (['front', 'back'] as const).map(side => [side, drawingUrl(g, { side })]) : (outfit.print?.layers || []).filter((l: { image?: string }) => l.image).map((l: { side: string; image: string }) => [`${l.side}, artwork`, l.image]);
+      setState({ urls, error: urls.length ? '' : 'This piece has no pictures.' });
+    } catch (e) {
+      setState({ urls: [], error: errorMessage(e) });
+    }
+  };
+  if (!state) return <button type="button" onClick={load} className="cf-link mt-3">Show the design and artwork</button>;
+  return (
+    <div className="mt-3">
+      {state.error && <p className="text-gray-600">{state.error}</p>}
+      <div className="flex flex-wrap gap-4">
+        {state.urls.map(([label, url]) => (
+          <a key={label} href={url} download={`${id}-${label.replace(/\W+/g, '-')}.${url.startsWith('data:image/svg') ? 'svg' : 'png'}`} className="block w-48 text-xs text-gray-600 hover:text-gray-900">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={url} alt={label} className="aspect-[4/5] w-full border border-border-light bg-gray-50 object-contain" />
+            <span className="mt-1 block capitalize">{label} · download</span>
+          </a>
+        ))}
+      </div>
     </div>
   );
 }
