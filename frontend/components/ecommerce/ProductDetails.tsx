@@ -3,7 +3,7 @@
 import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Camera, Ruler, Sparkles, Star } from 'lucide-react';
+import { Camera, PersonStanding, Ruler, Sparkles, Star } from 'lucide-react';
 import { useCartStore } from '@/store/cartStore';
 import { useAuthStore } from '@/store/authStore';
 import { useFitStore } from '@/store/fitStore';
@@ -111,7 +111,7 @@ export function ProductDetails({ product, styles, reviews, photo }: {
         {guide.length > 0 && (
           <details className="size-guide">
             <summary>Size guide</summary>
-            <p>Body chest measurements in centimetres. Measure around the fullest part of your chest, or <Link href="/visualizer">find your size from a photo</Link>.</p>
+            <p>Body chest measurements in centimetres. Measure around the fullest part of your chest, or <Link href="/fit?tab=size">find your size from a photo</Link>.</p>
             <table aria-label="Chest measurements in centimetres">
               <thead><tr>{guide.map(([s]) => <th key={s}>{s}</th>)}</tr></thead>
               <tbody><tr>{guide.map(([s, cm]) => <td key={s}>{cm}</td>)}</tr></tbody>
@@ -138,8 +138,9 @@ export function ProductDetails({ product, styles, reviews, photo }: {
       {error && <p role="alert" className="cf-error">{error}</p>}
 
       <div className="pdp-tools">
+        <Link href={`/fit?wear=${product.id}`}><PersonStanding size={15} /> See it on you in 3D</Link>
         <Link href={`/try-on?productId=${product.id}`}><Camera size={15} /> Try it on with a photo</Link>
-        <Link href="/visualizer"><Ruler size={15} /> Find my size</Link>
+        <Link href="/fit?tab=size"><Ruler size={15} /> Find my size</Link>
         {product.customizable && <Link href={`/bespoke?productId=${product.id}`}><Sparkles size={15} /> Customise this piece</Link>}
       </div>
 

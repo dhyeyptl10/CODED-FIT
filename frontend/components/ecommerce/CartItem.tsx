@@ -5,9 +5,10 @@ import Link from 'next/link';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import { useCartStore, type BagItem } from '@/store/cartStore';
 import { errorMessage } from '@/services/api';
+import { inWords } from '@/lib/designer/parts';
 
 const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
-const SOURCE_LABEL: Record<string, string> = { 'print-studio': 'Custom print', tailoring: 'Made to measure', 'design-studio': 'Custom design', bespoke: 'Made to measure' };
+const SOURCE_LABEL: Record<string, string> = { 'print-studio': 'Custom print', design: 'Your own design', tailoring: 'Made to measure', 'design-studio': 'Custom design', bespoke: 'Made to measure' };
 
 export const CartItem: React.FC<{ item: BagItem }> = ({ item }) => {
   const { updateQty, removeItem, closeDrawer } = useCartStore();
@@ -31,6 +32,7 @@ export const CartItem: React.FC<{ item: BagItem }> = ({ item }) => {
   const maxQty = Math.min(10, item.available || 10);
   const details = outfit
     ? [
+        outfit.garment && inWords(outfit.garment.parts),
         outfit.fabricName,
         outfit.fit && `${outfit.fit} fit`,
         outfit.options?.collar && `${outfit.options.collar} collar`,
