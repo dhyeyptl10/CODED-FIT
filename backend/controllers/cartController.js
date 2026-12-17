@@ -3,6 +3,7 @@ const Cart = require('../models/Cart');
 const Product = require('../models/Product');
 const Fabric = require('../models/Fabric');
 const CustomOutfit = require('../models/CustomOutfit');
+const { forOrder } = require('../services/garmentDesign');
 const { buildCart, MAX_QTY } = require('../services/pricing');
 const { AppError, ah, isId, str, num } = require('../utils/http');
 
@@ -81,7 +82,7 @@ exports.addCustom = ah(async (req, res) => {
   const custom = {};
   if (c.outfitId) {
     if (!isId(c.outfitId)) throw new AppError(404, 'That saved design could not be found.');
-    const outfit = await CustomOutfit.findOne({ _id: c.outfitId, user: req.user._id }).lean();
+    const outfit = await CustomOutfit.findOne({ _id: c.outfitId, user: req.user._id, hidden: { $ne: true } }).lean();
     if (!outfit) throw new AppError(404, 'That saved design could not be found.');
     if (String(outfit.baseProduct) !== String(p._id)) throw new AppError(400, 'That design belongs to a different piece.');
     Object.assign(custom, {
@@ -93,6 +94,10 @@ exports.addCustom = ah(async (req, res) => {
       monogram: outfit.monogram,
       notes: outfit.notes,
       measurements: outfit.measurements,
+      garmentType: outfit.garmentType,
+      colorHex: outfit.colorHex,
+      options: outfit.options,
+      garment: forOrder(outfit.garment),
       previewImage: outfit.previewImage
     });
   } else {
