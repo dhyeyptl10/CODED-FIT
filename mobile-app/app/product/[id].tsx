@@ -238,7 +238,7 @@ export default function ProductScreen() {
         {product.fabric ? <Spec label="Fabric" value={product.fabric} /> : null}
         {product.care ? <Spec label="Care" value={product.care} /> : null}
         <Spec label="Delivery" value="Ships in 1–2 days. Free over ₹1,999." />
-        <Spec label="Returns" value="7-day returns on ready-to-wear." />
+        <Spec label="Returns" value="15-day returns on ready-to-wear." />
       </View>
 
       <Divider />

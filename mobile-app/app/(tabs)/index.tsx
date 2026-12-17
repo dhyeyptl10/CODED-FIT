@@ -144,7 +144,7 @@ export default function HomeScreen() {
 
           <View style={s.promise}>
             <Assurance icon="truck" title="Free shipping" body="On orders over ₹1,999 across India." />
-            <Assurance icon="rotate-ccw" title="7-day returns" body="On ready-to-wear pieces in original condition." />
+            <Assurance icon="rotate-ccw" title="15-day returns" body="On ready-to-wear pieces in original condition." />
             <Assurance icon="lock" title="Secure payments" body="UPI, cards and netbanking through Razorpay." />
           </View>
         </View>

@@ -15,7 +15,7 @@ const SECTIONS = [
   },
   {
     title: 'Returns',
-    body: 'Request a return from the order page within 7 days of delivery. Items must be unworn with tags attached. Made-to-measure and customised pieces cannot be returned unless they arrive damaged or differ from your saved measurements.',
+    body: 'Request a return from the order page within 15 days of delivery. Items must be unworn with tags attached. Made-to-measure and customised pieces cannot be returned unless they arrive damaged or differ from your saved measurements.',
   },
   {
     title: 'Refunds',
