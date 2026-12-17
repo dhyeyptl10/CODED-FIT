@@ -2,19 +2,16 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Camera, Loader2, Pencil, Ruler, ShieldCheck, Trash2, UserRound } from 'lucide-react';
+import { Camera, Loader2, Pencil, ShieldCheck, Trash2, UserRound } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { syncFitStore } from '@/lib/fitProfile';
-import { api, errorMessage, type BodyProfile, type StoreProduct } from '@/services/api';
-import { BodyFigure, type GarmentOverlay } from '@/components/visualizer/BodyFigure';
-import { FitPreview } from '@/components/visualizer/FitPreview';
+import { api, errorMessage, type BodyProfile } from '@/services/api';
 import { ScanFlow } from '@/components/visualizer/ScanFlow';
 
-const STAGE_HEIGHT = 'h-[60vh] lg:h-[min(78vh,680px)]';
-// three.js only runs in the browser, and only once someone opens the 3D tab.
-const BodyTwin3D = dynamic(() => import('@/components/visualizer/BodyTwin3D'), {
+// three.js only runs in the browser.
+const My3D = dynamic(() => import('@/components/visualizer/My3D'), {
   ssr: false,
-  loading: () => <div className={`cf-body-stage grid ${STAGE_HEIGHT} place-items-center rounded text-white/60`}><Loader2 className="animate-spin" /></div>
+  loading: () => <div className={`grid h-[64vh] place-items-center bg-gray-100 text-gray-500`}><Loader2 className="animate-spin" /></div>
 });
 import { MeasurementsForm, checkMeasures, FIELDS, SHAPES, type Measures } from '@/components/visualizer/MeasurementsForm';
 
@@ -39,11 +36,6 @@ export default function VisualizerPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [mode, setMode] = useState<Mode>('view');
-  const [cutoutUrl, setCutoutUrl] = useState('');
-  const [imageError, setImageError] = useState('');
-  const [overlay, setOverlay] = useState<GarmentOverlay | null>(null);
-  const [stagePick, setStagePick] = useState<'outline' | '3d' | null>(null);
-  const [selection, setSelection] = useState<{ product: StoreProduct; size: string } | null>(null);
   const [notice, setNotice] = useState('');
 
   const load = useCallback(async () => {
@@ -71,30 +63,7 @@ export default function VisualizerPage() {
     }
   }, [ready, isAuthenticated, load]);
 
-  // The cut-out is private: fetched with the sign-in token into a blob URL.
   const hasPhoto = !!profile?.photo?.hasPhoto;
-  const photoStamp = profile?.photo?.uploadedAt;
-  useEffect(() => {
-    if (!hasPhoto) {
-      setCutoutUrl('');
-      return;
-    }
-    let url = '';
-    let live = true;
-    setImageError('');
-    api
-      .bodyImage('cutout')
-      .then(u => {
-        url = u;
-        if (live) setCutoutUrl(u);
-        else URL.revokeObjectURL(u);
-      })
-      .catch(e => live && setImageError(errorMessage(e)));
-    return () => {
-      live = false;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [hasPhoto, photoStamp]);
 
   const saved = (p: BodyProfile, message: string) => {
     setProfile(p);
@@ -103,11 +72,6 @@ export default function VisualizerPage() {
     setNotice(message);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-
-  const onOverlay = useCallback((o: GarmentOverlay | null) => setOverlay(o), []);
-  const onSelection = useCallback((s: { product: StoreProduct; size: string } | null) => setSelection(s), []);
-  // Without a photo the outline has nothing to draw on, so the 3D twin comes first.
-  const stage = stagePick ?? (hasPhoto ? 'outline' : '3d');
 
   if (!ready || (isAuthenticated && loading)) {
     return (
@@ -128,10 +92,10 @@ export default function VisualizerPage() {
             <div className="cf-pose-guide" aria-hidden="true" />
           </div>
           <div>
-            <p className="text-sm font-semibold text-[#e5192b]">Body profile</p>
-            <h1 className="mt-2 font-headline text-5xl font-black uppercase leading-[0.95] tracking-tight sm:text-6xl">See clothes on your own outline</h1>
+            <p className="text-sm font-semibold text-[#e5192b]">My profile</p>
+            <h1 className="mt-2 font-headline text-5xl font-black uppercase leading-[0.95] tracking-tight sm:text-6xl">Your own body in 3D</h1>
             <p className="mt-4 max-w-md text-[15px] leading-relaxed text-gray-600">
-              Add one full-length photo and your height. A body model measures your proportions on your device, cuts out your figure, and shows how each size of a piece would sit on you.
+              Add one full-length photo, your height and your weight. In 1 to 2 hours your own body is here in 3D. Then change its clothes in My Fit, like in a game, and buy what suits you.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <button type="button" onClick={() => openLoginModal('signin')} className="cf-btn cf-btn-primary">Sign in to start</button>
@@ -159,14 +123,14 @@ export default function VisualizerPage() {
   if (mode === 'scan') {
     return (
       <Shell
-        title={profile ? 'New photo' : 'Create your body profile'}
+        title={profile ? 'New photo' : 'Create your profile'}
         lead={profile ? 'Your current photo stays until you save the new one.' : 'About a minute: a photo, your height and weight, then a check of the numbers.'}
       >
         <ScanFlow
           initial={toMeasures(profile)}
           hadConsent={!!profile?.consent?.photoProcessing}
           onCancel={profile ? () => setMode('view') : undefined}
-          onSaved={p => saved(p, 'Your body profile is saved.')}
+          onSaved={p => saved(p, 'Your profile is saved.')}
         />
         {!profile && (
           <p className="mt-10 text-sm text-gray-600">
@@ -189,10 +153,51 @@ export default function VisualizerPage() {
   /* ───────── Saved profile ───────── */
   if (!profile) return null;
   const scan = profile.scan;
-  const cut = hasPhoto && profile.photo?.cutoutWidth ? { width: profile.photo.cutoutWidth, height: profile.photo.cutoutHeight || 1 } : null;
+  const details = (
+    <>
+      <section aria-labelledby="measures-title">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="measures-title" className="font-headline text-2xl font-black uppercase tracking-tight">Measurements</h2>
+          <span className="text-[12px] text-gray-500">{profile.source === 'photo_scan' ? 'From your photo, checked by you' : 'Entered by you'}</span>
+        </div>
+        <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded border border-gray-200 bg-gray-200 sm:grid-cols-4">
+          {FIELDS.map(f => (
+            <div key={f.key} className="bg-white p-3">
+              <dt className="text-[11px] uppercase tracking-wider text-gray-500">{f.label}</dt>
+              <dd className="mt-1 font-headline text-2xl font-bold tabular-nums">
+                {profile[f.key]}
+                <span className="ml-0.5 text-sm font-normal text-gray-500">{f.unit === 'in' ? '″' : ` ${f.unit}`}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-3 text-[13px] text-gray-600">
+          Shape: {SHAPES.find(s => s.id === profile.bodyShape)?.label ?? profile.bodyShape} · Preferred fit: <span className="capitalize">{profile.preferredFit}</span>
+          {profile.bmi ? ` · BMI ${profile.bmi}` : ''}
+        </p>
+        {scan && (
+          <p className="mt-2 text-[12px] leading-relaxed text-gray-500">
+            Photo quality {scan.quality.score}/100. Measurements from a photo are estimates, not medical or guaranteed figures.
+          </p>
+        )}
+      </section>
+
+      <PrivacyPanel
+        profile={profile}
+        onChanged={p => {
+          if (p) saved(p, 'Your photo and its analysis are deleted.');
+          else {
+            setProfile(null);
+            setMode('scan');
+            setNotice('');
+          }
+        }}
+      />
+    </>
+  );
   return (
     <Shell
-      title="Your body profile"
+      title="Your 3D body"
       lead={`Updated ${new Date(profile.updatedAt || Date.now()).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}. Suggested size ${profile.recommendedSize}.`}
       actions={
         <div className="flex flex-wrap gap-2">
@@ -203,85 +208,7 @@ export default function VisualizerPage() {
     >
       {notice && <p role="status" className="cf-success cf-fade mb-6">{notice}</p>}
 
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div className="lg:sticky lg:top-24 lg:self-start">
-          <div role="tablist" aria-label="How to see the fit" className="mb-3 grid grid-cols-2 gap-2">
-            {([['outline', 'Photo outline'], ['3d', '3D twin']] as const).map(([key, label]) => (
-              <button key={key} type="button" role="tab" aria-selected={stage === key} onClick={() => setStagePick(key)} className={`cf-option ${stage === key ? 'is-active' : ''}`}>
-                {label}
-              </button>
-            ))}
-          </div>
-          {stage === '3d' ? (
-            <BodyTwin3D profile={profile} product={selection?.product ?? null} size={selection?.size ?? ''} />
-          ) : cut && cutoutUrl ? (
-            <BodyFigure
-              src={cutoutUrl}
-              width={cut.width}
-              height={cut.height}
-              landmarks={scan?.landmarks}
-              bodyTop={scan?.bodyTop}
-              bodyBottom={scan?.bodyBottom}
-              heightCm={profile.heightCm}
-              overlay={overlay}
-              className={STAGE_HEIGHT}
-            />
-          ) : hasPhoto && !imageError ? (
-            <div className={`cf-body-stage grid ${STAGE_HEIGHT} place-items-center rounded text-white/60`}><Loader2 className="animate-spin" /></div>
-          ) : (
-            <div className="cf-body-stage flex h-[50vh] lg:h-[min(60vh,560px)] flex-col items-center justify-center gap-4 rounded p-8 text-center text-white">
-              <UserRound size={40} className="text-white/40" />
-              <p className="max-w-xs text-sm text-white/80">{imageError || 'Add a full-length photo to see pieces sketched on your own outline.'}</p>
-              <button type="button" onClick={() => setMode('scan')} className="cf-btn cf-btn-primary">Add a photo</button>
-            </div>
-          )}
-          {stage === 'outline' && overlay && cut && <p className="mt-2 text-center text-[12px] text-gray-500">Fit sketch, not a photo of the garment.</p>}
-        </div>
-
-        <div className="space-y-10">
-          <FitPreview profile={profile} cutout={cut} onOverlay={onOverlay} onSelection={onSelection} />
-
-          <section aria-labelledby="measures-title">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="measures-title" className="font-headline text-2xl font-black uppercase tracking-tight">Measurements</h2>
-              <span className="text-[12px] text-gray-500">{profile.source === 'photo_scan' ? 'From your photo, checked by you' : 'Entered by you'}</span>
-            </div>
-            <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded border border-gray-200 bg-gray-200 sm:grid-cols-4">
-              {FIELDS.map(f => (
-                <div key={f.key} className="bg-white p-3">
-                  <dt className="text-[11px] uppercase tracking-wider text-gray-500">{f.label}</dt>
-                  <dd className="mt-1 font-headline text-2xl font-bold tabular-nums">
-                    {profile[f.key]}
-                    <span className="ml-0.5 text-sm font-normal text-gray-500">{f.unit === 'in' ? '″' : ` ${f.unit}`}</span>
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            <p className="mt-3 text-[13px] text-gray-600">
-              Shape: {SHAPES.find(s => s.id === profile.bodyShape)?.label ?? profile.bodyShape} · Preferred fit: <span className="capitalize">{profile.preferredFit}</span>
-              {profile.bmi ? ` · BMI ${profile.bmi}` : ''}
-            </p>
-            {scan && (
-              <p className="mt-2 text-[12px] leading-relaxed text-gray-500">
-                Photo quality {scan.quality.score}/100. Measurements from a photo are estimates, not medical or guaranteed figures.
-              </p>
-            )}
-          </section>
-
-          <PrivacyPanel
-            profile={profile}
-            onChanged={p => {
-              setOverlay(null);
-              if (p) saved(p, 'Your photo and its analysis are deleted.');
-              else {
-                setProfile(null);
-                setMode('scan');
-                setNotice('');
-              }
-            }}
-          />
-        </div>
-      </div>
+      <My3D profile={profile} hasPhoto={hasPhoto} onNewPhoto={() => { setNotice(''); setMode('scan'); }}>{details}</My3D>
     </Shell>
   );
 }
@@ -292,7 +219,7 @@ function Shell({ title, lead, actions, children }: { title?: string; lead?: stri
       {title && (
         <header className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-gray-200 pb-6">
           <div>
-            <p className="flex items-center gap-2 text-sm font-semibold text-[#e5192b]"><Ruler size={15} /> Body profile</p>
+            <p className="flex items-center gap-2 text-sm font-semibold text-[#e5192b]"><UserRound size={15} /> My profile</p>
             <h1 className="mt-2 font-headline text-4xl font-black uppercase leading-none tracking-tight sm:text-5xl">{title}</h1>
             {lead && <p className="mt-3 max-w-xl text-[15px] text-gray-600">{lead}</p>}
           </div>

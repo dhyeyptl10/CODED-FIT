@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { ArrowRight, Camera, CheckCircle2, Loader2, Ruler, Shirt } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { api, errorMessage, type BodyProfile } from '@/services/api';
@@ -10,7 +12,18 @@ import {
   type ShirtFit, type ShirtMeasures
 } from '@/lib/fitProfile';
 
+const Waiting = () => <div className="grid min-h-[50vh] place-items-center text-gray-500"><Loader2 className="animate-spin" /></div>;
+// three.js only runs in the browser, and only for the tab that is open.
+const FittingRoom = dynamic(() => import('@/components/visualizer/FittingRoom'), { ssr: false, loading: Waiting });
+const SizeCheck = dynamic(() => import('@/components/visualizer/SizeCheck'), { ssr: false, loading: Waiting });
+
 type Step = 'summary' | 'choose' | 'shirt';
+const TABS = [
+  { id: 'try', label: 'Try on' },
+  { id: 'size', label: 'Find my size' },
+  { id: 'measure', label: 'Made-to-measure fit' }
+] as const;
+type Tab = (typeof TABS)[number]['id'];
 
 const EMPTY: ShirtMeasures = { chestFlat: '', waistFlat: '', shoulderIn: '', sleeveIn: '', lengthIn: '', collarIn: '' };
 const FITS: { id: ShirtFit; label: string; note: string }[] = [
@@ -18,11 +31,18 @@ const FITS: { id: ShirtFit; label: string; note: string }[] = [
   { id: 'regular', label: 'Regular', note: 'Easy, classic room' },
   { id: 'relaxed', label: 'Relaxed', note: 'Loose and roomy' }
 ];
-const STEPS = ['Measure once', 'Save your fit', 'Customize', 'Order', 'Reorder'];
-
 const num = (v: string): number | '' => (v === '' ? '' : Number(v));
 
-export default function FitPage() {
+export default function Page() {
+  return <Suspense fallback={<Waiting />}><FitPage /></Suspense>;
+}
+
+function FitPage() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const tab: Tab = TABS.find(t => t.id === params.get('tab'))?.id ?? 'try';
+  const wearProduct = params.get('wear') || undefined;
+  const showPiece = params.get('piece') || undefined;
   const { isAuthenticated, ready, openLoginModal } = useAuthStore();
   const [profile, setProfile] = useState<BodyProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -50,9 +70,7 @@ export default function FitPage() {
     if (ready && !isAuthenticated) setLoading(false);
   }, [ready, isAuthenticated, load]);
 
-  if (!ready || (isAuthenticated && loading)) {
-    return <Shell><div className="grid min-h-[40vh] place-items-center text-gray-500"><Loader2 className="animate-spin" /></div></Shell>;
-  }
+  if (!ready || (isAuthenticated && loading)) return <Shell><Waiting /></Shell>;
 
   if (!isAuthenticated) {
     return (
@@ -62,7 +80,7 @@ export default function FitPage() {
           <button type="button" onClick={() => openLoginModal('register')} className="cf-btn cf-btn-primary">Create an account to start</button>
           <button type="button" onClick={() => openLoginModal('signin')} className="cf-btn cf-btn-secondary">Sign in</button>
         </div>
-        <p className="mt-4 text-[13px] text-gray-500">Your fit is saved to your account, so you only measure once.</p>
+        <p className="mt-4 text-[13px] text-gray-500">Your photo and your fit are saved to your account only. You can delete them any time.</p>
       </Shell>
     );
   }
@@ -78,44 +96,90 @@ export default function FitPage() {
 
   return (
     <Shell>
-      {notice && <div className="cf-success mb-6" role="status">{notice}</div>}
-      {step === 'summary' && profile && <Summary profile={profile} onUpdate={() => { setNotice(''); setStep('choose'); }} />}
-      {step === 'choose' && <Choose hasProfile={!!profile} onShirt={() => setStep('shirt')} onBack={profile ? () => setStep('summary') : undefined} />}
-      {step === 'shirt' && (
-        <ShirtForm
-          profile={profile}
-          onCancel={() => setStep(profile ? 'summary' : 'choose')}
-          onSaved={p => {
-            setProfile(p);
-            syncFitStore(p);
-            setStep('summary');
-            setNotice('Your fit is saved. Every order from now on starts from it.');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-        />
-      )}
+      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-b border-gray-200">
+        <h1 className="pb-4 font-headline text-4xl font-black uppercase leading-none tracking-tight sm:text-5xl">My fit</h1>
+        <div role="tablist" aria-label="My fit" className="flex gap-6 overflow-x-auto">
+          {TABS.map(t => (
+            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => router.replace(t.id === 'try' ? '/fit' : `/fit?tab=${t.id}`, { scroll: false })} className={`-mb-px shrink-0 border-b-2 pb-4 text-[15px] font-semibold ${tab === t.id ? 'border-[#e5192b] text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-900'}`}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </header>
+      <div className="mt-8">
+        {tab === 'try' && (profile ? <FittingRoom profile={profile} hasPhoto={!!profile.photo?.hasPhoto} onNewPhoto={() => router.push('/visualizer?start=scan')} wearProduct={wearProduct} showPiece={showPiece} /> : <First />)}
+        {tab === 'size' && (profile ? <SizeCheck profile={profile} /> : <First />)}
+        {tab === 'measure' && (
+          <div className="max-w-5xl">
+            {notice && <div className="cf-success mb-6" role="status">{notice}</div>}
+            {step === 'summary' && profile && <Summary profile={profile} onUpdate={() => { setNotice(''); setStep('choose'); }} />}
+            {step === 'choose' && <Choose hasProfile={!!profile} onShirt={() => setStep('shirt')} onBack={profile ? () => setStep('summary') : undefined} />}
+            {step === 'shirt' && (
+              <ShirtForm
+                profile={profile}
+                onCancel={() => setStep(profile ? 'summary' : 'choose')}
+                onSaved={p => {
+                  setProfile(p);
+                  syncFitStore(p);
+                  setStep('summary');
+                  setNotice('Your fit is saved. Every made-to-measure order from now on starts from it.');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
+            )}
+          </div>
+        )}
+      </div>
     </Shell>
   );
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">{children}</div>;
+  return <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">{children}</div>;
+}
+
+const WAY: [string, string][] = [
+  ['Add one photo', 'Full length, with your height and weight.'],
+  ['We build your 3D body', 'In 1 to 2 hours, on our own computer. Until then you see pieces on your photo.'],
+  ['Change clothes and buy', 'Every piece of the store on you, in your size, one click to your bag.']
+];
+
+function Way() {
+  return (
+    <ol className="mt-8 grid gap-px border border-gray-200 bg-gray-200 sm:grid-cols-3">
+      {WAY.map(([title, text], i) => (
+        <li key={title} className="bg-white p-5">
+          <span className="font-headline text-2xl font-black text-[#e5192b]">{i + 1}</span>
+          <h2 className="mt-2 font-semibold">{title}</h2>
+          <p className="mt-1 text-sm leading-relaxed text-gray-600">{text}</p>
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 function Intro() {
   return (
     <>
-      <p className="cf-kicker">Your fit profile</p>
-      <h1 className="mt-2 font-headline text-5xl font-black uppercase leading-[0.95] tracking-tight sm:text-6xl">Measure once.<br />Fit every time.</h1>
-      <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-gray-600">
-        Save your fit one time. Every shirt you customize is then cut from it, and reordering takes one click.
-      </p>
-      <ol className="mt-6 flex flex-wrap gap-2 text-[12px] font-semibold uppercase tracking-wider">
-        {STEPS.map((s, i) => (
-          <li key={s} className="flex items-center gap-2 border border-black/15 px-3 py-2"><span className="text-[#e5192b]">{i + 1}</span>{s}</li>
-        ))}
-      </ol>
+      <h1 className="font-headline text-5xl font-black uppercase leading-[0.95] tracking-tight sm:text-6xl">Try it on your own body</h1>
+      <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-gray-600">See the store’s clothes on you in 3D, find your size, and save your fit once for made-to-measure shirts.</p>
+      <Way />
     </>
+  );
+}
+
+/** Signed in, but we know nothing about the body yet. */
+function First() {
+  return (
+    <section>
+      <h2 className="font-headline text-3xl font-black uppercase leading-none tracking-tight">Start with your photo</h2>
+      <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-gray-600">Then every piece of the store can be tried on your own body. No photo? Your measurements are enough to find your size.</p>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link href="/visualizer?start=scan" className="cf-btn cf-btn-primary"><Camera size={16} /> Add my photo</Link>
+        <Link href="/visualizer?start=edit" className="cf-btn cf-btn-secondary"><Ruler size={16} /> Enter measurements</Link>
+      </div>
+      <Way />
+    </section>
   );
 }
 
@@ -135,7 +199,7 @@ function Summary({ profile, onUpdate }: { profile: BodyProfile; onUpdate: () => 
       <div className="flex items-start gap-3">
         <CheckCircle2 className="mt-1 shrink-0 text-emerald-600" size={28} />
         <div>
-          <h1 className="font-headline text-3xl font-black uppercase tracking-tight sm:text-4xl">Your fit is saved</h1>
+          <h2 className="font-headline text-3xl font-black uppercase tracking-tight">Your fit is saved</h2>
           <p className="mt-1 text-sm text-gray-600">
             {SOURCE_LABEL[profile.source] || 'Saved measurements'} · {profile.preferredFit} fit{updated ? ` · updated ${updated}` : ''}
           </p>
@@ -147,7 +211,7 @@ function Summary({ profile, onUpdate }: { profile: BodyProfile; onUpdate: () => 
         ))}
       </dl>
       <div className="mt-6 flex flex-wrap gap-3">
-        <Link href="/bespoke?mode=tailoring" className="cf-btn cf-btn-primary">Design my shirt <ArrowRight size={16} /></Link>
+        <Link href="/studio?mode=tailoring" className="cf-btn cf-btn-primary">Design my shirt <ArrowRight size={16} /></Link>
         <button type="button" onClick={onUpdate} className="cf-btn cf-btn-secondary">Update my fit</button>
       </div>
     </section>
@@ -174,18 +238,14 @@ function Choose({ hasProfile, onShirt, onBack }: { hasProfile: boolean; onShirt:
   ];
   return (
     <>
-      {hasProfile ? (
-        <>
-          <p className="cf-kicker">Update your fit</p>
-          <h1 className="mt-2 font-headline text-4xl font-black uppercase tracking-tight sm:text-5xl">How do you want to measure?</h1>
-        </>
-      ) : <Intro />}
+      <h2 className="font-headline text-3xl font-black uppercase tracking-tight">{hasProfile ? 'How do you want to measure?' : 'Measure once. Fit every time.'}</h2>
+      <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-gray-600">Save your fit one time. Every shirt you have made is then cut from it, and reordering takes one click.</p>
       <div className="mt-8 grid gap-4 md:grid-cols-3">
         {cards.map(c => (
           <article key={c.title} className="cf-panel flex flex-col">
             <c.icon size={26} />
             <p className={`mt-4 text-[11px] font-bold uppercase tracking-widest ${c.tag === 'Beta' ? 'text-gray-500' : 'text-[#e5192b]'}`}>{c.tag}</p>
-            <h2 className="mt-1 text-xl font-black uppercase leading-tight">{c.title}</h2>
+            <h3 className="mt-1 text-xl font-black uppercase leading-tight">{c.title}</h3>
             <p className="mt-2 flex-1 text-sm leading-relaxed text-gray-600">{c.body}</p>
             <div className="mt-5">{c.action}</div>
           </article>
@@ -231,8 +291,7 @@ function ShirtForm({ profile, onCancel, onSaved }: { profile: BodyProfile | null
 
   return (
     <form onSubmit={submit} noValidate>
-      <p className="cf-kicker">Measure your best shirt</p>
-      <h1 className="mt-2 font-headline text-4xl font-black uppercase tracking-tight sm:text-5xl">Your favourite shirt, in numbers</h1>
+      <h2 className="font-headline text-3xl font-black uppercase tracking-tight">Your favourite shirt, in numbers</h2>
       <div className="cf-note mt-5">
         Pick the shirt that fits you best. Button it, lay it flat on a table, smooth it out, and measure in inches.
         We save the shirt’s own numbers, so your shirts can be cut from a fit you already know works.
