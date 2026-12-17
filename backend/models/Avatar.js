@@ -13,6 +13,8 @@ const avatarSchema = new mongoose.Schema(
     // Height and weight on the day of the photo: the 3D body is this person.
     photoHeightCm: { type: Number, required: true, min: 120, max: 230 },
     photoWeightKg: { type: Number, required: true, min: 35, max: 200 },
+    // Whose clothes this body wears: men's or women's. Unisex pieces suit both.
+    cut: { type: String, enum: ['men', 'women'], default: 'men' },
     // What the customer looks at now.
     heightCm: { type: Number, required: true, min: 120, max: 230 },
     weightKg: { type: Number, required: true, min: 35, max: 200 },

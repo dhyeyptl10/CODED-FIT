@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const engine = require('../services/avatarEngine');
 const { kindOf } = require('../services/avatarStore');
-const { present } = require('../controllers/avatarController');
+const { present, suits, cutFor } = require('../controllers/avatarController');
 
 const p = (name, slug) => ({ name, category: { slug } });
 
@@ -18,6 +18,25 @@ test('each product goes to the right part of the body', () => {
   assert.equal(kindOf(p('Indigo Trucker', 'denim-jackets')), 'top');
 });
 
+test('a 3D body wears only its own cut: unisex pieces suit both, women\'s never go on a man\'s body', () => {
+  assert.equal(suits('men', 'men'), true);
+  assert.equal(suits('men', 'unisex'), true);
+  assert.equal(suits('men', 'women'), false);
+  assert.equal(suits('women', 'women'), true);
+  assert.equal(suits('women', 'unisex'), true);
+  assert.equal(suits('women', 'men'), false);
+  assert.equal(suits('men', 'kids'), false);
+  assert.equal(suits(undefined, 'women'), false); // bodies made before the choice are men's
+  assert.equal(suits('women', ''), true); // an own picture with no cut given
+});
+
+test('the cut of a new body: the one chosen, else the account\'s, else men', () => {
+  assert.equal(cutFor('women', { gender: 'men' }), 'women');
+  assert.equal(cutFor('', { gender: 'women' }), 'women');
+  assert.equal(cutFor('other', { gender: 'other' }), 'men');
+  assert.equal(cutFor(undefined, undefined), 'men');
+});
+
 test('a store piece shows the product as it is sold now, an own piece keeps its own name', () => {
   const id = 'a'.repeat(24);
   const avatar = { wearing: {}, photoHeightCm: 170 };
@@ -26,6 +45,7 @@ test('a store piece shows the product as it is sold now, an own piece keeps its 
     { key: 'own-1', title: 'My shirt', store: false, state: 'waiting' }
   ] };
   const out = present(avatar, status, [{ _id: id, name: 'New name', slug: 'new-name', images: ['/a.jpg', '/b.jpg'] }]);
+  assert.equal(out.cut, 'men');
   assert.deepEqual(out.pieces.map(p => [p.title, p.image, p.productId, p.slug]), [['New name', '/a.jpg', id, 'new-name'], ['My shirt', '', '', '']]);
 });
 

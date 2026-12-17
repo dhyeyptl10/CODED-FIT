@@ -2,7 +2,7 @@
  * My 3D: the customer's own body in 3D, and the pieces tried on it.
  * GET    /api/avatar                the body, its wardrobe, and how far each one is
  * POST   /api/avatar                make the body (a new photo, or the saved body photo)
- * PATCH  /api/avatar                height, weight and what is worn
+ * PATCH  /api/avatar                height, weight, men's or women's clothes, and what is worn
  * POST   /api/avatar/pieces         put a product or an own picture on
  * DELETE /api/avatar/pieces/:key
  * GET    /api/avatar/files/:name    3D file or picture, only for its owner
@@ -46,6 +46,14 @@ const mine = async (req, must = true) => {
 };
 
 /** What the page needs: our record joined with the engine's progress, and store pieces as they are sold now. */
+const CUTS = ['men', 'women'];
+/** Whether a piece of this cut ('men', 'women', 'unisex', 'kids', or '' for an own picture) can go on this body. */
+const suits = (bodyCut, pieceCut) => !pieceCut || pieceCut === 'unisex' || pieceCut === (CUTS.includes(bodyCut) ? bodyCut : 'men');
+/** The cut of a new body: the one chosen, else the account's, else men's. */
+const cutFor = (chosen, user) => (CUTS.includes(chosen) ? chosen : CUTS.includes(user && user.gender) ? user.gender : 'men');
+const notYours = (bodyCut, pieceCut) =>
+  new AppError(400, pieceCut === 'kids' ? 'Kids’ pieces can’t go on your 3D body.' : `This piece is cut for ${pieceCut}, and your 3D body wears ${bodyCut === 'women' ? 'women’s' : 'men’s'} clothes. Choose one cut for ${bodyCut === 'women' ? 'women' : 'men'}, or a unisex piece.`);
+
 function present(avatar, status, products = []) {
   const sold = new Map(products.map(p => [`p-${p._id}`, p]));
   return {
@@ -57,6 +65,7 @@ function present(avatar, status, products = []) {
     files: status.files || {},
     photoHeightCm: avatar.photoHeightCm,
     photoWeightKg: avatar.photoWeightKg,
+    cut: CUTS.includes(avatar.cut) ? avatar.cut : 'men',
     heightCm: avatar.heightCm,
     weightKg: avatar.weightKg,
     wearing: { top: avatar.wearing.top, bottom: avatar.wearing.bottom, shoes: avatar.wearing.shoes, cap: avatar.wearing.cap },
@@ -111,6 +120,7 @@ exports.createAvatar = ah(async (req, res) => {
     consent: { acceptedAt: new Date(), version: CONSENT_VERSION },
     photoHeightCm: numbers.heightCm,
     photoWeightKg: numbers.weightKg,
+    cut: cutFor(str(req.body.cut, 10), req.user),
     ...numbers,
     wearing: { top: '', bottom: '', shoes: '', cap: '' }
   };
@@ -129,6 +139,10 @@ exports.createAvatar = ah(async (req, res) => {
 exports.updateAvatar = ah(async (req, res) => {
   const avatar = await mine(req);
   Object.assign(avatar, bodyNumbers(req.body));
+  if (CUTS.includes(req.body.cut) && req.body.cut !== avatar.cut) {
+    avatar.cut = req.body.cut;
+    for (const kind of KINDS) avatar.wearing[kind] = ''; // what it wore was chosen for the other cut
+  }
   const wearing = req.body.wearing;
   if (wearing && typeof wearing === 'object') {
     for (const kind of KINDS) {
@@ -136,6 +150,11 @@ exports.updateAvatar = ah(async (req, res) => {
       const key = str(wearing[kind], 60);
       if (key && !/^[a-z0-9-]+$/.test(key)) throw new AppError(400, 'Choose a piece from your wardrobe.');
       avatar.wearing[kind] = key;
+    }
+    // Shop pieces worn must suit this body's cut.
+    const ids = KINDS.map(k => avatar.wearing[k]).filter(k => /^p-[a-f0-9]{24}$/.test(k)).map(k => k.slice(2));
+    for (const p of ids.length ? await Product.find({ _id: { $in: ids } }).select('gender').lean() : []) {
+      if (!suits(avatar.cut, p.gender)) throw notYours(avatar.cut, p.gender);
     }
   }
   await avatar.save();
@@ -148,11 +167,14 @@ exports.addPiece = ah(async (req, res) => {
   if (req.file) {
     const area = store.AREA[str(req.body.kind, 10)];
     if (!area) throw new AppError(400, 'Say what it is: a top, trousers, shoes or a cap.');
+    const cut = str(req.body.cut, 10);
+    if (!suits(avatar.cut, cut)) throw notYours(avatar.cut, cut);
     piece = { key: `own-${crypto.randomBytes(6).toString('hex')}`, garment: picture(req.file, 'picture of the piece'), area, title: str(req.body.title, 80) || 'My own piece' };
   } else {
     if (!isId(req.body.productId)) throw new AppError(400, 'Choose a piece to try on.');
     const product = await Product.findOne({ _id: req.body.productId, status: 'active' }).populate('category', 'slug').lean();
     if (!product) throw new AppError(404, 'This piece is no longer available.');
+    if (!suits(avatar.cut, product.gender)) throw notYours(avatar.cut, product.gender);
     const garment = store.garmentOf(product);
     if (!garment) throw new AppError(400, 'This piece can’t be tried on in 3D yet.');
     await store.put(garment);
@@ -196,6 +218,8 @@ async function removeFor(userId) {
 }
 exports.removeFor = removeFor;
 exports.present = present;
+exports.suits = suits;
+exports.cutFor = cutFor;
 
 exports.deleteAvatar = ah(async (req, res) => {
   await removeFor(req.user._id);
