@@ -1,9 +1,10 @@
-import type {GarmentType} from '@coded-fit/shared';
+/** The garments we print on, named as the shop's categories. */
+export type StudioGarment='tshirt'|'sweatshirt'|'hoodie';
 export type PrintSide='front'|'back';
 export interface PrintLayer {id:string;kind:'text'|'art'|'image';side:PrintSide;text:string;color:string;font:'sans-serif'|'serif'|'monospace';x:number;y:number;scale:number;rotation:number;image?:string;}
-export interface StudioDesign {garmentType:GarmentType;productId:string;colorHex:string;colorName:string;fit:'slim'|'regular'|'relaxed'|'oversized';size:string;fabricId:string;layers:PrintLayer[];}
+export interface StudioDesign {garmentType:StudioGarment;productId:string;colorHex:string;colorName:string;fit:'slim'|'regular'|'relaxed'|'oversized';size:string;fabricId:string;layers:PrintLayer[];}
 export const INITIAL_DESIGN:StudioDesign={garmentType:'tshirt',productId:'',colorHex:'#ffffff',colorName:'White',fit:'regular',size:'M',fabricId:'gots_cotton',layers:[]};
-export const GARMENTS=[{id:'tshirt',name:'T-shirt',category:'T-Shirts'},{id:'oversized-tee',name:'Oversized tee',category:'T-Shirts'},{id:'hoodie',name:'Hoodie',category:'Hoodies'},{id:'shirt',name:'Shirt',category:'Shirts'},{id:'jacket',name:'Jacket',category:'Jackets'},{id:'pants',name:'Trousers',category:'Bottoms'}] as const;
+export const GARMENTS=[{id:'tshirt',name:'T-shirt',category:'T-Shirts'},{id:'sweatshirt',name:'Sweatshirt',category:'Sweatshirts'},{id:'hoodie',name:'Hoodie',category:'Hoodies'}] as const;
 export const COLORS=[['White','#ffffff'],['Black','#171717'],['Signal red','#e5192b'],['Stone','#d6d2ca'],['Slate','#575b60'],['Navy','#17243d'],['Forest','#314a3a'],['Pink','#eac5cb']];
 export const ART=['✳','★','♥','☻','⚡','CF'];
 export const PRINT_PRICE=199;
@@ -15,6 +16,6 @@ export function isStudioDesign(value:unknown):value is StudioDesign {
 /** Turns a saved print-studio outfit from the server back into an editable design. */
 export function outfitToDesign(o:any,fabrics:{_id:string;fabricId:string}[]):StudioDesign|null{
  if(!o||o.source!=='print-studio')return null;
- const d={garmentType:o.garmentType,productId:typeof o.baseProduct==='object'&&o.baseProduct?String(o.baseProduct._id):String(o.baseProduct||''),colorHex:o.colorHex||'#ffffff',colorName:o.color||'White',fit:o.fit||'regular',size:o.size||'M',fabricId:fabrics.find(f=>f._id===String(o.fabric))?.fabricId||'gots_cotton',layers:(o.print?.layers||[]).map((l:any)=>({...l,...(l.image?{}:{image:undefined})}))};
+ const d={garmentType:o.garmentType==='oversized-tee'?'tshirt':o.garmentType,productId:typeof o.baseProduct==='object'&&o.baseProduct?String(o.baseProduct._id):String(o.baseProduct||''),colorHex:o.colorHex||'#ffffff',colorName:o.color||'White',fit:o.garmentType==='oversized-tee'?'oversized':o.fit||'regular',size:o.size||'M',fabricId:fabrics.find(f=>f._id===String(o.fabric))?.fabricId||'gots_cotton',layers:(o.print?.layers||[]).map((l:any)=>({...l,...(l.image?{}:{image:undefined})}))};
  return isStudioDesign(d)?d:null;
 }
