@@ -14,7 +14,9 @@ interface Zone { top: number; left: number; width: number; height: number }
 const PICTURES: Record<StudioGarment, { file: string; zone: Record<PrintSide, Zone> }> = {
   tshirt: { file: 'tee', zone: { front: { top: 29, left: 32, width: 36, height: 42 }, back: { top: 25, left: 31, width: 38, height: 46 } } },
   hoodie: { file: 'hoodie', zone: { front: { top: 32, left: 33, width: 34, height: 25 }, back: { top: 34, left: 31, width: 38, height: 38 } } },
-  sweatshirt: { file: 'sweatshirt', zone: { front: { top: 28, left: 32, width: 36, height: 40 }, back: { top: 25, left: 31, width: 38, height: 44 } } }
+  sweatshirt: { file: 'sweatshirt', zone: { front: { top: 28, left: 32, width: 36, height: 40 }, back: { top: 25, left: 31, width: 38, height: 44 } } },
+  'zip-hoodie': { file: 'zip-hoodie', zone: { front: { top: 36, left: 35, width: 30, height: 18 }, back: { top: 34, left: 31, width: 38, height: 38 } } },
+  tank: { file: 'tank', zone: { front: { top: 36, left: 36, width: 27, height: 26 }, back: { top: 33, left: 36, width: 27, height: 28 } } }
 };
 const ROOM = { slim: 0.95, regular: 1, relaxed: 1.03, oversized: 1.07 };
 

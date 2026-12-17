@@ -15,7 +15,7 @@ const { AppError, ah, isId, str, num } = require('../utils/http');
 /* ── Addresses ─────────────────────────────────────────── */
 
 const MAX_ADDRESSES = 10;
-const GARMENT_TYPES = ['tshirt', 'oversized-tee', 'shirt', 'sweatshirt', 'hoodie', 'pants', 'jacket'];
+const GARMENT_TYPES = ['tshirt', 'oversized-tee', 'shirt', 'sweatshirt', 'hoodie', 'zip-hoodie', 'tank', 'pants', 'jacket'];
 
 function addressInput(b) {
   const a = {

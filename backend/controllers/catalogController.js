@@ -44,8 +44,9 @@ exports.listProducts = ah(async (req, res) => {
     if (Number.isFinite(max)) filter.price.$lte = max;
   }
   if (bool(q.featured)) filter.featured = true;
-  // Design-studio blanks are bases for custom work, not shop listings.
-  if (bool(q.customizable)) filter.$and = [TAILORABLE];
+  // Design-studio blanks are bases for custom work, not shop listings: only Customize asks for them.
+  if (bool(q.studio)) filter.studioType = { $exists: true };
+  else if (bool(q.customizable)) filter.$and = [TAILORABLE];
   else filter.studioType = { $exists: false };
 
   const sort = SORTS[q.sort] || SORTS.featured;

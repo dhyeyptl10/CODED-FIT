@@ -1,10 +1,10 @@
-/** The garments we print on, named as the shop's categories. */
-export type StudioGarment='tshirt'|'sweatshirt'|'hoodie';
+/** The plain garments we print on. Each is a studio blank (`studioType`), never a shop piece: those are sold as they are. */
+export type StudioGarment='tshirt'|'sweatshirt'|'hoodie'|'zip-hoodie'|'tank';
 export type PrintSide='front'|'back';
 export interface PrintLayer {id:string;kind:'text'|'art'|'image';side:PrintSide;text:string;color:string;font:'sans-serif'|'serif'|'monospace';x:number;y:number;scale:number;rotation:number;image?:string;}
 export interface StudioDesign {garmentType:StudioGarment;productId:string;colorHex:string;colorName:string;fit:'slim'|'regular'|'relaxed'|'oversized';size:string;fabricId:string;layers:PrintLayer[];}
 export const INITIAL_DESIGN:StudioDesign={garmentType:'tshirt',productId:'',colorHex:'#ffffff',colorName:'White',fit:'regular',size:'M',fabricId:'gots_cotton',layers:[]};
-export const GARMENTS=[{id:'tshirt',name:'T-shirt',category:'T-Shirts'},{id:'sweatshirt',name:'Sweatshirt',category:'Sweatshirts'},{id:'hoodie',name:'Hoodie',category:'Hoodies'}] as const;
+export const GARMENTS=[{id:'tshirt',name:'T-shirt',studioType:'tee'},{id:'sweatshirt',name:'Sweatshirt',studioType:'sweatshirt'},{id:'hoodie',name:'Hoodie',studioType:'hoodie'},{id:'zip-hoodie',name:'Zip hoodie',studioType:'zip-hoodie'},{id:'tank',name:'Tank top',studioType:'tank'}] as const;
 export const COLORS=[['White','#ffffff'],['Black','#171717'],['Signal red','#e5192b'],['Stone','#d6d2ca'],['Slate','#575b60'],['Navy','#17243d'],['Forest','#314a3a'],['Pink','#eac5cb']];
 export const ART=['✳','★','♥','☻','⚡','CF'];
 export const PRINT_PRICE=199;

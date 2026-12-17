@@ -102,7 +102,11 @@ const STUDIO = [
   { studioType: 'hoodie', category: 'hoodies', name: 'Studio blank hoodie', price: 2499, image: '1556821840-3a63f95609a7' },
   { studioType: 'jacket', category: 'jackets', name: 'Studio blank jacket', price: 3499, image: '1591047139829-d91aecb6caea' },
   { studioType: 'jogger', category: 'trousers-denim', name: 'Studio blank jogger', price: 1999, image: '1594633312681-425c7b97ccd1' },
-  { studioType: 'cap', category: 'accessories', name: 'Studio blank cap', price: 799, image: '1521369909029-2afed882baee' }
+  { studioType: 'cap', category: 'accessories', name: 'Studio blank cap', price: 799, image: '1521369909029-2afed882baee' },
+  // Plain pieces to print on in Customize (Print your own); the pictures are made from our own product photos.
+  { studioType: 'sweatshirt', category: 'hoodies', name: 'Studio blank sweatshirt', price: 1799, picture: '/images/studio/sweatshirt-front.webp' },
+  { studioType: 'zip-hoodie', category: 'hoodies', name: 'Studio blank zip hoodie', price: 2399, picture: '/images/studio/zip-hoodie-front.webp' },
+  { studioType: 'tank', category: 't-shirts', name: 'Studio blank tank top', price: 999, picture: '/images/studio/tank-front.webp' }
 ];
 
 const FABRICS = [
@@ -198,7 +202,7 @@ async function run() {
     category: catId[s.category],
     gender: 'unisex',
     price: s.price,
-    images: [img(s.image)],
+    images: [s.picture || img(s.image)],
     colors: [],
     sizes: SIZES,
     variants: [],
