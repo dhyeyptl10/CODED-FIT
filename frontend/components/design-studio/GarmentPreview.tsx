@@ -1,307 +1,172 @@
 'use client';
+
 import React, { useEffect, useRef, useState } from 'react';
-import type { GarmentType } from '@coded-fit/shared';
-import type { StudioDesign, PrintLayer, PrintSide } from './types';
+import type { PrintLayer, PrintSide, StudioDesign, StudioGarment } from './types';
 
-// Real studio garment photography (white/neutral bases tint cleanly to any colour)
-const REAL_GARMENTS: Record<GarmentType, { front: string; back: string; printBox: { top: number; left: number; width: number; height: number } }> = {
-  tshirt: {
-    front: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=1000&q=85',
-    back: 'https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=1000&q=85',
-    printBox: { top: 24, left: 28, width: 44, height: 48 },
-  },
-  'oversized-tee': {
-    front: 'https://images.unsplash.com/photo-1622445275576-721325763afe?w=1000&q=85',
-    back: 'https://images.unsplash.com/photo-1503341504253-dff4815485f1?w=1000&q=85',
-    printBox: { top: 24, left: 26, width: 48, height: 50 },
-  },
-  hoodie: {
-    front: 'https://images.unsplash.com/photo-1578768079052-aa76e52ff62e?w=1000&q=85',
-    back: 'https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=1000&q=85',
-    printBox: { top: 28, left: 29, width: 42, height: 42 },
-  },
-  shirt: {
-    front: 'https://images.unsplash.com/photo-1596755094514-f87e34085b2c?w=1000&q=85',
-    back: 'https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?w=1000&q=85',
-    printBox: { top: 25, left: 29, width: 42, height: 46 },
-  },
-  jacket: {
-    front: 'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=1000&q=85',
-    back: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?w=1000&q=85',
-    printBox: { top: 26, left: 28, width: 44, height: 44 },
-  },
-  pants: {
-    front: 'https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?w=1000&q=85',
-    back: 'https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?w=1000&q=85',
-    printBox: { top: 26, left: 28, width: 44, height: 48 },
-  },
+/**
+ * The garment pictures hold only the light and shade of the cloth (cut from our own product photos),
+ * so any colour can be put on the cloth alone. `zone` is the print area, in % of the picture.
+ */
+const W = 1254, H = 1566;
+/** The grey that stands for the cloth's plain colour. */
+const PLAIN = 0.78;
+interface Zone { top: number; left: number; width: number; height: number }
+const PICTURES: Record<StudioGarment, { file: string; zone: Record<PrintSide, Zone> }> = {
+  tshirt: { file: 'tee', zone: { front: { top: 29, left: 32, width: 36, height: 42 }, back: { top: 25, left: 31, width: 38, height: 46 } } },
+  hoodie: { file: 'hoodie', zone: { front: { top: 32, left: 33, width: 34, height: 25 }, back: { top: 34, left: 31, width: 38, height: 38 } } },
+  sweatshirt: { file: 'sweatshirt', zone: { front: { top: 28, left: 32, width: 36, height: 40 }, back: { top: 25, left: 31, width: 38, height: 44 } } }
 };
+const ROOM = { slim: 0.95, regular: 1, relaxed: 1.03, oversized: 1.07 };
 
-interface GarmentPreviewProps {
+const picture = (garment: StudioGarment, side: PrintSide) => `/images/studio/${PICTURES[garment].file}-${side}.webp`;
+/** A small picture of a garment, for the list to choose from. */
+export const garmentPhoto = (garment: StudioGarment) => picture(garment, 'front');
+
+const load = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
+  const image = new Image();
+  image.onload = () => resolve(image);
+  image.onerror = reject;
+  image.src = src;
+});
+
+/** Puts the colour on the cloth. Dark colours keep a little of the light, or their folds would disappear. */
+function paint(canvas: HTMLCanvasElement, cloth: HTMLImageElement, hex: string) {
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return;
+  ctx.drawImage(cloth, 0, 0, W, H);
+  const image = ctx.getImageData(0, 0, W, H);
+  const d = image.data;
+  const n = parseInt(hex.slice(1), 16);
+  const colour = [n >> 16, (n >> 8) & 255, n & 255];
+  const table = colour.map(c => Uint8ClampedArray.from({ length: 256 }, (_, s) => (c * s) / 255 / PLAIN + 0.2 * (s - PLAIN * 255) * (1 - c / 255)));
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    const s = d[i];
+    d[i] = table[0][s];
+    d[i + 1] = table[1][s];
+    d[i + 2] = table[2][s];
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
+/** Sizes as a share of the print area's width, the same on screen and in the downloaded picture. */
+const sizeOf = (layer: PrintLayer) => (layer.scale / 100) * (layer.kind === 'image' ? 1.1 : layer.kind === 'art' ? 0.99 : 0.46);
+
+interface Props {
   design: StudioDesign;
   side: PrintSide;
-  rotate: boolean;
   captureRef: React.MutableRefObject<null | (() => string)>;
   selectedLayerId?: string;
   onSelectLayer?: (id: string) => void;
   onMoveLayer?: (id: string, x: number, y: number) => void;
 }
 
-export function GarmentPreview({
-  design,
-  side,
-  rotate,
-  captureRef,
-  selectedLayerId,
-  onSelectLayer,
-  onMoveLayer,
-}: GarmentPreviewProps) {
-  const stageRef = useRef<HTMLDivElement>(null);
-  const imgRef = useRef<HTMLImageElement>(null);
+export function GarmentPreview({ design, side, captureRef, selectedLayerId, onSelectLayer, onMoveLayer }: Props) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const zoneRef = useRef<HTMLDivElement>(null);
+  const art = useRef(new Map<string, HTMLImageElement>());
+  const drag = useRef<{ id: string; dx: number; dy: number } | null>(null);
   const [zoom, setZoom] = useState(1);
-  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const { zone } = PICTURES[design.garmentType];
+  const area = zone[side];
+  const layers = design.layers.filter(l => l.side === side);
 
-  const garmentConfig = REAL_GARMENTS[design.garmentType] || REAL_GARMENTS.tshirt;
-  const imageUrl = side === 'back' ? garmentConfig.back : garmentConfig.front;
-  const sideLayers = design.layers.filter((l) => l.side === side);
-  const isWhiteBase = design.colorHex.toLowerCase() === '#ffffff';
-  const fitScale =
-    design.fit === 'oversized' ? 1.07 : design.fit === 'relaxed' ? 1.03 : design.fit === 'slim' ? 0.96 : 1;
+  useEffect(() => {
+    let active = true;
+    load(picture(design.garmentType, side))
+      .then(cloth => { if (active && canvas.current) { paint(canvas.current, cloth, design.colorHex); setFailed(false); } })
+      .catch(() => active && setFailed(true));
+    return () => { active = false; };
+  }, [design.garmentType, design.colorHex, side]);
 
-  // High-resolution PNG export (real garment + color tint + all layers)
+  // The picture to download: the same cloth, with the design drawn on it.
   useEffect(() => {
     captureRef.current = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = 1000;
-      canvas.height = 1200;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return '';
-
-      ctx.fillStyle = '#f5f5f5';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      const baseImg = imgRef.current;
-      if (baseImg && baseImg.complete && baseImg.naturalWidth > 0) {
-        try {
-          const ratio = Math.min(canvas.width / baseImg.naturalWidth, canvas.height / baseImg.naturalHeight);
-          const drawW = baseImg.naturalWidth * ratio;
-          const drawH = baseImg.naturalHeight * ratio;
-          const drawX = (canvas.width - drawW) / 2;
-          const drawY = (canvas.height - drawH) / 2;
-          ctx.drawImage(baseImg, drawX, drawY, drawW, drawH);
-
-          if (!isWhiteBase) {
-            ctx.save();
-            ctx.globalCompositeOperation = 'multiply';
-            ctx.globalAlpha = 0.65;
-            ctx.fillStyle = design.colorHex;
-            ctx.fillRect(drawX, drawY, drawW, drawH);
-            ctx.restore();
-          }
-        } catch {
-          ctx.fillStyle = design.colorHex;
-          ctx.fillRect(100, 100, 800, 1000);
-        }
-      }
-
-      const box = garmentConfig.printBox;
-      const boxX = (box.left / 100) * canvas.width;
-      const boxY = (box.top / 100) * canvas.height;
-      const boxW = (box.width / 100) * canvas.width;
-      const boxH = (box.height / 100) * canvas.height;
-
-      for (const layer of sideLayers) {
+      const out = document.createElement('canvas');
+      out.width = W;
+      out.height = H;
+      const ctx = out.getContext('2d');
+      if (!ctx || !canvas.current || failed) return '';
+      ctx.fillStyle = '#e3e4e8';
+      ctx.fillRect(0, 0, W, H);
+      ctx.drawImage(canvas.current, 0, 0);
+      const box = { x: (area.left / 100) * W, y: (area.top / 100) * H, w: (area.width / 100) * W, h: (area.height / 100) * H };
+      for (const layer of layers) {
+        const size = sizeOf(layer) * box.w;
         ctx.save();
-        const lx = boxX + ((layer.x - 20) / 60) * boxW;
-        const ly = boxY + ((layer.y - 20) / 60) * boxH;
-        ctx.translate(lx, ly);
+        ctx.translate(box.x + ((layer.x - 20) / 60) * box.w, box.y + ((layer.y - 20) / 60) * box.h);
         ctx.rotate((layer.rotation * Math.PI) / 180);
-        const sizePx = (layer.scale / 100) * boxW * 1.1;
-
-        if (layer.kind === 'image' && layer.image) {
-          const artImg = new Image();
-          artImg.src = layer.image;
-          if (artImg.complete && artImg.naturalWidth > 0) {
-            const aspect = artImg.naturalHeight / artImg.naturalWidth;
-            const w = sizePx;
-            const h = sizePx * aspect;
-            ctx.drawImage(artImg, -w / 2, -h / 2, w, h);
-          }
+        const image = art.current.get(layer.id);
+        if (layer.kind === 'image') {
+          if (image?.naturalWidth) ctx.drawImage(image, -size / 2, (-size * image.naturalHeight) / image.naturalWidth / 2, size, (size * image.naturalHeight) / image.naturalWidth);
         } else {
           ctx.fillStyle = layer.color;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          const fontSize = layer.kind === 'art' ? sizePx * 0.9 : Math.max(22, sizePx * 0.42);
-          ctx.font = `900 ${fontSize}px ${layer.font}`;
-          ctx.fillText(layer.text, 0, 0, boxW * 0.95);
+          ctx.font = `900 ${size}px ${layer.font}`;
+          ctx.fillText(layer.text, 0, 0);
         }
         ctx.restore();
       }
-
-      return canvas.toDataURL('image/png');
+      return out.toDataURL('image/png');
     };
-    return () => {
-      captureRef.current = null;
-    };
-  }, [captureRef, design, garmentConfig, isWhiteBase, sideLayers]);
+    return () => { captureRef.current = null; };
+  });
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!draggingId || !onMoveLayer || !stageRef.current) return;
-    const rect = stageRef.current.getBoundingClientRect();
-    const relX = ((e.clientX - rect.left) / rect.width) * 100;
-    const relY = ((e.clientY - rect.top) / rect.height) * 100;
-    const clampedX = Math.round(Math.max(20, Math.min(80, 20 + relX * 0.6)));
-    const clampedY = Math.round(Math.max(20, Math.min(80, 20 + relY * 0.6)));
-    onMoveLayer(draggingId, clampedX, clampedY);
+  const at = (e: React.PointerEvent) => {
+    const r = zoneRef.current!.getBoundingClientRect();
+    return { x: 20 + ((e.clientX - r.left) / r.width) * 60, y: 20 + ((e.clientY - r.top) / r.height) * 60 };
   };
+  const hold = (n: number) => Math.round(Math.max(20, Math.min(80, n)));
+  const tool = 'h-9 min-w-9 bg-white px-2 text-sm font-semibold text-gray-900 hover:bg-gray-100';
 
   return (
-    <div className="studio-preview relative w-full overflow-hidden rounded-xl bg-[#f4f4f6] border border-black/10 select-none">
-      {/* Top Studio Overlay Bar */}
-      <div className="absolute top-3 left-3 right-3 z-20 flex items-center justify-between pointer-events-none">
-        <span className="px-2.5 py-1 rounded bg-white/90 backdrop-blur text-[10px] font-mono font-bold tracking-wider uppercase text-black border border-black/10 shadow-xs">
-          {side.toUpperCase()} VIEW · {design.fit.toUpperCase()} FIT · {design.colorName.toUpperCase()}
-        </span>
-        <div className="flex items-center gap-1 pointer-events-auto">
-          <button
-            type="button"
-            onClick={() => setZoom((z) => Math.max(0.9, Number((z - 0.15).toFixed(2))))}
-            className="w-7 h-7 rounded bg-white/90 hover:bg-white text-black font-mono text-xs font-bold border border-black/10 shadow-xs"
-            title="Zoom out"
-          >
-            −
-          </button>
-          <button
-            type="button"
-            onClick={() => setZoom(1)}
-            className="px-2 h-7 rounded bg-white/90 hover:bg-white text-black font-mono text-[10px] font-bold border border-black/10 shadow-xs"
-            title="Reset zoom"
-          >
-            {Math.round(zoom * 100)}%
-          </button>
-          <button
-            type="button"
-            onClick={() => setZoom((z) => Math.min(1.6, Number((z + 0.15).toFixed(2))))}
-            className="w-7 h-7 rounded bg-white/90 hover:bg-white text-black font-mono text-xs font-bold border border-black/10 shadow-xs"
-            title="Zoom in"
-          >
-            +
-          </button>
+    <div className="relative aspect-square select-none overflow-hidden bg-[#e3e4e8]">
+      <div className="absolute left-1/2 top-1/2 w-full transition-transform duration-300" style={{ aspectRatio: `${W} / ${H}`, transform: `translate(-50%, -50%) scale(${zoom * ROOM[design.fit]})` }}>
+        <canvas ref={canvas} className="h-full w-full" role="img" aria-label={`${design.colorName} ${design.garmentType}, ${side}`} />
+        <div ref={zoneRef} className={`absolute border border-dashed ${layers.length ? 'border-black/25' : 'border-black/35'}`} style={{ top: `${area.top}%`, left: `${area.left}%`, width: `${area.width}%`, height: `${area.height}%`, containerType: 'inline-size' }}>
+          {!layers.length && <p className="pointer-events-none grid h-full place-items-center"><span className="bg-white/85 px-2 py-1 text-[12px] text-gray-700">Your design goes here</span></p>}
+          {layers.map(layer => (
+            <div
+              key={layer.id}
+              onPointerDown={e => {
+                e.stopPropagation();
+                onSelectLayer?.(layer.id);
+                const p = at(e);
+                drag.current = { id: layer.id, dx: layer.x - p.x, dy: layer.y - p.y };
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }}
+              onPointerMove={e => {
+                if (drag.current?.id !== layer.id) return;
+                const p = at(e);
+                onMoveLayer?.(layer.id, hold(p.x + drag.current.dx), hold(p.y + drag.current.dy));
+              }}
+              onPointerUp={() => { drag.current = null; }}
+              onPointerCancel={() => { drag.current = null; }}
+              className={`absolute cursor-grab touch-none active:cursor-grabbing ${selectedLayerId === layer.id ? 'outline outline-2 outline-offset-4 outline-[#e5192b]' : 'hover:outline hover:outline-1 hover:outline-black/50'}`}
+              style={{
+                left: `${((layer.x - 20) / 60) * 100}%`, top: `${((layer.y - 20) / 60) * 100}%`,
+                width: layer.kind === 'image' ? `${sizeOf(layer) * 100}%` : 'max-content',
+                transform: `translate(-50%, -50%) rotate(${layer.rotation}deg)`
+              }}
+            >
+              {layer.kind === 'image' && layer.image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img ref={el => { if (el) art.current.set(layer.id, el); else art.current.delete(layer.id); }} src={layer.image} alt={layer.text || 'Your picture'} className="pointer-events-none block w-full" />
+              ) : (
+                <span className="block whitespace-nowrap leading-none" style={{ color: layer.color, fontFamily: layer.font, fontWeight: 900, fontSize: `${sizeOf(layer) * 100}cqw` }}>{layer.text}</span>
+              )}
+            </div>
+          ))}
         </div>
       </div>
-
-      {/* Photorealistic Garment Stage */}
-      <div
-        className="relative w-full h-[460px] sm:h-[520px] flex items-center justify-center overflow-hidden transition-transform duration-300"
-        style={{
-          transform: `scale(${zoom * fitScale}) ${rotate ? 'rotateY(12deg)' : ''}`,
-        }}
-      >
-        {/* Real Garment Image */}
-        <div className="relative w-full h-full flex items-center justify-center">
-          <img
-            ref={imgRef}
-            src={imageUrl}
-            crossOrigin="anonymous"
-            alt={`${design.garmentType} ${side} preview`}
-            className="w-full h-full object-contain pointer-events-none"
-          />
-
-          {/* Realistic Fabric Colorway Tint Layer */}
-          {!isWhiteBase && (
-            <div
-              className="absolute inset-0 pointer-events-none transition-colors duration-200"
-              style={{
-                backgroundColor: design.colorHex,
-                mixBlendMode: 'multiply',
-                opacity: 0.52,
-              }}
-            />
-          )}
-
-          {/* Interactive Print Zone (Shopify-style editable bounding area) */}
-          <div
-            ref={stageRef}
-            onPointerMove={handlePointerMove}
-            onPointerUp={() => setDraggingId(null)}
-            onPointerLeave={() => setDraggingId(null)}
-            className={`absolute transition-all ${
-              sideLayers.length > 0
-                ? 'border border-dashed border-black/30 bg-white/5'
-                : 'border border-dashed border-black/15'
-            }`}
-            style={{
-              top: `${garmentConfig.printBox.top}%`,
-              left: `${garmentConfig.printBox.left}%`,
-              width: `${garmentConfig.printBox.width}%`,
-              height: `${garmentConfig.printBox.height}%`,
-            }}
-          >
-            {sideLayers.length === 0 && (
-              <div className="w-full h-full flex items-center justify-center pointer-events-none">
-                <span className="px-2 py-1 rounded bg-white/80 text-[9px] font-mono uppercase tracking-widest text-gray-500">
-                  {side} print area
-                </span>
-              </div>
-            )}
-
-            {sideLayers.map((layer) => {
-              const isSelected = selectedLayerId === layer.id;
-              const leftPct = ((layer.x - 20) / 60) * 100;
-              const topPct = ((layer.y - 20) / 60) * 100;
-              const sizePct = Math.max(18, layer.scale);
-
-              return (
-                <div
-                  key={layer.id}
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    onSelectLayer?.(layer.id);
-                    setDraggingId(layer.id);
-                  }}
-                  style={{
-                    position: 'absolute',
-                    left: `${leftPct}%`,
-                    top: `${topPct}%`,
-                    width: layer.kind === 'image' ? `${sizePct}%` : 'auto',
-                    maxWidth: '95%',
-                    transform: `translate(-50%, -50%) rotate(${layer.rotation}deg)`,
-                    cursor: onMoveLayer ? 'grab' : 'pointer',
-                    mixBlendMode: 'normal',
-                  }}
-                  className={`group select-none ${
-                    isSelected ? 'ring-2 ring-[#e5192b] ring-offset-2 rounded-sm' : 'hover:ring-1 hover:ring-black/40 rounded-sm'
-                  }`}
-                >
-                  {layer.kind === 'image' && layer.image ? (
-                    <img
-                      src={layer.image}
-                      alt={layer.text || 'Custom artwork'}
-                      className="w-full h-auto object-contain pointer-events-none drop-shadow-sm"
-                    />
-                  ) : (
-                    <span
-                      style={{
-                        color: layer.color,
-                        fontFamily: layer.font,
-                        fontWeight: 900,
-                        fontSize:
-                          layer.kind === 'art'
-                            ? `${Math.max(22, layer.scale * 0.9)}px`
-                            : `${Math.max(13, layer.scale * 0.44)}px`,
-                        lineHeight: 1.05,
-                        whiteSpace: 'nowrap',
-                        textShadow: '0 1px 2px rgba(0,0,0,0.18)',
-                      }}
-                    >
-                      {layer.text}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
+      {failed && <p role="alert" className="absolute inset-0 grid place-items-center bg-[#e3e4e8] p-8 text-center text-sm">The picture couldn’t load. Reload the page to try again.</p>}
+      <div className="absolute right-4 top-4 flex gap-px bg-gray-200" role="group" aria-label="Zoom">
+        <button type="button" className={tool} aria-label="Zoom out" disabled={zoom <= 1} onClick={() => setZoom(z => Math.max(1, +(z - 0.25).toFixed(2)))}>−</button>
+        <button type="button" className={tool} aria-label="Zoom in" disabled={zoom >= 2} onClick={() => setZoom(z => Math.min(2, +(z + 0.25).toFixed(2)))}>+</button>
       </div>
     </div>
   );
