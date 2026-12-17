@@ -24,7 +24,7 @@ export const SizeSelector: React.FC<Props> = ({ sizes, selectedSize, onSelect, r
         </span>
         <div className="flex items-center gap-3 text-xs">
           {recommendedSize && sizes.includes(recommendedSize) && <span className="text-gray-600">Your size from your measurements: <strong className="text-obsidian">{recommendedSize}</strong></span>}
-          <Link href="/visualizer" className="text-obsidian hover:text-vermillion flex items-center gap-1 underline underline-offset-2">
+          <Link href="/fit?tab=size" className="text-obsidian hover:text-vermillion flex items-center gap-1 underline underline-offset-2">
             <Ruler size={12} /> Find my size
           </Link>
         </div>

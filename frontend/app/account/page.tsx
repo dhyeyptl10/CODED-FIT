@@ -86,8 +86,8 @@ function Account() {
             );
           })}
           <div className="hidden md:block mt-6 pt-6 border-t border-border-light space-y-1">
-            <Link href="/visualizer" className="flex items-center gap-3 px-4 py-2 text-sm text-gray-600 hover:text-obsidian"><Ruler size={15} /> My measurements</Link>
-            <Link href="/studio" className="flex items-center gap-3 px-4 py-2 text-sm text-gray-600 hover:text-obsidian"><Scissors size={15} /> Design studio</Link>
+            <Link href="/visualizer" className="flex items-center gap-3 px-4 py-2 text-sm text-gray-600 hover:text-obsidian"><Ruler size={15} /> My 3D body and measurements</Link>
+            <Link href="/studio" className="flex items-center gap-3 px-4 py-2 text-sm text-gray-600 hover:text-obsidian"><Scissors size={15} /> Customize</Link>
           </div>
         </nav>
 
