@@ -5,17 +5,7 @@ import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import type { BodyProfile, StoreProduct } from '@/services/api';
 import { useCatalog } from '@/lib/useCatalog';
-import { garmentFit, garmentShapes, suggestSize, FAMILY_LABEL, VERDICT_LABEL, type Verdict } from '@/lib/fitPreview';
-import type { GarmentOverlay } from './BodyFigure';
-
-const CATEGORIES = [
-  { slug: 't-shirts', label: 'T-shirts' },
-  { slug: 'shirts', label: 'Shirts' },
-  { slug: 'hoodies', label: 'Hoodies' },
-  { slug: 'jackets', label: 'Jackets' },
-  { slug: 'tailoring', label: 'Tailoring' },
-  { slug: 'trousers-denim', label: 'Trousers' }
-];
+import { familyOf, garmentFit, suggestSize, FAMILY_LABEL, VERDICT_LABEL, type Verdict } from '@/lib/fitPreview';
 
 const TONE: Record<Verdict, string> = {
   tight: 'text-[#e5192b]',
@@ -27,16 +17,19 @@ const TONE: Record<Verdict, string> = {
 
 interface Props {
   profile: BodyProfile;
-  cutout: { width: number; height: number } | null;
-  onOverlay: (o: GarmentOverlay | null) => void;
-  /** The piece and size being looked at, for the 3D twin. */
+  /** The piece and size being looked at, for the 3D figure. */
   onSelection?: (s: { product: StoreProduct; size: string } | null) => void;
 }
 
-/** Pick a product and size; see how it compares with your measurements and where it sits on your outline. */
-export function FitPreview({ profile, cutout, onOverlay, onSelection }: Props) {
-  const [category, setCategory] = useState('t-shirts');
-  const { products, loading, error, retry } = useCatalog({ category, limit: 12 });
+/** Pick a product and size; see how it compares with your measurements. */
+export function FitPreview({ profile, onSelection }: Props) {
+  const [picked, setPicked] = useState('');
+  const { products: all, loading, error, retry } = useCatalog();
+  // Only the clothing the shop has now, and only pieces we have a size chart for.
+  const sized = useMemo(() => all.filter(p => familyOf(p)), [all]);
+  const categories = useMemo(() => [...new Map(sized.map(p => [p.categorySlug, p.category as string]))], [sized]);
+  const category = picked || categories[0]?.[0] || '';
+  const products = useMemo(() => sized.filter(p => p.categorySlug === category), [sized, category]);
   const [product, setProduct] = useState<StoreProduct | null>(null);
   const [size, setSize] = useState('');
 
@@ -55,25 +48,17 @@ export function FitPreview({ profile, cutout, onOverlay, onSelection }: Props) {
     onSelection?.(product && size ? { product, size } : null);
   }, [product, size, onSelection]);
 
-  const cutW = cutout?.width ?? 0;
-  const cutH = cutout?.height ?? 0;
-  useEffect(() => {
-    if (!fit || !product || !cutW || !cutH) return onOverlay(null);
-    const shapes = garmentShapes(fit, profile, cutW, cutH);
-    onOverlay(shapes ? { ...shapes, color: product.colors[0]?.hex || '#777777', label: `${product.id}-${size}` } : null);
-  }, [fit, product, size, profile, cutW, cutH, onOverlay]);
-
   return (
     <section aria-labelledby="fit-preview-title">
-      <h2 id="fit-preview-title" className="font-headline text-2xl font-black uppercase tracking-tight">Try a piece on your profile</h2>
+      <h2 id="fit-preview-title" className="font-headline text-2xl font-black uppercase tracking-tight">Which size is yours?</h2>
       <p className="mt-1 text-sm text-gray-600">
-        Pick a piece and a size. We compare its size chart with your measurements and sketch where it sits on your outline.
+        Pick a piece and a size. We compare its size chart with your measurements and show it on a figure of your build.
       </p>
 
       <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Clothing type">
-        {CATEGORIES.map(c => (
-          <button key={c.slug} type="button" role="tab" aria-selected={category === c.slug} onClick={() => { setCategory(c.slug); setProduct(null); }} className={`cf-option shrink-0 ${category === c.slug ? 'is-active' : ''}`}>
-            {c.label}
+        {categories.map(([slug, label]) => (
+          <button key={slug} type="button" role="tab" aria-selected={category === slug} onClick={() => { setPicked(slug); setProduct(null); }} className={`cf-option shrink-0 ${category === slug ? 'is-active' : ''}`}>
+            {label}
           </button>
         ))}
       </div>
@@ -153,7 +138,7 @@ export function FitPreview({ profile, cutout, onOverlay, onSelection }: Props) {
             </table>
             <p className="mt-3 text-[13px] text-gray-700">{fit.hemNote}</p>
             <p className="mt-3 text-[11px] leading-relaxed text-gray-500">
-              The sketch shows where the garment sits, drawn from your measurements and our standard size chart. It isn’t a photo of the fabric on you.
+              The figure is drawn from your measurements and our standard size chart. To see the real piece on you, use Try on.
             </p>
           </div>
         </div>

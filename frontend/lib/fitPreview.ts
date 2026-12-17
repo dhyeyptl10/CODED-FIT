@@ -1,6 +1,5 @@
 /**
- * Fit preview: compares a garment's size-chart measurements with a body profile,
- * and works out where that garment would sit on the person's own outline.
+ * Fit preview: compares a garment's size-chart measurements with a body profile.
  *
  * GARMENT_CHART is CODED FIT's standard grading. Replace it with the pattern
  * measurements for each product when those are available.
@@ -38,10 +37,10 @@ export function familyOf(p: Pick<StoreProduct, 'categorySlug' | 'tags' | 'name'>
   const tags = (p.tags || []).map(t => t.toLowerCase());
   const has = (...t: string[]) => t.some(x => tags.includes(x) || p.name.toLowerCase().includes(x));
   switch (p.categorySlug) {
-    case 't-shirts': return 'tee';
-    case 'shirts': return 'shirt';
-    case 'hoodies': return 'hoodie';
-    case 'jackets': return 'jacket';
+    case 't-shirts': case 'polo-shirts': case 'tank-tops': return 'tee';
+    case 'shirts': case 'long-sleeve': return 'shirt';
+    case 'hoodies': case 'zip-hoodies': case 'sweatshirts': return 'hoodie';
+    case 'jackets': case 'windbreakers': case 'denim-jackets': case 'puffer-jackets': case 'cardigans': return 'jacket';
     case 'tailoring': return 'blazer';
     case 'trousers-denim': return has('shorts') ? 'shorts' : 'trousers';
     default: return null;
@@ -147,102 +146,3 @@ export function suggestSize(product: StoreProduct, body: BodyProfile): string | 
   }
   return sizes[sizes.length - 1] ?? null;
 }
-
-/* ───────── Drawing on the person's outline ───────── */
-
-type Pt = { x: number; y: number };
-
-/** Polygons (in cut-out pixels) for the garment as it would sit on the scanned body. */
-export function garmentShapes(fit: GarmentFit, body: BodyProfile, W: number, H: number): { body: string; sleeves: string[] } | null {
-  const scan = body.scan;
-  if (!scan?.landmarks?.length || scan.bodyTop === undefined || scan.bodyBottom === undefined) return null;
-  const P = (i: number): Pt => ({ x: scan.landmarks[i][0] * W, y: scan.landmarks[i][1] * H });
-  const pxPerIn = ((scan.bodyBottom - scan.bodyTop) * H) / (body.heightCm / 2.54);
-  const ls = P(11), rs = P(12), lh = P(23), rh = P(24);
-  const sMid = { x: (ls.x + rs.x) / 2, y: (ls.y + rs.y) / 2 };
-  const hMid = { x: (lh.x + rh.x) / 2, y: (lh.y + rh.y) / 2 };
-  const T = hMid.y - sMid.y;
-  // Person's left shoulder appears on the image's right in a front photo.
-  const dir = ls.x > rs.x ? 1 : -1;
-  const pts = (a: Pt[]) => a.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-
-  if (fit.family === 'trousers' || fit.family === 'shorts') {
-    // A worn garment's front width is about its girth / 2.7 (an ellipse, not a flat lay).
-    const halfWaist = (fit.waist / 2.7 / 2) * pxPerIn;
-    const waistY = hMid.y - T * 0.12;
-    const crotchY = hMid.y + T * 0.32;
-    const leg = (hip: Pt, knee: Pt, ankle: Pt, outer: number) => {
-      const hemY = Math.min(crotchY + fit.length * pxPerIn, ankle.y + 0.6 * pxPerIn);
-      const t = clamp01((hemY - hip.y) / Math.max(1, ankle.y - hip.y));
-      const kneeT = clamp01((knee.y - hip.y) / Math.max(1, ankle.y - hip.y));
-      const at = (tt: number) => (tt <= kneeT ? lerp(hip, knee, tt / Math.max(kneeT, 0.01)) : lerp(knee, ankle, (tt - kneeT) / Math.max(1 - kneeT, 0.01)));
-      const hem = at(t);
-      const half = (fit.style === 'relaxed' ? 4.2 : 3.4) * pxPerIn;
-      return { hem, half, outer };
-    };
-    const L = leg(P(23), P(25), P(27), dir);
-    const R = leg(P(24), P(26), P(28), -dir);
-    const shape = [
-      { x: hMid.x - dir * halfWaist, y: waistY },
-      { x: hMid.x + dir * halfWaist, y: waistY },
-      { x: L.hem.x + dir * L.half, y: L.hem.y },
-      { x: L.hem.x - dir * L.half * 0.9, y: L.hem.y },
-      { x: hMid.x, y: crotchY },
-      { x: R.hem.x + dir * R.half * 0.9, y: R.hem.y },
-      { x: R.hem.x - dir * R.half, y: R.hem.y }
-    ];
-    return { body: pts(shape), sleeves: [] };
-  }
-
-  const chart = GARMENT_CHART[fit.family];
-  const halfChest = (fit.chest / 2.7 / 2) * pxPerIn;
-  const halfHem = ((fit.style === 'slim' ? fit.waist : fit.chest) / 2.7 / 2) * pxPerIn;
-  const shoulderOut = chart.dropShoulder * pxPerIn * 0.5;
-  const neckHalf = Math.abs(ls.x - rs.x) * 0.2;
-  const shoulderTop = sMid.y - T * 0.04;
-  const armpitY = sMid.y + T * 0.24;
-  const hemY = shoulderTop + fit.length * pxPerIn * 0.97;
-  const hemX = sMid.x + (hMid.x - sMid.x) * clamp01((hemY - sMid.y) / T);
-  const seamL = { x: ls.x + dir * shoulderOut, y: ls.y - T * 0.02 };
-  const seamR = { x: rs.x - dir * shoulderOut, y: rs.y - T * 0.02 };
-  const shape = [
-    { x: sMid.x - dir * neckHalf, y: shoulderTop - T * 0.03 },
-    { x: sMid.x, y: shoulderTop + T * 0.07 },
-    { x: sMid.x + dir * neckHalf, y: shoulderTop - T * 0.03 },
-    seamL,
-    { x: sMid.x + dir * halfChest, y: armpitY },
-    { x: hemX + dir * halfHem, y: hemY },
-    { x: hemX - dir * halfHem, y: hemY },
-    { x: sMid.x - dir * halfChest, y: armpitY },
-    seamR
-  ];
-  const sleeve = (seam: Pt, elbow: Pt, wrist: Pt, out: number) => {
-    const armLenPx = dist(seam, elbow) + dist(elbow, wrist);
-    const want = Math.min(fit.sleeve * pxPerIn, armLenPx * 1.08);
-    const end = want <= dist(seam, elbow) ? lerp(seam, elbow, want / Math.max(1, dist(seam, elbow))) : lerp(elbow, wrist, Math.min(1.08, (want - dist(seam, elbow)) / Math.max(1, dist(elbow, wrist))));
-    const topW = 2.6 * pxPerIn;
-    const endW = (chart.sleeve === 'long' ? 1.7 : 2.2) * pxPerIn;
-    const nrm = (a: Pt, b: Pt) => { const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1; return { x: -dy / l, y: dx / l }; };
-    const n1 = nrm(seam, elbow);
-    const mid = want > dist(seam, elbow) ? elbow : end;
-    const n2 = nrm(mid, end.x === mid.x && end.y === mid.y ? { x: mid.x, y: mid.y + 1 } : end);
-    const s = Math.sign(n1.x * out) || 1;
-    const poly = [
-      { x: seam.x + n1.x * topW * s * 0.2, y: seam.y + n1.y * topW * s * 0.2 },
-      { x: seam.x - n1.x * topW * s, y: seam.y - n1.y * topW * s + T * 0.2 },
-      ...(mid !== end ? [{ x: mid.x - n2.x * endW * s * 1.1, y: mid.y - n2.y * endW * s * 1.1 }] : []),
-      { x: end.x - n2.x * endW * s, y: end.y - n2.y * endW * s },
-      { x: end.x + n2.x * endW * s, y: end.y + n2.y * endW * s },
-      ...(mid !== end ? [{ x: mid.x + n2.x * endW * s * 1.1, y: mid.y + n2.y * endW * s * 1.1 }] : [])
-    ];
-    return pts(poly);
-  };
-  return {
-    body: pts(shape),
-    sleeves: [sleeve(seamL, P(13), P(15), dir), sleeve(seamR, P(14), P(16), -dir)]
-  };
-}
-
-const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
-const lerp = (a: Pt, b: Pt, t: number): Pt => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
-const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);

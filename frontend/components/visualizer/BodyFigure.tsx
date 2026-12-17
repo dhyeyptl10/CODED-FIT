@@ -9,13 +9,6 @@ const BONES: [number, number][] = [
   [23, 25], [25, 27], [24, 26], [26, 28], [27, 29], [28, 30], [29, 31], [30, 32]
 ];
 
-export interface GarmentOverlay {
-  body: string;
-  sleeves: string[];
-  color: string;
-  label: string;
-}
-
 interface Props {
   src: string;
   width: number;
@@ -25,18 +18,16 @@ interface Props {
   bodyBottom?: number;
   heightCm: number;
   showPoints?: boolean;
-  overlay?: GarmentOverlay | null;
   className?: string;
 }
 
-/** The person's cut-out on a studio backdrop, with a height scale and optional pose points or garment. */
-export function BodyFigure({ src, width, height, landmarks, bodyTop, bodyBottom, heightCm, showPoints, overlay, className = '' }: Props) {
+/** The person's cut-out on a studio backdrop, with a height scale and optional pose points. */
+export function BodyFigure({ src, width, height, landmarks, bodyTop, bodyBottom, heightCm, showPoints, className = '' }: Props) {
   const top = (bodyTop ?? 0.04) * height;
   const bottom = (bodyBottom ?? 0.96) * height;
   const pxPerCm = (bottom - top) / heightCm;
   const ticks: number[] = [];
   for (let cm = 0; cm <= heightCm; cm += 10) ticks.push(cm);
-  const shade = overlay ? shadeOf(overlay.color) : '';
 
   return (
     <figure className={`cf-body-stage relative overflow-hidden rounded ${className}`}>
@@ -44,15 +35,6 @@ export function BodyFigure({ src, width, height, landmarks, bodyTop, bodyBottom,
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt="Your body outline" className="absolute inset-0 h-full w-full object-contain select-none" draggable={false} />
         <svg viewBox={`0 0 ${width} ${height}`} className="absolute inset-0 h-full w-full" aria-hidden="true">
-          <defs>
-            <linearGradient id="cf-garment-shade" x1="0" x2="1" y1="0" y2="0">
-              <stop offset="0" stopColor="#000" stopOpacity="0.28" />
-              <stop offset="0.22" stopColor="#000" stopOpacity="0" />
-              <stop offset="0.78" stopColor="#000" stopOpacity="0" />
-              <stop offset="1" stopColor="#000" stopOpacity="0.28" />
-            </linearGradient>
-          </defs>
-
           {/* Height scale */}
           <g className="cf-ruler">
             <line x1={width * 0.035} x2={width * 0.035} y1={top} y2={bottom} stroke="#e5192b" strokeWidth={Math.max(1.5, width * 0.004)} />
@@ -74,22 +56,6 @@ export function BodyFigure({ src, width, height, landmarks, bodyTop, bodyBottom,
               {heightCm} cm
             </text>
           </g>
-
-          {overlay && (
-            <g className="cf-garment" key={overlay.label}>
-              {/* A fit sketch, drawn like a technical flat: translucent fill, clear outline. */}
-              {[...overlay.sleeves, overlay.body].map((pts, i) => (
-                <polygon key={i} points={pts} fill={overlay.color} fillOpacity={0.55} stroke="none" />
-              ))}
-              <polygon points={overlay.body} fill="url(#cf-garment-shade)" />
-              {[...overlay.sleeves, overlay.body].map((pts, i) => (
-                <polygon key={`o${i}`} points={pts} fill="none" stroke={shade} strokeWidth={width * 0.005} strokeLinejoin="round" />
-              ))}
-              {[...overlay.sleeves, overlay.body].map((pts, i) => (
-                <polygon key={`w${i}`} points={pts} fill="none" stroke="#fff" strokeOpacity={0.7} strokeWidth={width * 0.0018} strokeDasharray={`${width * 0.012} ${width * 0.008}`} strokeLinejoin="round" />
-              ))}
-            </g>
-          )}
 
           {showPoints && landmarks && (
             <g>
@@ -114,16 +80,4 @@ export function BodyFigure({ src, width, height, landmarks, bodyTop, bodyBottom,
       </div>
     </figure>
   );
-}
-
-/** A darker edge colour for a garment fill. */
-function shadeOf(hex: string) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return 'rgba(0,0,0,.4)';
-  const n = parseInt(m[1], 16);
-  const r = n >> 16, g = (n >> 8) & 255, b = n & 255;
-  // Near-white garments get a mid-grey edge so the outline stays visible.
-  if (0.2126 * r + 0.7152 * g + 0.0722 * b > 200) return '#8a8a8a';
-  const f = (v: number) => Math.round(v * 0.62);
-  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
 }
