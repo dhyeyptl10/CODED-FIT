@@ -8,6 +8,7 @@ const Coupon = require('../models/Coupon');
 const CustomOutfit = require('../models/CustomOutfit');
 const config = require('../config/env');
 const { customJSON } = require('./serialize');
+const { makingPrice, forOrder } = require('./garmentDesign');
 
 const MONOGRAM_PRICE = 299;
 const STUDIO_TEXT_PRICE = 150;
@@ -27,6 +28,9 @@ const taxRate = unit => (unit <= 2500 ? 0.05 : 0.18);
 const inr = n => `₹${Math.round(n).toLocaleString('en-IN')}`;
 
 function customUnitPrice(product, custom, fabric, outfit) {
+  if (outfit && outfit.source === 'design') {
+    return product.price + (fabric ? fabric.priceAdd || 0 : 0) + makingPrice(outfit.garment);
+  }
   if (outfit && outfit.source === 'print-studio') {
     return product.price + (fabric ? fabric.priceAdd || 0 : 0) + printedSides(outfit.print?.layers) * PRINT_SIDE_PRICE;
   }
@@ -90,7 +94,7 @@ async function priceLines(rawLines, userId) {
       if (base.custom?.outfitId && !outfit) issue = 'This saved design no longer exists. Remove it to continue.';
       if (fabric && !fabric.inStock) issue = `${fabric.name} is out of stock. Remove this piece or choose another cloth.`;
       const unitPrice = customUnitPrice(p, base.custom, fabric, outfit);
-      return { ...base, product: brief(p), unitPrice, lineTotal: unitPrice * qty, available: MAX_QTY, issue };
+      return { ...base, product: brief(p), outfit: outfit ? outfitBrief(outfit, fabric) : null, unitPrice, lineTotal: unitPrice * qty, available: MAX_QTY, issue };
     }
     const v = (p.variants || []).find(x => String(x._id) === base.variantId);
     if (!v) {
@@ -124,7 +128,9 @@ const outfitBrief = (o, fabric) => ({
   fabricName: fabric?.name || o.fabricName,
   monogram: o.monogram,
   options: o.options,
-  printLayers: (o.print?.layers || []).map(l => ({ id: l.id, kind: l.kind, side: l.side, text: l.text, image: l.image }))
+  garment: forOrder(o.garment),
+  // Small artwork travels with the bag; large pictures stay with the saved design.
+  printLayers: (o.print?.layers || []).map(l => ({ id: l.id, kind: l.kind, side: l.side, text: l.text, image: l.image && l.image.length < 40000 ? l.image : undefined }))
 });
 
 const brief = p => ({ _id: p._id, name: p.name, slug: p.slug, images: p.images, price: p.price, compareAtPrice: p.compareAtPrice, status: p.status });
