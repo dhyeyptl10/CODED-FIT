@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { api, type AvatarPiece, type BodyProfile, type StoreProduct } from '@/services/api';
+import { api, suitsCut, type AvatarPiece, type BodyProfile, type StoreProduct } from '@/services/api';
 import { garmentFit, suggestSize } from '@/lib/fitPreview';
 import { kindOfProduct, roomChange, type PieceKind } from '@/lib/avatar/body';
 import type { AvatarStage } from '@/lib/avatar/stage';
@@ -32,7 +32,10 @@ const whole = (p?: AvatarPiece) => !!p && p.kind === 'top' && p.files.bottom ===
 /** My Fit: the store's clothes on your own 3D body, in your size, and into the bag. */
 export default function FittingRoom({ profile, hasPhoto, onNewPhoto, wearProduct, showPiece }: Props) {
   const { avatar, error, busy, run, change } = useAvatar();
-  const { products, loading, error: shopError, retry } = useCatalog({ limit: 200 });
+  const { products: shop, loading, error: shopError, retry } = useCatalog({ limit: 200 });
+  // Only what this body's cut can wear: men's or women's, and unisex.
+  const products = useMemo(() => shop.filter(p => suitsCut(avatar?.cut, p.gender)), [shop, avatar?.cut]);
+  const [note, setNote] = useState('');
   const stage = useRef<AvatarStage | null>(null);
   // A piece is seen on your photo first; the 3D, made beforehand, is one click away.
   const [view, setView] = useState<View>('photo');
@@ -111,6 +114,8 @@ export default function FittingRoom({ profile, hasPhoto, onNewPhoto, wearProduct
   useEffect(() => {
     if (asked.current || !wearProduct || !avatar || avatar.state === 'failed' || avatar.state === 'offline' || !products.length) return;
     asked.current = true;
+    const other = shop.find(p => p.id === wearProduct && !suitsCut(avatar.cut, p.gender));
+    if (other) return setNote(`${other.name} is cut for ${other.gender}, and your 3D body wears ${avatar.cut === 'women' ? 'women’s' : 'men’s'} clothes, so it can’t go on it.`);
     const product = products.find(p => p.id === wearProduct);
     const k = product && kindOfProduct(product);
     if (!product || !k) return;
@@ -147,7 +152,7 @@ export default function FittingRoom({ profile, hasPhoto, onNewPhoto, wearProduct
         busy={busy === 'make'}
         error={error}
         onNewPhoto={onNewPhoto}
-        onMake={() => run('make', () => api.createAvatar(profile))}
+        onMake={cut => run('make', () => api.createAvatar({ heightCm: profile.heightCm, weightKg: profile.weightKg, cut }))}
       />
     );
   }
@@ -171,6 +176,7 @@ export default function FittingRoom({ profile, hasPhoto, onNewPhoto, wearProduct
       </div>
       <div className="min-w-0 space-y-8">
         {error && <p role="alert" className="cf-error">{error}</p>}
+        {note && <p role="alert" className="cf-error">{note}</p>}
         {cards.map(({ piece, product }) => (
           <BuyCard key={product!.id} product={product!} profile={profile} size={sizeOf(product!)} onSize={s => setPicked(o => ({ ...o, [product!.id]: s }))} in3d={piece.state === 'done'} />
         ))}
@@ -198,6 +204,7 @@ export default function FittingRoom({ profile, hasPhoto, onNewPhoto, wearProduct
           onAdd={add}
           onRemove={key => setRemove(pieces.find(p => p.key === key) ?? null)}
           onNear={p => { if (p.state === 'done') for (const name of Object.values(p.files)) stage.current?.warm(name); }}
+          profile={profile}
         />
       </div>
     </div>

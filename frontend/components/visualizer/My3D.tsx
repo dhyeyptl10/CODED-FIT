@@ -39,7 +39,7 @@ export default function My3D({ profile, hasPhoto, onNewPhoto, children }: Props)
           error={error}
           onNewPhoto={onNewPhoto}
           onBack={again ? () => setAgain(false) : undefined}
-          onMake={() => run('make', async () => { const r = await api.createAvatar(profile); setAgain(false); return r; })}
+          onMake={cut => run('make', async () => { const r = await api.createAvatar({ heightCm: profile.heightCm, weightKg: profile.weightKg, cut }); setAgain(false); return r; })}
         />
         <div className="space-y-10">{children}</div>
       </div>

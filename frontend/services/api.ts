@@ -73,12 +73,19 @@ const send = <T>(method: string, url: string, body?: unknown) =>
 
 /* ───────── Shapes returned by the backend ───────── */
 
+/** Men's or women's clothes. */
+export type Cut = 'men' | 'women';
+/** Whether a piece of this cut can go on a body that wears `body` clothes. */
+export const suitsCut = (body: Cut | undefined, piece: string | undefined) => !piece || piece === 'unisex' || piece === (body ?? 'men');
+
 export interface ApiUser {
   id: string;
   name: string;
   email: string;
   phone?: string;
   role: 'customer' | 'admin';
+  /** Whose clothes the shop shows first: '' when not said. */
+  gender?: '' | 'men' | 'women' | 'other';
   createdAt?: string;
 }
 
@@ -160,6 +167,8 @@ export interface MyAvatar {
   /** The numbers of the day the photo was taken; the sliders move away from them. */
   photoHeightCm: number;
   photoWeightKg: number;
+  /** Whose clothes this body wears. Unisex pieces suit both; the other cut never goes on it. */
+  cut: Cut;
   heightCm: number;
   weightKg: number;
   wearing: Record<'top' | 'bottom' | 'shoes' | 'cap', string>;
@@ -457,19 +466,21 @@ export const api = {
 
   // My 3D: your own body and its wardrobe
   getAvatar: () => get<{ avatar: MyAvatar | null }>('/avatar'),
-  createAvatar: (body: { heightCm: number; weightKg: number }) => {
+  createAvatar: (body: { heightCm: number; weightKg: number; cut?: Cut }) => {
     const form = new FormData();
     form.append('consent', 'true');
+    if (body.cut) form.append('cut', body.cut);
     form.append('heightCm', String(body.heightCm));
     form.append('weightKg', String(body.weightKg));
     return upload<{ avatar: MyAvatar }>('/avatar', form);
   },
-  updateAvatar: (body: Partial<Pick<MyAvatar, 'heightCm' | 'weightKg' | 'wearing'>>) => send<{ success: boolean }>('PATCH', '/avatar', body),
+  updateAvatar: (body: Partial<Pick<MyAvatar, 'heightCm' | 'weightKg' | 'wearing' | 'cut'>>) => send<{ success: boolean }>('PATCH', '/avatar', body),
   deleteAvatar: () => send<{ message: string }>('DELETE', '/avatar'),
-  addAvatarPiece: (piece: { productId: string } | { file: File; kind: string; title?: string }) => {
+  addAvatarPiece: (piece: { productId: string } | { file: File; kind: string; title?: string; cut?: Cut }) => {
     const form = new FormData();
     if ('file' in piece) {
       form.append('kind', piece.kind);
+      if (piece.cut) form.append('cut', piece.cut);
       if (piece.title) form.append('title', piece.title);
       form.append('garment', piece.file);
     } else form.append('productId', piece.productId);

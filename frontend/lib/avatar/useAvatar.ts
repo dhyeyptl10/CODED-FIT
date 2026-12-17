@@ -51,13 +51,15 @@ export function useAvatar() {
 
   const saver = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Height, weight or clothes: shown at once, saved a moment later. */
-  const change = (patch: Partial<Pick<MyAvatar, 'heightCm' | 'weightKg' | 'wearing'>>) => {
+  const change = (patch: Partial<Pick<MyAvatar, 'heightCm' | 'weightKg' | 'wearing' | 'cut'>>) => {
     setAvatar(old => {
       if (!old) return old;
       const next = { ...old, ...patch };
+      // Another cut takes off what was worn: it was chosen for the other one.
+      if (patch.cut && patch.cut !== old.cut) next.wearing = { top: '', bottom: '', shoes: '', cap: '' };
       if (saver.current) clearTimeout(saver.current);
       saver.current = setTimeout(() => {
-        api.updateAvatar({ heightCm: next.heightCm, weightKg: next.weightKg, wearing: next.wearing }).catch(() => {});
+        api.updateAvatar({ heightCm: next.heightCm, weightKg: next.weightKg, cut: next.cut, wearing: next.wearing }).catch(() => {});
       }, 700);
       return next;
     });

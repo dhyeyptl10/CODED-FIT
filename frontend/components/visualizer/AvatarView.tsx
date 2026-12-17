@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Loader2, Pause, Play, RotateCcw } from 'lucide-react';
-import { api, errorMessage, type MyAvatar } from '@/services/api';
+import { api, errorMessage, type Cut, type MyAvatar } from '@/services/api';
 import { girthChange, waitText, type PieceKind } from '@/lib/avatar/body';
 import { AvatarStage, type Slot } from '@/lib/avatar/stage';
 
@@ -20,7 +20,7 @@ interface Props {
   picture: { url: string; alt: string };
   view: View;
   onView: (v: View) => void;
-  onChange: (patch: { heightCm?: number; weightKg?: number }) => void;
+  onChange: (patch: { heightCm?: number; weightKg?: number; cut?: Cut }) => void;
   /** Said while the 3D body is being made. */
   meanwhile: string;
   /** For the parent to load a piece before it is asked for. */
@@ -129,6 +129,15 @@ export function AvatarView({ avatar, outfit, rooms, picture, view, onView, onCha
       </div>
 
       <div className="mt-4 grid gap-5 border border-gray-200 p-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <p className="text-[13px] font-semibold">Clothes for</p>
+          <div className="mt-1.5 flex w-max border border-gray-900" role="group" aria-label="Clothes for">
+            {(['men', 'women'] as const).map(c => (
+              <button key={c} type="button" aria-pressed={avatar.cut === c} onClick={() => avatar.cut !== c && onChange({ cut: c })} className={`px-3.5 py-1.5 text-[13px] font-semibold capitalize ${avatar.cut === c ? 'bg-gray-900 text-white' : 'bg-white hover:bg-gray-50'}`}>{c}</button>
+            ))}
+          </div>
+          <p className="mt-1 text-[12px] text-gray-500">Only pieces for {avatar.cut ?? 'men'}, and unisex pieces, are offered. Changing it takes off what you wear.</p>
+        </div>
         <Slider label="Height" unit="cm" min={140} max={210} value={avatar.heightCm} onChange={v => onChange({ heightCm: v })} />
         <Slider label="Weight" unit="kg" min={40} max={150} value={avatar.weightKg} onChange={v => onChange({ weightKg: v })} />
         {changed && (
