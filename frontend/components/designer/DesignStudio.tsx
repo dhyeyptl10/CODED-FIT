@@ -3,14 +3,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Box, Download, ImagePlus, Loader2, RotateCcw, Ruler, ShoppingBag, Trash2, Type } from 'lucide-react';
+import { Box, Download, ImagePlus, Loader2, RotateCcw, Ruler, ShoppingBag, Sparkles, Trash2, Type } from 'lucide-react';
 import { api, errorMessage, type BodyProfile, type Fabric } from '@/services/api';
 import { inr } from '@/lib/collections';
 import { drawingUrl, photograph, pictureFile, readPicture, smallPicture } from '@/lib/designer/picture';
 import {
-  OPTIONS, PART_NAMES, PATTERNS, PRICES, STARTS, choices, fitting, inWords, makingPrice, printedSides, reopen, startFrom, wornOn,
+  FINISHING, OPTIONS, PART_NAMES, PATTERNS, PICKS, PRICES, STARTS, advice, applyTip, choices, finishWords, fitting, fromPick, inWords, makingPrice, printedSides, reopen, startFrom, wornOn,
   type GarmentDesign, type Layer, type Look, type Parts, type Side
 } from '@/lib/designer/parts';
+import { BUTTON_COLOURS, ZIP_COLOURS } from '@/lib/designer/draw';
 import { useCatalog } from '@/lib/useCatalog';
 import { useAuthStore } from '@/store/authStore';
 import { useCartStore } from '@/store/cartStore';
@@ -22,7 +23,8 @@ const COLOURS: [string, string][] = [
   ['Lilac', '#B3A3CC'], ['Sky', '#BFD0E3'], ['Cobalt', '#2A4B9B'], ['Navy', '#1F2A44'], ['Teal', '#1E5B57'], ['Forest', '#244A33'], ['Sage', '#8C9A7B'], ['Olive', '#5B5B36'],
   ['Brown', '#5A3E2B'], ['Grey', '#A3A6AB'], ['Charcoal', '#3A3D42'], ['Black', '#17181B']
 ];
-const TABS = [['garment', 'Garment'], ['shape', 'Shape'], ['colour', 'Colour'], ['print', 'Words and pictures'], ['cloth', 'Cloth and size']] as const;
+// From the first choice to the last button: every step is the customer's.
+const TABS = [['garment', 'Garment'], ['fabric', 'Fabric'], ['shape', 'Shape'], ['colour', 'Colour'], ['finish', 'Finishing'], ['print', 'Print'], ['size', 'Size']] as const;
 type Tab = (typeof TABS)[number][0];
 const FONT_NAMES: [Layer['font'], string][] = [['sans-serif', 'Plain'], ['serif', 'Classic'], ['monospace', 'Typewriter']];
 
@@ -100,9 +102,12 @@ export default function DesignStudio() {
   const setLook = (more: Partial<Look>) => change({ ...design, look: { ...look, ...more } });
   const setLayer = (more: Partial<Layer>) => change({ ...design, layers: layers.map(l => (l.id === selected ? { ...l, ...more } : l)) });
   const undo = () => { const last = past[past.length - 1]; if (last) { setDesign(last); setPast(p => p.slice(0, -1)); } };
+  const pick = (id: string) => { const fresh = fromPick(id); change({ ...fresh, layers: layers.length ? layers : [], notes: design.notes }); setPart(fresh.parts.kind === 'top' || fresh.parts.kind === 'dress' ? 'neck' : 'body'); };
   const begin = (id: string, cut: Parts['cut']) => { const fresh = startFrom(id, cut); change({ ...fresh, layers: layers.length ? layers : [], notes: design.notes }); setPart(fresh.parts.kind === 'top' || fresh.parts.kind === 'dress' ? 'neck' : 'body'); };
 
-  const shapeParts = (Object.keys(OPTIONS[parts.kind]) as (keyof Parts)[]).filter(k => offered(parts, k).length > 1);
+  const shapeParts = (Object.keys(OPTIONS[parts.kind]) as (keyof Parts)[]).filter(k => !FINISHING.includes(k) && offered(parts, k).length > 1);
+  const finishParts = FINISHING.filter(k => offered(parts, k).length > 1);
+  const tips = advice(design, profile);
   const open = shapeParts.includes(part) ? part : shapeParts[0];
 
   const addLayer = (l: Pick<Layer, 'kind' | 'text'> & { image?: string }) => {
@@ -134,7 +139,9 @@ export default function DesignStudio() {
     try {
       const { avatar } = await api.getAvatar();
       if (!avatar) return setNote({ text: 'Make your 3D body from a photo first, then every design can go on it.', error: false, link: { href: '/fit', label: 'Go to My fit' } });
-      const { key } = await api.addAvatarPiece({ file: await pictureFile(design, 'design.png'), kind: wornOn(parts.kind), title: design.name });
+      // Women's clothes never go on a man's body, nor men's on a woman's.
+      if ((avatar.cut ?? 'men') !== parts.cut) return setNote({ text: `This is cut for ${parts.cut}, and your 3D body wears ${avatar.cut === 'women' ? 'women’s' : 'men’s'} clothes. Start a ${avatar.cut === 'women' ? 'women’s' : 'men’s'} garment to see it on you.`, error: true });
+      const { key } = await api.addAvatarPiece({ file: await pictureFile(design, 'design.png'), kind: wornOn(parts.kind), title: design.name, cut: parts.cut });
       router.push(`/fit?piece=${key}`);
     } catch (e) { fail(e); } finally { setBusy(''); }
   };
@@ -166,14 +173,57 @@ export default function DesignStudio() {
       </div>
 
       <div className="min-w-0">
-        <div role="tablist" aria-label="Steps" className="flex gap-6 overflow-x-auto overflow-y-hidden border-b border-gray-200">
+        <div role="tablist" aria-label="Steps" className="flex gap-5 overflow-x-auto overflow-y-hidden border-b border-gray-200 [scrollbar-width:none]">
           {TABS.map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); if (id !== 'print') setSelected(''); }} className={`shrink-0 border-b-2 pb-3 text-[15px] font-semibold ${tab === id ? 'border-[#e5192b] text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-900'}`}>{label}</button>
           ))}
         </div>
 
         <div role="tabpanel" aria-label={TABS.find(t => t[0] === tab)![1]} className="space-y-8 py-6">
-          {tab === 'garment' && <Garments key={design.parts.cut} design={design} onPick={begin} />}
+          {tab === 'garment' && <Garments key={design.parts.cut} design={design} onPick={begin} onPickDesign={pick} />}
+
+          {tab === 'fabric' && (
+            <Row title="Fabric" value={fabric ? `${fabric.name}${fabric.priceAdd ? `, +${inr(fabric.priceAdd)}` : ''}` : undefined}>
+              <p className="-mt-1 mb-4 text-[13px] text-gray-600">Your garment is cut from the cloth you choose, in the colour you choose next.</p>
+              <div role="radiogroup" aria-label="Fabric" className="grid gap-3 sm:grid-cols-2">
+                {fabrics.map(f => (
+                  <button key={f.fabricId} type="button" role="radio" aria-checked={f.fabricId === fabricId} onClick={() => setFabricId(f.fabricId)} className={`flex items-start gap-3 border p-3.5 text-left ${f.fabricId === fabricId ? 'border-gray-900 shadow-[inset_0_0_0_1px_#111]' : 'border-gray-200 hover:border-gray-500'}`}>
+                    <span aria-hidden className="mt-0.5 h-10 w-10 shrink-0 rounded-full border border-gray-300" style={{ background: f.previewColor || '#eee' }} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-semibold leading-tight">{f.name}</span>
+                      <span className="mt-0.5 block text-[13px] text-gray-500">{[f.composition, f.gsm, f.origin].filter(Boolean).join(' · ')}</span>
+                      <span className="mt-1 block text-[13px] font-semibold tabular-nums">{f.priceAdd ? `+${inr(f.priceAdd)}` : 'Included'}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {!fabrics.length && <p className="text-[13px] text-gray-500">Loading the cloth…</p>}
+            </Row>
+          )}
+
+          {tab === 'finish' && (
+            <div className="space-y-8">
+              <p className="text-[15px] text-gray-600">The last details: what the buttons, zip and cords are made of, and the thread it is sewn with.</p>
+              {finishParts.map(k => (
+                <Row key={k} title={PART_NAMES[k]} value={offered(parts, k).find(o => o.id === parts[k])?.name}>
+                  <div role="radiogroup" aria-label={PART_NAMES[k]} className="flex flex-wrap gap-2">
+                    {offered(parts, k).map(o => {
+                      const dot = k === 'button' ? BUTTON_COLOURS[o.id] ?? look.detail : k === 'zipper' ? ZIP_COLOURS[o.id] ?? look.detail : k === 'cord' && o.id !== 'none' ? look.detail : k === 'stitch' && o.id === 'contrast' ? look.detail : '';
+                      return (
+                        <button key={o.id} type="button" role="radio" aria-checked={parts[k] === o.id} onClick={() => setPartTo(k, o.id)} className={`flex items-center gap-2 border px-3.5 py-2 text-sm ${parts[k] === o.id ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 hover:border-gray-900'}`}>
+                          {dot && <span aria-hidden className="h-4 w-4 rounded-full border border-black/20" style={{ background: dot }} />}
+                          {o.name}{priceOf(k, o.id) && <span className={parts[k] === o.id ? 'text-gray-300' : 'text-gray-500'}>{priceOf(k, o.id)}</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </Row>
+              ))}
+              {(finishParts.some(k => k !== 'stitch') || parts.stitch === 'contrast') && (
+                <Swatches title={parts.stitch === 'contrast' ? 'Colour of the cords, thread and matching buttons' : 'Colour of the cords and matching buttons'} value={look.detail} onPick={detail => setLook({ detail })} />
+              )}
+            </div>
+          )}
 
           {tab === 'shape' && (
             <div>
@@ -235,21 +285,8 @@ export default function DesignStudio() {
             </div>
           )}
 
-          {tab === 'cloth' && (
+          {tab === 'size' && (
             <>
-              <Row title="Cloth">
-                <div role="radiogroup" aria-label="Cloth" className="divide-y divide-gray-200 border border-gray-200">
-                  {fabrics.map(f => (
-                    <button key={f.fabricId} type="button" role="radio" aria-checked={f.fabricId === fabricId} onClick={() => setFabricId(f.fabricId)} className={`flex w-full items-center gap-4 px-4 py-3 text-left ${f.fabricId === fabricId ? 'bg-gray-100 shadow-[inset_3px_0_0_#e5192b]' : 'hover:bg-gray-50'}`}>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[15px] font-semibold">{f.name}</span>
-                        <span className="block text-[13px] text-gray-500">{[f.composition, f.gsm].filter(Boolean).join(' · ')}</span>
-                      </span>
-                      <span className="shrink-0 text-sm tabular-nums">{f.priceAdd ? `+${inr(f.priceAdd)}` : 'Included'}</span>
-                    </button>
-                  ))}
-                </div>
-              </Row>
               <Row title="Size" value={measured ? 'where we start cutting; your measurements do the rest' : undefined}>
                 <div role="radiogroup" aria-label="Size" className="flex flex-wrap gap-2">
                   {(base?.sizes ?? []).map(s => <button key={s} type="button" role="radio" aria-checked={s === wholeSize} onClick={() => setSize(s)} className={`min-w-12 border px-3 py-2.5 text-sm font-semibold ${s === wholeSize ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 hover:border-gray-900'}`}>{s}</button>)}
@@ -267,6 +304,23 @@ export default function DesignStudio() {
           )}
         </div>
 
+        <section aria-label="Our designer suggests" className="mb-6 border border-gray-200 bg-[#f7f7f8] p-5">
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold"><Sparkles size={16} className="text-[#e5192b]" /> Our designer suggests</h2>
+          {tips.length ? (
+            <ul className="mt-3 space-y-3">
+              {tips.map(t => (
+                <li key={t.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                  <p className="min-w-0 flex-1 text-[14px] leading-snug text-gray-700">{t.body && <span className="mr-1.5 bg-gray-900 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">For you</span>}{t.text}</p>
+                  <button type="button" onClick={() => change(applyTip(design, t))} className="shrink-0 border border-gray-900 bg-white px-3 py-1.5 text-[13px] font-semibold hover:bg-gray-900 hover:text-white">{t.label}</button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-[14px] text-gray-600">This one looks right to us. Change anything you like.</p>
+          )}
+          {!profile?.heightCm && <p className="mt-3 text-[13px] text-gray-500">{isAuthenticated ? <><Link href="/fit?tab=measure" className="cf-link">Add your height and weight</Link> for advice on your own body.</> : 'Sign in and add your height and weight for advice on your own body.'}</p>}
+        </section>
+
         <section aria-label="Your order" className="border border-gray-900 p-5">
           <div className="flex items-start justify-between gap-4">
             <label className="min-w-0 flex-1">
@@ -275,14 +329,14 @@ export default function DesignStudio() {
             </label>
             <p className="text-2xl font-semibold tabular-nums">{base && fabric ? inr(total) : '…'}</p>
           </div>
-          <p className="mt-1 text-[13px] text-gray-600">{inWords(parts)}. {colourName(look.main)}{look.pattern !== 'plain' ? `, ${PATTERNS.find(p => p.id === look.pattern)!.name.toLowerCase()}` : ''}{wholeSize ? `, size ${wholeSize}` : ''}.</p>
+          <p className="mt-1 text-[13px] text-gray-600">{inWords(parts)}{finishWords(parts) ? `, ${finishWords(parts)}` : ''}. {fabric ? `${fabric.name}, ` : ''}{colourName(look.main)}{look.pattern !== 'plain' ? `, ${PATTERNS.find(p => p.id === look.pattern)!.name.toLowerCase()}` : ''}{wholeSize ? `, size ${wholeSize}` : ''}.</p>
           {base && fabric && (
             <details className="mt-3 text-[13px] text-gray-600">
               <summary className="cursor-pointer font-semibold text-gray-900">What the price is made of</summary>
               <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 tabular-nums">
                 <dt>Plain garment</dt><dd>{inr(base.price)}</dd>
                 <dt>{fabric.name}</dt><dd>{fabric.priceAdd ? inr(fabric.priceAdd) : 'Included'}</dd>
-                <dt>Cutting and sewing your shape</dt><dd>{inr(making - printedSides(layers) * PRICES.printedSide)}</dd>
+                <dt>Cutting, sewing and finishing</dt><dd>{inr(making - printedSides(layers) * PRICES.printedSide)}</dd>
                 {printedSides(layers) > 0 && <><dt>Print, {printedSides(layers) === 2 ? 'both sides' : 'one side'}</dt><dd>{inr(printedSides(layers) * PRICES.printedSide)}</dd></>}
               </dl>
             </details>
@@ -313,7 +367,7 @@ function priceOf(part: keyof Parts, id: string): string {
   return add ? `+${inr(add)}` : '';
 }
 
-function Garments({ design, onPick }: { design: GarmentDesign; onPick: (id: string, cut: Parts['cut']) => void }) {
+function Garments({ design, onPick, onPickDesign }: { design: GarmentDesign; onPick: (id: string, cut: Parts['cut']) => void; onPickDesign: (id: string) => void }) {
   const [cut, setCut] = useState(design.parts.cut);
   const list = useMemo(() => STARTS.filter(s => s.cuts.includes(cut)).map(s => ({ id: s.id, name: s.name, design: startFrom(s.id, cut) })), [cut]);
   return (
@@ -326,6 +380,19 @@ function Garments({ design, onPick }: { design: GarmentDesign; onPick: (id: stri
       </div>
       <p className="mt-1 text-[13px] text-gray-600">Pick the one closest to your idea. Every part of it can be changed in the next steps.</p>
       <Drawings label="Garment" value={design.parts.cut === cut ? STARTS.find(s => s.name === design.name)?.id ?? '' : ''} options={list} onPick={id => onPick(id, cut)} />
+      <h2 className="mt-10 flex items-center gap-2 text-[15px] font-semibold"><Sparkles size={16} className="text-[#e5192b]" /> Or start from one of our designer’s picks</h2>
+      <p className="mt-1 text-[13px] text-gray-600">Whole designs, down to the buttons. Change anything after.</p>
+      <div role="radiogroup" aria-label="Designer picks" className="mt-4 grid gap-3 sm:grid-cols-2">
+        {PICKS.filter(p => p.cut === cut).map(p => (
+          <button key={p.id} type="button" role="radio" aria-checked={design.name === p.name} onClick={() => onPickDesign(p.id)} className={`flex gap-3 border p-2.5 text-left ${design.name === p.name ? 'border-gray-900 shadow-[inset_0_0_0_1px_#111]' : 'border-gray-200 hover:border-gray-500'}`}>
+            <span className="block aspect-[4/5] w-20 shrink-0 overflow-hidden bg-[#eeeeef]"><Small design={fromPick(p.id)} /></span>
+            <span className="min-w-0">
+              <span className="block text-[14px] font-semibold leading-tight">{p.name}</span>
+              <span className="mt-1 block text-[13px] leading-snug text-gray-600">{p.note}</span>
+            </span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -357,13 +424,11 @@ function Small({ design, closer }: { design: GarmentDesign; closer?: boolean }) 
 function Colours({ parts, look, design, busy, onLook, onTile }: { parts: Parts; look: Look; design: GarmentDesign; busy: boolean; onLook: (l: Partial<Look>) => void; onTile: (f?: File) => void }) {
   const file = useRef<HTMLInputElement>(null);
   const upper = parts.kind === 'top' || parts.kind === 'dress';
-  const details = upper ? parts.front !== 'closed' || parts.neck === 'hood' || parts.cuff === 'button' : true;
   return (
     <div className="space-y-8">
       <Swatches title={upper ? 'Body' : 'Cloth'} value={look.main} onPick={c => onLook({ main: c, sleeves: look.sleeves === look.main ? c : look.sleeves, trim: look.trim === look.main ? c : look.trim })} />
       {upper && parts.sleeve !== 'none' && <Swatches title="Sleeves" value={look.sleeves} onPick={sleeves => onLook({ sleeves })} />}
       <Swatches title={upper ? 'Collar, cuffs and edges' : 'Waistband and edges'} value={look.trim} onPick={trim => onLook({ trim })} />
-      {details && <Swatches title="Buttons, zip and cords" value={look.detail} onPick={detail => onLook({ detail })} />}
       <Row title="Pattern">
         <Drawings label="Pattern" value={look.pattern} options={PATTERNS.filter(p => p.id !== 'own' || look.tile).map(p => ({ ...p, extra: priceOf('pattern' as keyof Parts, p.id), design: { ...design, look: { ...look, pattern: p.id } } }))} onPick={pattern => onLook({ pattern })} />
         <button type="button" onClick={() => file.current?.click()} disabled={busy} className="cf-btn cf-btn-secondary mt-5">{busy ? <Loader2 size={16} className="animate-spin" /> : <ImagePlus size={16} />} Use your own picture as the cloth</button>
