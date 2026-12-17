@@ -3,29 +3,42 @@ import Link from 'next/link';
 import { Logo } from './Logo';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Search, X, Heart, User, ShoppingBag, ArrowUpRight, Package, MapPin, LogOut, Ruler, Camera, Scissors, Palette } from 'lucide-react';
+import { Search, X, Heart, User, ShoppingBag, ArrowUpRight, ChevronDown, Package, MapPin, LogOut } from 'lucide-react';
 import { useCartStore } from '@/store/cartStore';
 import { useAuthStore } from '@/store/authStore';
 import { useCatalog } from '@/lib/useCatalog';
-import { COLLECTIONS, shopHref, inr } from '@/lib/collections';
+import { COLLECTIONS, collectionName, shopHref, inr } from '@/lib/collections';
 
-const LINKS: [string, string][] = [
-  ['Shop', '/shop'],
-  ['Collections', '/#collection'],
-  ['New Beginning', '/#looks'],
-  ['Design studio', '/studio'],
-  ['My fit', '/fit'],
-  ['About', '#about'],
-  ['FAQ', '#faq']
+type Item = { label: string; href: string; text?: string };
+/** The main navigation. `at` are the pages that belong to an entry, so it stays marked there. */
+const NAV: { label: string; href: string; at: string[]; menu?: Item[] }[] = [
+  {
+    label: 'Shop', href: '/shop', at: ['/shop', '/product'],
+    menu: ['all', 't-shirts', 'hoodies', 'sweatshirts', 'jackets', 'polo-shirts', 'cardigans', 'tank-tops'].map(slug => ({ label: collectionName(slug), href: shopHref(slug) }))
+  },
+  { label: 'Collections', href: '/#collection', at: [] },
+  { label: 'New Beginning', href: '/#looks', at: [] },
+  {
+    label: 'Customize', href: '/studio', at: ['/studio', '/bespoke'],
+    menu: [
+      { label: 'Print your own', href: '/studio', text: 'Your words, art or photo on a T-shirt, sweatshirt or hoodie' },
+      { label: 'Design from scratch', href: '/studio?mode=design', text: 'A shirt, kurta, hoodie or jacket, part by part, the way you want it' },
+      { label: 'Made to measure', href: '/studio?mode=tailoring', text: 'Pick the cloth and colour, cut to your measurements' }
+    ]
+  },
+  {
+    label: 'My fit', href: '/fit', at: ['/fit', '/visualizer', '/try-on'],
+    menu: [
+      { label: 'Try on clothes', href: '/fit', text: 'See our pieces on your own 3D body' },
+      { label: 'Find my size', href: '/fit?tab=size', text: 'The right size for each kind of garment' },
+      { label: 'My 3D body', href: '/visualizer', text: 'Your body, height, weight and measurements' },
+      { label: 'Photo try-on', href: '/try-on', text: 'One piece on one photo' }
+    ]
+  }
 ];
+const HELP: [string, string][] = [['About', '#about'], ['FAQ', '#faq'], ['Track an order', '/account?tab=orders']];
 const MENU: [string, string][] = [['T-shirts', '/shop?category=t-shirts'], ['Sweatshirts', '/shop?category=sweatshirts'], ['Hoodies', '/shop?category=hoodies'], ['All clothing', '/shop']];
-const TOOLS: [typeof Ruler, string, string][] = [
-  [Palette, 'Design studio', '/studio'],
-  [Scissors, 'Made to measure', '/bespoke?mode=tailoring'],
-  [Ruler, 'My fit', '/fit'],
-  [Camera, 'Photo try-on', '/try-on']
-];
-const TICKER = ['Free standard shipping over ₹1,999', 'Use code CODED10 for 10% off', 'New drops every week', 'Design your own in the studio', 'Sizes from your own measurements'];
+const TICKER = ['Free standard shipping over ₹1,999', 'Use code CODED10 for 10% off', 'See it on your own 3D body in My fit', 'Print your own in Customize', 'Made to measure from your own measurements'];
 
 export function SiteHeader() {
   const { items, openDrawer } = useCartStore();
@@ -50,16 +63,21 @@ export function SiteHeader() {
     return products.filter(p => [p.name, ...p.colors.map(c => c.name), ...p.categories].join(' ').toLowerCase().includes(q)).slice(0, 6);
   }, [query, products]);
 
-  const activeHref = pathname === '/shop' || pathname.startsWith('/product') ? '/shop' : LINKS.find(([, h]) => h === pathname)?.[1] || '';
+  const activeHref = NAV.find(n => n.at.some(p => pathname === p || pathname.startsWith(`${p}/`)))?.href || '';
+
+  // Escape or a click closes the open submenu until the pointer or the focus comes back to it.
+  const [shut, setShut] = useState(false);
 
   // Sliding red indicator under the hovered (or current) link.
   const placeIndicator = (link: HTMLElement | null) => {
     const ind = indRef.current;
     if (!ind) return;
     ind.style.opacity = link ? '1' : '0';
-    if (link) { ind.style.setProperty('--x', `${link.offsetLeft}px`); ind.style.setProperty('--w', `${link.offsetWidth}px`); }
+    if (link) { const box = link.parentElement as HTMLElement; ind.style.setProperty('--x', `${box.offsetLeft}px`); ind.style.setProperty('--w', `${box.offsetWidth}px`); }
   };
-  const currentLink = () => (activeHref ? navRef.current?.querySelector<HTMLElement>(`a[href="${activeHref}"]`) || null : null);
+  const currentLink = () => (activeHref ? navRef.current?.querySelector<HTMLElement>(`.ed-nav-item > a[href="${activeHref}"]`) || null : null);
+
+  const topLink = (el: EventTarget) => (el as HTMLElement).closest('.ed-nav-item')?.querySelector<HTMLElement>(':scope > a') || null;
 
   useEffect(() => { setMenuOpen(false); setSearchOpen(false); setQuery(''); }, [pathname]);
   useEffect(() => {
@@ -72,7 +90,7 @@ export function SiteHeader() {
   useEffect(() => { if (searchOpen) setTimeout(() => searchRef.current?.focus(), 0); }, [searchOpen]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setMenuOpen(false); setSearchOpen(false); }
+      if (e.key === 'Escape') { setMenuOpen(false); setSearchOpen(false); setShut(true); }
       if (e.key === '/' && !(e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable]')) { e.preventDefault(); setSearchOpen(true); }
     };
     addEventListener('keydown', onKey);
@@ -127,14 +145,24 @@ export function SiteHeader() {
           <Link href="/" className="ed-brand" aria-label="Coded Fit home"><Logo /></Link>
           <nav
             ref={navRef}
-            className="ed-nav"
+            className={`ed-nav ${shut ? 'is-shut' : ''}`}
             aria-label="Main navigation"
-            onPointerOver={e => { const a = (e.target as HTMLElement).closest('a'); if (a) placeIndicator(a); }}
-            onPointerLeave={() => placeIndicator(currentLink())}
-            onFocus={e => placeIndicator((e.target as HTMLElement).closest('a'))}
-            onBlur={() => placeIndicator(currentLink())}
+            onPointerOver={e => { const a = topLink(e.target); if (a) placeIndicator(a); }}
+            onPointerLeave={() => { setShut(false); placeIndicator(currentLink()); }}
+            onFocus={e => placeIndicator(topLink(e.target))}
+            onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) { setShut(false); placeIndicator(currentLink()); } }}
+            onClick={e => { if ((e.target as HTMLElement).closest('a')) setShut(true); }}
           >
-            {LINKS.map(([label, href]) => <Link key={label} href={href} aria-current={href === activeHref ? 'page' : undefined}>{label}</Link>)}
+            {NAV.map(n => (
+              <div key={n.label} className="ed-nav-item" onPointerEnter={() => setShut(false)}>
+                <Link href={n.href} aria-current={n.href === activeHref ? 'page' : undefined}>{n.label}{n.menu && <ChevronDown size={13} aria-hidden="true" />}</Link>
+                {n.menu && (
+                  <ul className={`ed-sub ${n.menu[0].text ? 'has-text' : ''}`} aria-label={n.label}>
+                    {n.menu.map(m => <li key={m.label}><Link href={m.href}>{m.label}{m.text && <small>{m.text}</small>}</Link></li>)}
+                  </ul>
+                )}
+              </div>
+            ))}
             <span ref={indRef} className="nav-ind" aria-hidden="true" />
           </nav>
           <div className="ed-tools">
@@ -183,12 +211,18 @@ export function SiteHeader() {
             </form>
             {query.trim() && results}
             <div className="ed-drawer-main">
-              {LINKS.map(([label, href]) => <Link key={label} href={href} onClick={close}>{label} <ArrowUpRight size={18} /></Link>)}
+              {NAV.map(n => <Link key={n.label} href={n.href} aria-current={n.href === activeHref ? 'page' : undefined} onClick={close}>{n.label} <ArrowUpRight size={18} /></Link>)}
             </div>
             <h3>Collections</h3>
             <div className="ed-drawer-grid">{COLLECTIONS.map(([slug, label]) => <Link key={slug} href={shopHref(slug)} onClick={close}>{label}</Link>)}</div>
-            <h3>Make it yours</h3>
-            <div className="ed-drawer-list">{TOOLS.map(([Icon, label, href]) => <Link key={label} href={href} onClick={close}><Icon size={16} /> {label}</Link>)}</div>
+            {NAV.filter(n => n.menu?.[0].text).map(n => (
+              <div key={n.label}>
+                <h3>{n.label}</h3>
+                <div className="ed-drawer-list">{n.menu!.map(m => <Link key={m.label} href={m.href} onClick={close}>{m.label}</Link>)}</div>
+              </div>
+            ))}
+            <h3>Help</h3>
+            <div className="ed-drawer-grid">{HELP.map(([label, href]) => <Link key={label} href={href} onClick={close}>{label}</Link>)}</div>
             {user ? (
               <>
                 <h3>Signed in as {user.name}</h3>
