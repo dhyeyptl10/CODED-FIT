@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const outfitSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    source: { type: String, enum: ['bespoke', 'design-studio', 'print-studio', 'tailoring'], required: true },
+    source: { type: String, enum: ['bespoke', 'design-studio', 'print-studio', 'tailoring', 'design'], required: true },
     title: { type: String, required: true, maxlength: 120 },
     baseProduct: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
     size: String,
@@ -31,7 +31,11 @@ const outfitSchema = new mongoose.Schema(
     },
     // Tailoring studio: construction details.
     options: { collar: String, cuff: String, button: String, pocket: String, _id: false },
+    // Design from scratch: parts, colours, pattern, words and pictures (cleaned by services/garmentDesign.js).
+    garment: mongoose.Schema.Types.Mixed,
     previewImage: String,
+    // Deleted by the customer after it was ordered: kept for the workshop only.
+    hidden: Boolean,
     estimatedPrice: Number
   },
   { timestamps: true }

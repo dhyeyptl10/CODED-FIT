@@ -10,6 +10,12 @@ const customSchema = new mongoose.Schema(
     monogram: String,
     notes: String,
     measurements: { type: Map, of: Number },
+    garmentType: String,
+    colorHex: String,
+    // Collar, cuff, buttons and pocket of a made-to-measure piece.
+    options: { collar: String, cuff: String, button: String, pocket: String, _id: false },
+    // A garment designed from scratch, without its pictures (they stay with the saved design).
+    garment: mongoose.Schema.Types.Mixed,
     previewImage: String
   },
   { _id: false }
