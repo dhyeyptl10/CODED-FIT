@@ -44,3 +44,6 @@ backend/uploads/*
 
 # Copied from node_modules by frontend/scripts/copy-mediapipe.mjs
 frontend/public/mediapipe/
+
+# Browser test logs and screenshots
+.playwright-mcp/
