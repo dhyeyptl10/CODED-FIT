@@ -1,74 +1,35 @@
 'use client';
 
-import React from 'react';
-import Link from 'next/link';
-import { Sparkles, ArrowLeft, Ruler, Camera, Scissors } from 'lucide-react';
-import { AvatarViewer } from '@/components/bespoke/AvatarViewer';
-import { CustomizerPanel } from '@/components/bespoke/CustomizerPanel';
-import {SavedLooks} from '@/components/bespoke/SavedLooks';
-import { VoiceButton } from '@/components/ai/VoiceButton';
+import React, { useEffect, useState } from 'react';
+import { api, type BodyProfile } from '@/services/api';
+import { syncFitStore } from '@/lib/fitProfile';
+import { useAuthStore } from '@/store/authStore';
+import { CustomizerPanel } from './CustomizerPanel';
+import { SavedLooks } from './SavedLooks';
+import { WardrobeScene } from './WardrobeScene';
 
-export default function BespokeStudioPage() {
+/** Made to measure: the piece on a figure of your build, and every choice beside it. */
+export default function TailoringStudio() {
+  const { isAuthenticated, ready } = useAuthStore();
+  const [profile, setProfile] = useState<BodyProfile | null | undefined>(undefined);
+
+  useEffect(() => {
+    if (!ready) return;
+    if (!isAuthenticated) return setProfile(null);
+    let active = true;
+    api.getBodyProfile()
+      .then(({ fitProfile }) => { if (active) { setProfile(fitProfile); syncFitStore(fitProfile); } })
+      .catch(() => active && setProfile(null));
+    return () => { active = false; };
+  }, [ready, isAuthenticated]);
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-      {/* Top Studio Bar */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-border-light">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/shop"
-            className="p-2 text-gray-500 hover:text-obsidian rounded-lg hover:bg-alabaster transition-colors"
-            title="Back to Catalog"
-          >
-            <ArrowLeft size={18} />
-          </Link>
-          <div>
-            <div className="flex items-center gap-2 text-[10px] font-mono font-bold text-gold-dark uppercase tracking-widest">
-              <Sparkles size={12} />
-              <span>3D UNIT-OF-ONE TAILORING</span>
-            </div>
-            <h1 className="font-headline font-black text-2xl text-obsidian tracking-tight uppercase">
-              YOUR CHARACTER. YOUR FIT.
-            </h1>
-          </div>
-        </div>
-
-        {/* Quick Links to Fit Profile & Try-On */}
-        <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-          <Link
-            href="/fit"
-            className="bg-alabaster hover:bg-gold/10 text-obsidian px-3 py-2 rounded-lg border border-border-light flex items-center gap-1.5 transition-colors"
-          >
-            <Ruler size={13} className="text-gold" />
-            <span>MY FIT</span>
-          </Link>
-
-          <Link
-            href="/try-on"
-            className="bg-alabaster hover:bg-gray-200 text-obsidian px-3 py-2 rounded-lg border border-border-light flex items-center gap-1.5 transition-colors"
-          >
-            <Camera size={13} />
-            <span>PHOTO TRY-ON</span>
-          </Link>
-
-          <div className="ml-1">
-            <VoiceButton />
-          </div>
-        </div>
+    <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <div className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+        <WardrobeScene />
+        {isAuthenticated && <SavedLooks />}
       </div>
-
-      <SavedLooks />
-      {/* Main 2-Column Bespoke Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start min-h-[640px]">
-        {/* Left: 3D Viewport */}
-        <div className="lg:col-span-7 h-[410px] sm:h-[560px] lg:h-[640px]">
-          <AvatarViewer />
-        </div>
-
-        {/* Right: Customization Controls & Drawer */}
-        <div className="lg:col-span-5 min-w-0 lg:h-[640px]">
-          <CustomizerPanel />
-        </div>
-      </div>
+      <CustomizerPanel profile={profile} />
     </div>
   );
 }

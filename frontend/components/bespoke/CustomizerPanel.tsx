@@ -1,212 +1,187 @@
 'use client';
 
-import React from 'react';
-import {useCatalog} from '@/lib/useCatalog';
-import { ShoppingBag } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Loader2, Ruler, ShoppingBag } from 'lucide-react';
+import type { ButtonStyle, CollarStyle, CuffStyle } from '@coded-fit/shared';
+import { api, errorMessage, type BodyProfile, type Fabric } from '@/services/api';
+import { inr } from '@/lib/collections';
+import { baseFor, COLLAR_PRICE, detailsFor, MONOGRAM_PRICE, offered, tailoringPrice } from '@/lib/tailoring';
+import { useCatalog } from '@/lib/useCatalog';
 import { useAuthStore } from '@/store/authStore';
-import { api, errorMessage } from '@/services/api';
-import { GarmentType } from '@coded-fit/shared';
-import { useCustomizerStore } from '@/store/customizerStore';
 import { useCartStore } from '@/store/cartStore';
-import { useFitStore } from '@/store/fitStore';
-import { FabricSelector } from './FabricSelector';
-import { CollarSelector } from './CollarSelector';
-import { CuffSelector } from './CuffSelector';
-import { ButtonSelector } from './ButtonSelector';
-import { MonogramEditor } from './MonogramEditor';
+import { useCustomizerStore, type Cut } from '@/store/customizerStore';
 
-const GARMENT_TYPES: { id: GarmentType; label: string }[] = [
-  { id: 'shirt', label: 'Bespoke Shirt' },
-  { id: 'tshirt', label: 'Fitted Tee' },
-  { id: 'oversized-tee', label: 'Boxy Tee' },
-  { id: 'hoodie', label: 'Atelier Hoodie' },
-  { id: 'pants', label: 'Pleated Trouser' }
+const COLOURS: [string, string][] = [
+  ['Navy', '#1F2A44'], ['Black', '#17181B'], ['White', '#FFFFFF'], ['Cream', '#EFE7D6'],
+  ['Charcoal', '#3A3D42'], ['Wine', '#6B2232'], ['Forest', '#244A33'], ['Sand', '#C9B58F']
+];
+const CUTS: { id: Cut; name: string; note: string }[] = [
+  { id: 'slim', name: 'Slim', note: 'Close to the body' },
+  { id: 'regular', name: 'Regular', note: 'Easy, classic room' },
+  { id: 'relaxed', name: 'Relaxed', note: 'Loose and roomy' },
+  { id: 'oversized', name: 'Oversized', note: 'Extra wide and long' }
+];
+const COLLARS: { id: CollarStyle; name: string; note: string }[] = [
+  { id: 'spread', name: 'Spread', note: 'The everyday collar' },
+  { id: 'cutaway', name: 'Cutaway', note: `Wide open points, +₹${COLLAR_PRICE}` },
+  { id: 'band', name: 'Band', note: `Stands up, no points, +₹${COLLAR_PRICE}` },
+  { id: 'cuban', name: 'Cuban', note: `Open neck, +₹${COLLAR_PRICE}` }
+];
+const CUFFS: { id: CuffStyle; name: string; note: string }[] = [
+  { id: 'barrel', name: 'Single button', note: 'Square corner' },
+  { id: 'rounded', name: 'Rounded', note: 'Soft corner' },
+  { id: 'mitered', name: 'Angled', note: 'Cut corner' },
+  { id: 'french', name: 'French', note: 'Folded back, for cufflinks' }
+];
+const BUTTONS: { id: ButtonStyle; name: string; note: string }[] = [
+  { id: 'matte-obsidian', name: 'Matte black', note: 'Plain and dark' },
+  { id: 'mother-of-pearl', name: 'Mother of pearl', note: 'Light, with a shine' },
+  { id: 'horn', name: 'Horn', note: 'Warm brown' },
+  { id: 'antique-brass', name: 'Antique brass', note: 'Metal' }
 ];
 
-const COLOR_PALETTE = [
-  { name: 'Obsidian Black', hex: '#0B0C0F' },
-  { name: 'Pure Porcelain', hex: '#FFFFFF' },
-  { name: 'Alabaster Cream', hex: '#FAF8F5' },
-  { name: 'Deep Navy', hex: '#1E3A8A' },
-  { name: 'Atelier Red', hex: '#7F1D1D' },
-  { name: 'Ahmedabad Gold', hex: '#C9A84C' },
-  { name: 'Charcoal Slate', hex: '#282B30' },
-  { name: 'Forest Olive', hex: '#0F766E' }
-];
+/** `profile` is undefined while it loads and null when there is none. */
+export function CustomizerPanel({ profile }: { profile: BodyProfile | null | undefined }) {
+  const design = useCustomizerStore();
+  const { change } = design;
+  const { isAuthenticated, openLoginModal } = useAuthStore();
+  const { products, loading, error: shopError, retry } = useCatalog({ customizable: 'true' });
+  const [fabrics, setFabrics] = useState<Fabric[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
 
-const FIT_OPTIONS = ['slim', 'regular', 'relaxed', 'oversized'] as const;
+  useEffect(() => { api.getFabrics().then(r => setFabrics(r.fabrics.filter(f => f.inStock))).catch(e => setNote({ text: errorMessage(e), error: true })); }, []);
 
-export const CustomizerPanel: React.FC = () => {
-  const {
-    garmentType,
-    colorHex,
-    colorName,
-    fit,
-    activeTab,
-    setGarmentType,
-    setColor,
-    setFit,
-    setActiveTab,
-    getCustomizationSnapshot
-  } = useCustomizerStore();
+  const garments = offered(products);
+  const product = baseFor(design.garmentType, products);
+  // A garment the store doesn't make (any more) gives way to the first one it does.
+  useEffect(() => { if (garments.length && !product) change({ garmentType: garments[0].id }); }, [garments, product, change]);
+  useEffect(() => { if (fabrics.length && !fabrics.some(f => f.fabricId === design.fabricId)) change({ fabricId: fabrics[0].fabricId }); }, [fabrics, design.fabricId, change]);
 
-  const {products}=useCatalog();
-  const categories:Record<string,string>={shirt:'Shirts',tshirt:'T-Shirts','oversized-tee':'T-Shirts',hoodie:'Hoodies',pants:'Bottoms',jacket:'Jackets'};
-  // Only pieces the store offers made to measure can be tailored.
-  const product=products.find(p=>p.customizable&&p.category===categories[garmentType]);
-  React.useEffect(()=>{if(product)useCustomizerStore.setState({basePrice:product.price});},[product?.id,product?.price]);
-  const { recommendedSize, verifiedByUser } = useFitStore();
-  const [size,setSize]=React.useState('');
-  React.useEffect(()=>{if(product&&!product.sizes.includes(size))setSize(verifiedByUser&&product.sizes.includes(recommendedSize)?recommendedSize:product.sizes.includes('M')?'M':product.sizes[0]||'');},[product?.id,size,verifiedByUser,recommendedSize]);
-  const [busy, setBusy] = React.useState(false);
-  const [note, setNote] = React.useState<{text:string;error:boolean}|null>(null);
+  if (loading) return <p role="status" className="text-gray-500">Loading garments…</p>;
+  if (shopError) return <p role="alert" className="cf-error">{shopError} <button type="button" className="underline" onClick={retry}>Try again</button></p>;
+  if (!product) return <p className="text-[15px] text-gray-600">Made to measure is closed at the moment. You can still <Link href="/studio" className="cf-link">print your own piece</Link>.</p>;
 
-  const snapshot = getCustomizationSnapshot();
+  const details = detailsFor(design.garmentType);
+  const fabric = fabrics.find(f => f.fabricId === design.fabricId);
+  const label = garments.find(g => g.id === design.garmentType)?.label ?? product.name;
+  const total = tailoringPrice({ garment: design.garmentType, base: product.price, fabric: fabric?.priceAdd ?? 0, collar: design.collar, monogram: design.monogram });
+  // The block we start cutting from; the measurements do the rest.
+  const size = [profile?.recommendedSize, 'M', product.sizes[0]].find(s => s && product.sizes.includes(s)) ?? '';
 
-  const handleAddCustomToBag = async () => {
-    if(!product||busy) return;
-    const auth=useAuthStore.getState();
-    if(!auth.isAuthenticated){auth.openLoginModal('signin');setNote({text:'Sign in to save your design and add it to your bag.',error:true});return;}
-    const s = useCustomizerStore.getState();
-    setBusy(true);setNote(null);
-    try{
-      const {outfit}=await api.saveDesign({source:'tailoring',productId:product.id,size,colorName,colorHex,fit,fabricId:s.fabricId,garmentType,collar:s.collar,cuff:s.cuff,button:s.button,pocket:s.pocket,monogram:s.monogramEnabled?s.monogramText:'',title:`Tailored ${product.name}`});
-      await useCartStore.getState().addCustom({productId:product.id,size,color:colorName,qty:1,outfitId:outfit._id});
-      setNote({text:`Added to your bag at ₹${Math.round(outfit.estimatedPrice).toLocaleString('en-IN')}.`,error:false});
-    }catch(e){setNote({text:errorMessage(e),error:true});}finally{setBusy(false);}
+  const addToBag = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const { outfit } = await api.saveDesign({
+        source: 'tailoring', productId: product.id, size, garmentType: design.garmentType, fabricId: design.fabricId,
+        colorName: design.colorName, colorHex: design.colorHex, fit: design.fit,
+        collar: details.includes('collar') ? design.collar : 'spread', cuff: details.includes('cuff') ? design.cuff : 'barrel',
+        button: details.includes('button') ? design.button : 'standard', pocket: 'none',
+        monogram: design.monogram.trim(), title: `Made to measure ${label.toLowerCase()}, ${design.colorName.toLowerCase()}`
+      });
+      await useCartStore.getState().addCustom({ productId: product.id, size, color: design.colorName, qty: 1, outfitId: outfit._id });
+      setNote({ text: `In your bag at ${inr(outfit.estimatedPrice)}.`, error: false });
+    } catch (e) {
+      setNote({ text: errorMessage(e), error: true });
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
-    <div className="flex flex-col h-full bg-porcelain rounded-2xl border border-border-light shadow-sm overflow-hidden">
-      {/* 1. Header with Garment Type Pills */}
-      <div className="p-4 bg-alabaster border-b border-border-light">
-        <span className="text-[10px] font-mono font-bold text-gray-500 uppercase tracking-widest block mb-2">
-          SELECT GARMENT ARCHETYPE
-        </span>
-        <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-          {GARMENT_TYPES.map((g) => (
-            <button
-              key={g.id}
-              onClick={() => setGarmentType(g.id)}
-              className={`px-3 py-1.5 rounded-full font-mono text-xs font-bold whitespace-nowrap transition-colors border ${
-                garmentType === g.id
-                  ? 'bg-obsidian text-porcelain border-obsidian'
-                  : 'bg-porcelain text-obsidian border-border-light hover:border-obsidian'
-              }`}
-            >
-              {g.label}
+    <div className="space-y-9">
+      <Part title="Garment">
+        <Choices label="Garment" value={design.garmentType} onPick={id => change({ garmentType: id })} options={garments.map(g => ({ id: g.id, name: g.label, note: `From ${inr(baseFor(g.id, products)!.price)}` }))} />
+      </Part>
+
+      <Part title="Cloth">
+        <div role="radiogroup" aria-label="Cloth" className="divide-y divide-gray-200 border border-gray-200">
+          {fabrics.map(f => (
+            <button key={f.fabricId} type="button" role="radio" aria-checked={f.fabricId === design.fabricId} onClick={() => change({ fabricId: f.fabricId })} className={`flex w-full items-center gap-4 px-4 py-3 text-left ${f.fabricId === design.fabricId ? 'bg-gray-100 shadow-[inset_3px_0_0_#e5192b]' : 'hover:bg-gray-50'}`}>
+              <span className="h-8 w-8 shrink-0 rounded-full border border-gray-300" style={{ background: f.previewColor }} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold">{f.name}</span>
+                <span className="block text-[13px] text-gray-500">{[f.composition, f.gsm].filter(Boolean).join(' · ')}</span>
+              </span>
+              <span className="shrink-0 text-sm tabular-nums">{f.priceAdd ? `+${inr(f.priceAdd)}` : 'Included'}</span>
             </button>
           ))}
         </div>
-      </div>
+      </Part>
 
-      {/* 2. Customization Tabs */}
-      <div className="flex border-b border-border-light text-xs font-mono bg-porcelain">
-        {(['garment', 'fabric', 'color', 'details'] as const).map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`flex-1 py-2.5 font-bold uppercase transition-colors text-center ${
-              activeTab === tab
-                ? 'text-obsidian border-b-2 border-gold bg-alabaster/40'
-                : 'text-gray-400 hover:text-obsidian'
-            }`}
-          >
-            {tab}
-          </button>
-        ))}
-      </div>
-
-      {/* 3. Tab Body */}
-      <div className="flex-1 overflow-y-auto p-5 space-y-6">
-        {/* Garment Fit Tab */}
-        {(activeTab === 'garment' || activeTab === 'details') && (
-          <div className="space-y-3">
-            <label className="text-xs font-mono font-bold text-gray-700 uppercase block">
-              DRAPE &amp; SILHOUETTE FIT
-            </label>
-            <div className="grid grid-cols-4 gap-2">
-              {FIT_OPTIONS.map((f) => (
-                <button
-                  key={f}
-                  onClick={() => setFit(f)}
-                  className={`py-2 rounded-lg font-mono text-xs font-bold uppercase border transition-colors ${
-                    fit === f
-                      ? 'bg-gold text-obsidian border-gold'
-                      : 'bg-alabaster text-obsidian border-border-light hover:border-obsidian'
-                  }`}
-                >
-                  {f}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Color Palette */}
-        {(activeTab === 'color' || activeTab === 'garment') && (
-          <div className="space-y-2.5">
-            <div className="flex justify-between items-center text-xs font-mono">
-              <span className="text-gray-500 font-bold uppercase">ATELIER COLORWAY:</span>
-              <strong className="text-obsidian">{colorName}</strong>
-            </div>
-            <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
-              {COLOR_PALETTE.map((c) => (
-                <button
-                  key={c.hex}
-                  onClick={() => setColor(c.hex, c.name)}
-                  className={`w-9 h-9 rounded-full p-0.5 border-2 transition-all mx-auto ${
-                    colorHex === c.hex ? 'border-obsidian scale-110 shadow-sm' : 'border-transparent hover:scale-105'
-                  }`}
-                  title={c.name}
-                >
-                  <div
-                    className="w-full h-full rounded-full border border-gray-300"
-                    style={{ backgroundColor: c.hex }}
-                  />
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Fabric Selector */}
-        {(activeTab === 'fabric' || activeTab === 'garment') && <FabricSelector />}
-
-        {/* Tailoring Details */}
-        {(activeTab === 'details' || activeTab === 'garment') && (
-          <div className="space-y-5 pt-2">
-            <CollarSelector />
-            <CuffSelector />
-            <ButtonSelector />
-            <MonogramEditor />
-          </div>
-        )}
-      </div>
-
-      {/* 4. Bottom Order Drawer Summary */}
-      <div className="p-5 bg-alabaster border-t border-border-light space-y-3">
-        <div className="flex justify-between items-baseline font-mono text-xs">
-          <span className="text-gray-500">Estimated price</span>
-          <span className="font-headline font-black text-xl text-obsidian">
-            ₹{snapshot.totalCustomPrice.toLocaleString('en-IN')}
-          </span>
+      <Part title="Colour" value={design.colorName}>
+        <div role="radiogroup" aria-label="Colour" className="flex flex-wrap gap-3">
+          {COLOURS.map(([name, hex]) => (
+            <button key={hex} type="button" role="radio" aria-checked={design.colorHex === hex} aria-label={name} title={name} onClick={() => change({ colorHex: hex, colorName: name })} className={`h-10 w-10 rounded-full border border-gray-300 ${design.colorHex === hex ? 'outline outline-2 outline-offset-[3px] outline-gray-900' : 'hover:border-gray-900'}`} style={{ background: hex }} />
+          ))}
         </div>
+      </Part>
 
-        {product && (
-          <label className="flex items-center justify-between gap-3 text-sm">
-            <span className="text-gray-600">Base size{verifiedByUser ? ' (from your measurements)' : ''}</span>
-            <select className="cf-input !w-auto !py-1.5" value={size} onChange={e=>setSize(e.target.value)}>{product.sizes.map(s=><option key={s}>{s}</option>)}</select>
-          </label>
+      <Part title="Cut">
+        <Choices label="Cut" value={design.fit} onPick={id => change({ fit: id })} options={CUTS} />
+      </Part>
+
+      {details.includes('collar') && <Part title="Collar"><Choices label="Collar" value={design.collar} onPick={id => change({ collar: id })} options={COLLARS} /></Part>}
+      {details.includes('cuff') && <Part title="Cuffs"><Choices label="Cuffs" value={design.cuff} onPick={id => change({ cuff: id })} options={CUFFS} /></Part>}
+      {details.includes('button') && <Part title="Buttons"><Choices label="Buttons" value={design.button} onPick={id => change({ button: id })} options={BUTTONS} /></Part>}
+
+      {design.garmentType !== 'pants' && (
+        <Part title="Initials on the chest">
+          <input value={design.monogram} maxLength={4} onChange={e => change({ monogram: e.target.value.toUpperCase().replace(/[^A-Z0-9 .&]/g, '') })} placeholder="None" aria-label="Initials on the chest, up to 4 letters" className="cf-input !w-40 uppercase" />
+          <p className="mt-2 text-[13px] text-gray-500">Up to 4 letters, +{inr(MONOGRAM_PRICE)}. Leave it empty for none.</p>
+        </Part>
+      )}
+
+      <section aria-label="Your order" className="border border-gray-900 p-5">
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 className="text-lg font-semibold leading-tight">{label} in {design.colorName.toLowerCase()}</h2>
+          <p className="text-2xl font-semibold tabular-nums">{inr(total)}</p>
+        </div>
+        <p className="mt-1 text-[13px] text-gray-600">{[fabric?.name, `${design.fit} cut`].filter(Boolean).join(', ')}</p>
+
+        {profile && (
+          <p className="mt-4 flex gap-2 border-t border-gray-200 pt-4 text-[13px] text-gray-700">
+            <Ruler size={16} className="mt-0.5 shrink-0" />
+            <span>Cut to your fit: chest {profile.chestIn} in, waist {profile.waistIn} in, hips {profile.hipIn} in, height {profile.heightCm} cm. <Link href="/fit?tab=measure" className="cf-link">Change</Link></span>
+          </p>
         )}
-        <button disabled={!product||busy||!size} onClick={()=>void handleAddCustomToBag()} className="cf-btn cf-btn-primary w-full !py-4">
-          <ShoppingBag size={16} /> {busy ? 'Adding…' : 'Add to bag'}
-        </button>
-        {note && <p role="status" className={`text-xs text-center ${note.error?'text-vermillion':'text-emerald-700'}`}>{note.text}</p>}
-        <p className="text-[11px] text-gray-500 text-center">
-          {product ? `Based on ${product.name}. Made to order; the final price is confirmed in your bag.` : 'This garment isn’t offered made to measure yet. Choose another garment.'}
-        </p>
-      </div>
+
+        {!isAuthenticated ? (
+          <button type="button" className="cf-btn cf-btn-primary mt-4 w-full" onClick={() => openLoginModal('signin')}>Sign in to order</button>
+        ) : profile === null ? (
+          <Link href="/fit?tab=measure" className="cf-btn cf-btn-primary mt-4 w-full"><Ruler size={16} /> Add your measurements first</Link>
+        ) : (
+          <button type="button" className="cf-btn cf-btn-primary mt-4 w-full" disabled={busy || !profile || !fabric} onClick={addToBag}>
+            {busy ? <Loader2 size={16} className="animate-spin" /> : <ShoppingBag size={16} />} Add to bag
+          </button>
+        )}
+        <p role="status" className={`text-[13px] ${note ? 'mt-3' : ''} ${note?.error ? 'text-[#c4001f]' : 'text-emerald-700'}`}>{note?.text}</p>
+        <p className="mt-3 text-[13px] text-gray-500">Made for you after you order, so it can’t be returned.</p>
+      </section>
     </div>
   );
-};
+}
+
+function Part({ title, value, children }: { title: string; value?: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <h2 className="mb-3 text-[15px] font-semibold">{title}{value && <span className="ml-2 font-normal text-gray-500">{value}</span>}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Choices<T extends string>({ label, value, options, onPick }: { label: string; value: T; options: { id: T; name: string; note: string }[]; onPick: (id: T) => void }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {options.map(o => (
+        <button key={o.id} type="button" role="radio" aria-checked={value === o.id} onClick={() => onPick(o.id)} className={`border px-3 py-3 text-left ${value === o.id ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 hover:border-gray-900'}`}>
+          <span className="block text-sm font-semibold">{o.name}</span>
+          <span className={`mt-0.5 block text-[12px] ${value === o.id ? 'text-gray-300' : 'text-gray-500'}`}>{o.note}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
