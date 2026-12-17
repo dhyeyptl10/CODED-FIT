@@ -4,14 +4,18 @@ const User = require('../models/User');
 const Product = require('../models/Product');
 const Fabric = require('../models/Fabric');
 const CustomOutfit = require('../models/CustomOutfit');
+const Order = require('../models/Order');
+const FitProfile = require('../models/FitProfile');
 const { productJSON, plain } = require('../services/serialize');
 const { customUnitPrice } = require('../services/pricing');
+const { tailorable, measuresOf } = require('../services/madeToMeasure');
+const garmentDesign = require('../services/garmentDesign');
 const { AppError, ah, isId, str, num } = require('../utils/http');
 
 /* ── Addresses ─────────────────────────────────────────── */
 
 const MAX_ADDRESSES = 10;
-const GARMENT_TYPES = ['tshirt', 'oversized-tee', 'shirt', 'hoodie', 'pants', 'jacket'];
+const GARMENT_TYPES = ['tshirt', 'oversized-tee', 'shirt', 'sweatshirt', 'hoodie', 'pants', 'jacket'];
 
 function addressInput(b) {
   const a = {
@@ -124,7 +128,7 @@ const outfitJSON = o => {
 };
 
 exports.listOutfits = ah(async (req, res) => {
-  const outfits = await CustomOutfit.find({ user: req.user._id }).sort({ createdAt: -1 }).limit(100).populate('baseProduct', 'name slug images').lean();
+  const outfits = await CustomOutfit.find({ user: req.user._id, hidden: { $ne: true } }).sort({ createdAt: -1 }).limit(100).populate('baseProduct', 'name slug images').lean();
   res.json({ success: true, outfits: outfits.map(outfitJSON) });
 });
 
@@ -141,18 +145,24 @@ const clamp = (v, lo, hi, d) => {
 };
 const pick = (v, list, d) => (list.includes(v) ? v : d);
 
+/** The cloth that was chosen, when there is some left. */
+async function fabricFor(b) {
+  const key = str(b.fabricId, 60);
+  const fabric = key ? await Fabric.findOne(isId(key) ? { _id: key } : { fabricId: key }).lean() : null;
+  if (!fabric) throw new AppError(400, 'Choose a fabric.');
+  if (fabric.inStock === false || (fabric.availableMeters ?? 1) <= 0) throw new AppError(409, `${fabric.name} is out of stock. Choose another fabric.`);
+  return fabric;
+}
+
 /** Print studio and tailoring designs: a shop product, a fabric and either artwork layers or construction details. */
-async function customGarment(b) {
+async function customGarment(b, userId) {
   if (!isId(b.productId)) throw new AppError(400, 'Choose a garment.');
   const p = await Product.findOne({ _id: b.productId, status: 'active' }).lean();
   if (!p) throw new AppError(400, 'That garment isn’t available any more.');
-  if (b.source === 'tailoring' && !p.customizable) throw new AppError(400, 'This piece is not offered made to measure.');
+  if (b.source === 'tailoring' && !tailorable(p)) throw new AppError(400, 'This piece is not offered made to measure.');
   const size = str(b.size, 10);
   if (!p.sizes.includes(size)) throw new AppError(400, 'Choose a size.');
-  const fabricKey = str(b.fabricId, 60);
-  const fabric = fabricKey ? await Fabric.findOne(isId(fabricKey) ? { _id: fabricKey } : { fabricId: fabricKey }).lean() : null;
-  if (!fabric) throw new AppError(400, 'Choose a fabric.');
-  if (fabric.inStock === false || (fabric.availableMeters ?? 1) <= 0) throw new AppError(409, `${fabric.name} is out of stock. Choose another fabric.`);
+  const fabric = await fabricFor(b);
   const garmentType = pick(b.garmentType, GARMENT_TYPES, undefined);
   const doc = {
     source: b.source,
@@ -197,6 +207,9 @@ async function customGarment(b) {
     doc.print = { layers };
     doc.title = str(b.title, 120) || `Custom ${p.name}`;
   } else {
+    // The order keeps its own copy, so a later change in My fit never alters a piece being made.
+    doc.measurements = measuresOf(await FitProfile.findOne({ userId }).lean());
+    if (!doc.measurements) throw new AppError(400, 'Save your measurements in My fit first, so we can cut this to you.');
     doc.options = {
       collar: pick(b.collar, COLLARS, 'spread'),
       cuff: pick(b.cuff, CUFFS, 'barrel'),
@@ -212,9 +225,38 @@ async function customGarment(b) {
   return doc;
 }
 
+/** A garment designed from scratch: its parts, colours and pattern. Priced from the studio's plain garment plus the work. */
+async function fromScratch(b, userId) {
+  const garment = garmentDesign.clean(b);
+  const p = await Product.findOne({ studioType: garmentDesign.blankFor(garment.parts.kind), status: 'active' }).lean();
+  if (!p) throw new AppError(409, 'We can’t sew this kind of garment right now. Choose another one to start from.');
+  const size = str(b.size, 10);
+  if (!p.sizes.includes(size)) throw new AppError(400, 'Choose a size.');
+  const fabric = await fabricFor(b);
+  const measurements = measuresOf(await FitProfile.findOne({ userId }).lean());
+  const doc = {
+    source: 'design',
+    title: str(b.title, 120) || 'My own design',
+    baseProduct: p._id,
+    size,
+    color: str(b.colorName, 40),
+    colorHex: garment.look.main,
+    fabric: fabric._id,
+    fabricName: fabric.name,
+    fit: garment.parts.body,
+    garmentType: garment.parts.kind,
+    notes: garment.notes || undefined,
+    measurements: measurements || undefined,
+    garment,
+    previewImage: b.picture ? garmentDesign.picture(b.picture, 200000) : p.images[0]
+  };
+  doc.estimatedPrice = customUnitPrice(p, null, fabric, doc);
+  return doc;
+}
+
 exports.createOutfit = ah(async (req, res) => {
   const b = req.body || {};
-  const count = await CustomOutfit.countDocuments({ user: req.user._id });
+  const count = await CustomOutfit.countDocuments({ user: req.user._id, hidden: { $ne: true } });
   if (count >= 100) throw new AppError(400, 'You can keep up to 100 designs. Delete one to save another.');
   let doc;
   if (b.source === 'design-studio') {
@@ -281,7 +323,9 @@ exports.createOutfit = ah(async (req, res) => {
       estimatedPrice: customUnitPrice(p, { monogram }, fabric, null)
     };
   } else if (b.source === 'print-studio' || b.source === 'tailoring') {
-    doc = await customGarment(b);
+    doc = await customGarment(b, req.user._id);
+  } else if (b.source === 'design') {
+    doc = await fromScratch(b, req.user._id);
   } else {
     throw new AppError(400, 'Unknown design type.');
   }
@@ -292,7 +336,10 @@ exports.createOutfit = ah(async (req, res) => {
 
 exports.deleteOutfit = ah(async (req, res) => {
   if (!isId(req.params.id)) throw new AppError(404, 'That design could not be found.');
-  const r = await CustomOutfit.deleteOne({ _id: req.params.id, user: req.user._id });
-  if (!r.deletedCount) throw new AppError(404, 'That design could not be found.');
+  // The workshop still needs the design of a piece that was ordered: that one only leaves the customer's list.
+  const mine = { _id: req.params.id, user: req.user._id, hidden: { $ne: true } };
+  const ordered = await Order.exists({ user: req.user._id, 'items.custom.outfitId': req.params.id });
+  const r = ordered ? await CustomOutfit.updateOne(mine, { hidden: true }) : await CustomOutfit.deleteOne(mine);
+  if (!(r.deletedCount || r.matchedCount)) throw new AppError(404, 'That design could not be found.');
   res.json({ success: true });
 });
