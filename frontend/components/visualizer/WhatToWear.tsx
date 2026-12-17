@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useMemo, useRef, useState } from 'react';
-import { Loader2, Trash2, Upload, X } from 'lucide-react';
-import type { AvatarPiece, MyAvatar, StoreProduct } from '@/services/api';
+import { Loader2, Sparkles, Trash2, Upload, X } from 'lucide-react';
+import type { AvatarPiece, BodyProfile, MyAvatar, StoreProduct } from '@/services/api';
+import { forYourBody } from '@/lib/stylist';
 import { underway } from '@/lib/avatar/useAvatar';
 import { PIECE_KINDS, kindOfProduct, waitText, type PieceKind } from '@/lib/avatar/body';
 import { inr } from '@/lib/collections';
@@ -25,6 +26,8 @@ interface Props {
   onRemove: (key: string) => void;
   /** The pointer is on a piece: load its 3D already. */
   onNear: (piece: AvatarPiece) => void;
+  /** The person's measurements, for pieces picked for their body. */
+  profile?: BodyProfile | null;
 }
 
 /** One short line on a piece that is not in 3D yet. */
@@ -35,7 +38,7 @@ function progress(p: AvatarPiece) {
 }
 
 /** The rail: pick a part of the outfit, click a piece, and the 3D body wears it. Store pieces are made ready beforehand. */
-export function WhatToWear({ avatar, products, loading, error, onRetry, pictures, shown, busy, kind, onKind, onWear, onAdd, onRemove, onNear }: Props) {
+export function WhatToWear({ avatar, products, loading, error, onRetry, pictures, shown, busy, kind, onKind, onWear, onAdd, onRemove, onNear, profile }: Props) {
   const file = useRef<HTMLInputElement>(null);
   const [type, setType] = useState('');
   const about = PIECE_KINDS.find(k => k.kind === kind)!;
@@ -48,6 +51,33 @@ export function WhatToWear({ avatar, products, loading, error, onRetry, pictures
   const bare = !avatar.wearing[kind];
   const ready = avatar.pieces.filter(p => p.store && p.state === 'done').length;
   const making = avatar.pieces.filter(p => p.store && underway(p)).length;
+  const picked = useMemo(() => (profile ? forYourBody(shop, profile, 6) : []), [shop, profile]);
+
+  const card = (p: StoreProduct, reason?: string) => {
+    const piece = pieces.get(p.id);
+    const on = !!piece && (avatar.wearing[kind] === piece.key || shown === piece.key);
+    return (
+      <button
+        key={p.id}
+        type="button"
+        disabled={busy === p.id}
+        aria-pressed={on}
+        onPointerEnter={() => piece && onNear(piece)}
+        onClick={() => (piece && (piece.state === 'done' || (piece.state === 'failed' && piece.photo)) ? onWear(kind, piece.key) : onAdd({ product: p }))}
+        className="self-start text-left"
+      >
+        <span className={`relative block aspect-[3/4] w-full overflow-hidden border bg-gray-100 ${on ? 'border-gray-900 outline outline-2 outline-[#e5192b]' : 'border-transparent hover:border-gray-500'}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={p.images[0]} alt="" loading="lazy" className="h-full w-full object-cover" />
+          {busy === p.id && <span className="absolute inset-0 grid place-items-center bg-white/60"><Loader2 size={20} className="animate-spin" /></span>}
+          {piece && piece.state !== 'done' && <span className={`absolute inset-x-0 bottom-0 px-1.5 py-1 text-[11px] leading-tight text-white ${piece.state === 'failed' ? 'bg-[#9b0f1c]/90' : 'bg-gray-900/80'}`}>{progress(piece)}</span>}
+        </span>
+        <span className="mt-1.5 line-clamp-2 text-[12px] leading-tight text-gray-800">{p.name}</span>
+        <span className="mt-0.5 block text-[12px] text-gray-500">{inr(p.price)}</span>
+        {reason && <span className="mt-1 block text-[12px] leading-snug text-gray-600">{reason}</span>}
+      </button>
+    );
+  };
 
   return (
     <section aria-labelledby="wear-title">
@@ -81,6 +111,14 @@ export function WhatToWear({ avatar, products, loading, error, onRetry, pictures
         </div>
       )}
 
+      {!loading && picked.length > 0 && !only && (
+        <div className="mt-5 border border-gray-200 bg-[#f7f7f8] p-4">
+          <h3 className="flex items-center gap-2 text-sm font-semibold"><Sparkles size={15} className="text-[#e5192b]" /> Picked for your body</h3>
+          <p className="mt-0.5 text-[12px] text-gray-600">From your {profile!.heightCm} cm and {profile!.weightKg} kg{profile!.recommendedSize ? `, all made in your size ${profile!.recommendedSize}` : ''}.</p>
+          <div className="mt-3 grid grid-cols-3 gap-x-3 gap-y-5">{picked.map(({ product, reason }) => card(product, reason))}</div>
+        </div>
+      )}
+
       {error && (
         <p className="cf-error mt-4">
           {error} <button type="button" onClick={onRetry} className="cf-link">Try again</button>
@@ -100,32 +138,7 @@ export function WhatToWear({ avatar, products, loading, error, onRetry, pictures
         </button>
         {loading && Array.from({ length: 7 }).map((_, i) => <div key={i} className="aspect-[3/4] animate-pulse bg-gray-100" />)}
         {!loading &&
-          shop
-            .filter(p => !only || p.categorySlug === only)
-            .map(p => {
-              const piece = pieces.get(p.id);
-              const on = !!piece && (avatar.wearing[kind] === piece.key || shown === piece.key);
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  disabled={busy === p.id}
-                  aria-pressed={on}
-                  onPointerEnter={() => piece && onNear(piece)}
-                  onClick={() => (piece && (piece.state === 'done' || (piece.state === 'failed' && piece.photo)) ? onWear(kind, piece.key) : onAdd({ product: p }))}
-                  className="self-start text-left"
-                >
-                  <span className={`relative block aspect-[3/4] w-full overflow-hidden border bg-gray-100 ${on ? 'border-gray-900 outline outline-2 outline-[#e5192b]' : 'border-transparent hover:border-gray-500'}`}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.images[0]} alt="" loading="lazy" className="h-full w-full object-cover" />
-                    {busy === p.id && <span className="absolute inset-0 grid place-items-center bg-white/60"><Loader2 size={20} className="animate-spin" /></span>}
-                    {piece && piece.state !== 'done' && <span className={`absolute inset-x-0 bottom-0 px-1.5 py-1 text-[11px] leading-tight text-white ${piece.state === 'failed' ? 'bg-[#9b0f1c]/90' : 'bg-gray-900/80'}`}>{progress(piece)}</span>}
-                  </span>
-                  <span className="mt-1.5 line-clamp-2 text-[12px] leading-tight text-gray-800">{p.name}</span>
-                  <span className="mt-0.5 block text-[12px] text-gray-500">{inr(p.price)}</span>
-                </button>
-              );
-            })}
+          shop.filter(p => !only || p.categorySlug === only).map(p => card(p))}
       </div>
       {!loading && !error && shop.length === 0 && <p className="mt-4 text-sm text-gray-600">The store has nothing here right now. Use a picture of {about.own} below.</p>}
 
