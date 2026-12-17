@@ -5,6 +5,10 @@
  */
 import type { GarmentDesign, Layer, Parts, Side } from './parts';
 
+/** How the finishing looks in the drawing. "matching" takes the detail colour. */
+export const BUTTON_COLOURS: Record<string, string> = { matte: '#22242A', pearl: '#EFE9DF', horn: '#5C4033', brass: '#B08D57', wood: '#8A6A45' };
+export const ZIP_COLOURS: Record<string, string> = { silver: '#C3C6CA', black: '#1D1E21', brass: '#B08D57' };
+
 type P = [number, number];
 const n = (v: number) => Math.round(v * 10) / 10;
 const at = (p: P) => `${n(p[0])} ${n(p[1])}`;
@@ -209,13 +213,13 @@ function upper(d: GarmentDesign, side: Side): Draft {
       for (const s of [-1, 1]) { const f = (q: P): P => (s < 0 ? q : flip(q)); pieces.push({ d: `M${at(f([-nw + 16, -54]))}C${at(f([-nw + 10, -16]))} ${at(f([-nw * 0.5, 32]))} ${at(f([-4, 62]))}L${at(f([-62, 142]))}C${at(f([-nw - 8, 100]))} ${at(f([-nw - 24, 66]))} ${at(f([-nw - 26, 34]))}C${at(f([-nw - 16, -10]))} ${at(f([-nw, -44]))} ${at(f([-nw + 16, -54]))}Z`, fill: 'trim', folds: [{ d: `M${at(f([-nw - 20, 36]))}L${at(f([-62, 140]))}`, w: 12, a: 0.14 }] }); over += ''; }
     }
   }
-  if (hood && !back) over += `<path d="M0 112C-88 62 -124 -40 -100 -146C-78 -222 78 -222 100 -146C124 -40 88 62 0 112" fill="none" class="se" stroke-width="5"/>` + stitch('M0 130C-104 74 -144 -44 -118 -156C-92 -244 92 -244 118 -156C144 -44 104 74 0 130', 2) + [-1, 1].map(s => `<circle cx="${s * 34}" cy="104" r="5" class="bt"/><path d="M${s * 34} 106C${s * 40} 170 ${s * 30} 220 ${s * 38} 288" fill="none" class="co" stroke-width="7" stroke-linecap="round"/>`).join('');
+  if (hood && !back) over += `<path d="M0 112C-88 62 -124 -40 -100 -146C-78 -222 78 -222 100 -146C124 -40 88 62 0 112" fill="none" class="se" stroke-width="5"/>` + stitch('M0 130C-104 74 -144 -44 -118 -156C-92 -244 92 -244 118 -156C144 -44 104 74 0 130', 2) + [-1, 1].map(s => `<circle cx="${s * 34}" cy="104" r="5" class="ce"/><path d="M${s * 34} 106C${s * 40} 170 ${s * 30} 220 ${s * 38} 288" fill="none" class="co" stroke-width="7" stroke-linecap="round"/>`).join('');
 
   // Front: placket, buttons or zip.
   const start = shirt ? 62 : band ? nd - 26 : hood ? 112 : nd;
   if (!back && p.front !== 'closed') {
     const stop = p.front === 'placket' ? start + 185 : len + (p.hem === 'curved' ? 56 : ribbed ? 8 : 10);
-    if (p.front === 'zip') over += `<path d="M0 ${n(start)}L0 ${n(stop)}" stroke="#0006" stroke-width="20" fill="none"/><path d="M0 ${n(start)}L0 ${n(stop)}" class="zi" stroke-width="11" stroke-dasharray="3.4 3" fill="none"/><path d="M-7 ${n(start + 12)}h14l-3 40h-8z" class="bt"/>` + stitch(`M-18 ${n(start + 12)}L-18 ${n(stop - 4)}`, 1.8) + stitch(`M18 ${n(start + 12)}L18 ${n(stop - 4)}`, 1.8);
+    if (p.front === 'zip') over += `<path d="M0 ${n(start)}L0 ${n(stop)}" stroke="#0006" stroke-width="20" fill="none"/><path d="M0 ${n(start)}L0 ${n(stop)}" class="zi" stroke-width="11" stroke-dasharray="3.4 3" fill="none"/><path d="M-7 ${n(start + 12)}h14l-3 40h-8z" class="zp"/>` + stitch(`M-18 ${n(start + 12)}L-18 ${n(stop - 4)}`, 1.8) + stitch(`M18 ${n(start + 12)}L18 ${n(stop - 4)}`, 1.8);
     else {
       over += `<path d="M-19 ${n(start + 2)}L-19 ${n(stop)}L19 ${n(stop)}L19 ${n(start + 2)}Z" class="pl"/>` + seam(`M19 ${n(start + 4)}L19 ${n(stop)}${p.front === 'placket' ? 'L-19 ' + n(stop) : ''}`, 2.6) + seam(`M-19 ${n(start + 4)}L-19 ${n(stop)}`, 1.6);
       const gap = p.front === 'placket' ? 62 : 92;
@@ -374,6 +378,8 @@ export interface Drawing { svg: string; view: [number, number, number, number]; 
  * `fine` = with the cloth's grain and soft folds; without, it is light enough for a page full of thumbnails.
  * `zoom` shows only a part: "neck", "sleeve", "front" …  `id` keeps several drawings on one page apart.
  */
+const dk = (hex: string) => lightness(hex) < 0.22;
+
 export function drawGarment(d: GarmentDesign, opts: { side?: Side; id?: string; fine?: boolean; page?: string; zoom?: 'neck' | 'all'; layers?: boolean } = {}): Drawing {
   const { side = 'front', id = 'g', fine = true, page = '', zoom = 'all', layers = true } = opts;
   const upperBody = d.parts.kind === 'top' || d.parts.kind === 'dress', t = upperBody ? upper(d, side) : lower(d, side), l = d.look;
@@ -409,8 +415,13 @@ export function drawGarment(d: GarmentDesign, opts: { side?: Side; id?: string; 
     const h = Math.max(y1 - y0, upperBody ? 620 : 560) * 1.12, w = Math.max((x1 - x0) * 1.12, h * 0.8), tall = Math.max(h, w / 0.8);
     view = [-tall * 0.4, (y0 + y1) / 2 - tall / 2, tall * 0.8, tall];
   }
-  const dk = lightness(l.main) < 0.22, css = `.se{stroke:#000;stroke-opacity:${dk ? 0.6 : 0.3}}.st{stroke:${dk ? '#fff' : '#000'};stroke-opacity:${dk ? 0.28 : 0.34}}.tr{stroke:${l.trim}}.bt{fill:${l.detail}}.co{stroke:${l.detail}}.zi{stroke:${l.detail}}.po{fill:#000;fill-opacity:.045;stroke:#000;stroke-opacity:${dk ? 0.6 : 0.34};stroke-width:2.6}.pl{fill:#fff;fill-opacity:.05}`;
-  const own = css.replace(/\.(se|st|tr|bt|co|zi|po|pl)\{/g, `#${id} .$1{`);
+  // Finishing: button and zip in their own material, thread matching or in contrast, cords or none.
+  const fp = d.parts, button = BUTTON_COLOURS[fp.button] ?? l.detail, zip = ZIP_COLOURS[fp.zipper] ?? l.detail;
+  const thread = Math.abs(lightness(l.detail) - lightness(l.main)) > 0.25 ? l.detail : lightness(l.main) < 0.5 ? '#F2EFE8' : '#17181B';
+  const st = fp.stitch === 'contrast' ? `stroke:${thread};stroke-opacity:.9;stroke-width:2.6px` : fp.stitch === 'double' ? `stroke:${dk(l.main) ? '#fff' : '#000'};stroke-opacity:${dk(l.main) ? 0.42 : 0.5};stroke-width:3.4px` : `stroke:${dk(l.main) ? '#fff' : '#000'};stroke-opacity:${dk(l.main) ? 0.28 : 0.34}`;
+  const cords = fp.cord === 'none' ? '.co{display:none}.ce{display:none}' : `.co{stroke:${l.detail}${fp.cord === 'flat' ? ';stroke-linecap:butt;stroke-width:9px' : ''}}.ce{fill:${l.detail}}`;
+  const dark = lightness(l.main) < 0.22, css = `.se{stroke:#000;stroke-opacity:${dark ? 0.6 : 0.3}}.st{${st}}.tr{stroke:${l.trim}}.bt{fill:${button}}${cords}.zi{stroke:${zip}}.zp{fill:${zip}}.po{fill:#000;fill-opacity:.045;stroke:#000;stroke-opacity:${dark ? 0.6 : 0.34};stroke-width:2.6}.pl{fill:#fff;fill-opacity:.05}`;
+  const own = css.replace(/\.(se|st|tr|bt|co|ce|zi|zp|po|pl)\{/g, `#${id} .$1{`);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" id="${id}" viewBox="${view.map(n).join(' ')}"><style>${own}</style><defs>${defs.join('')}</defs>${page ? `<rect x="${n(view[0])}" y="${n(view[1])}" width="${n(view[2])}" height="${n(view[3])}" fill="${page}"/>` : ''}${art}<g>${t.over.replace(/ID-/g, `${id}-`)}</g><g clip-path="url(#${id}-body)">${print}</g>${grain}</svg>`;
   return { svg, view, print: t.print, body: t.body };
 }

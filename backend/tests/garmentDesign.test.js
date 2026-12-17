@@ -22,6 +22,12 @@ test('the shop window and the server know the same parts and the same prices', a
     assert.deepEqual(c.parts, d.parts, s.id);
     assert.equal(makingPrice(c), f.makingPrice(d), s.id);
   }
+  // Our designer's picks, finishing and all, cost the same on both sides.
+  for (const pick of f.PICKS) {
+    const d = f.fromPick(pick.id), c = clean(d);
+    assert.deepEqual(c.parts, d.parts, pick.id);
+    assert.equal(makingPrice(c), f.makingPrice(d), pick.id);
+  }
 });
 
 test('a kurta costs the plain piece, the cloth and its own work; each printed side once', () => {

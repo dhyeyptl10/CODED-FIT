@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { OPTIONS, PATTERNS, STARTS, choices, fitting, inWords, makingPrice, reopen, startFrom, wornOn } from './parts.ts';
-import { drawGarment } from './draw.ts';
+import { OPTIONS, PATTERNS, PICKS, PRICES, STARTS, choices, fitting, fromPick, inWords, makingPrice, reopen, startFrom, wornOn } from './parts.ts';
+import { BUTTON_COLOURS, ZIP_COLOURS, drawGarment } from './draw.ts';
 
 const all = STARTS.flatMap(s => s.cuts.map(cut => startFrom(s.id, cut)));
 
@@ -42,4 +42,45 @@ test('a dress is one piece for the 3D body, and is put into words', () => {
   assert.equal(wornOn('dress'), 'outfit');
   assert.equal(wornOn('skirt'), 'bottom');
   assert.equal(inWords(startFrom('kurta', 'men').parts), 'Band collar, long sleeves, short placket, to the knee');
+});
+
+test('finishing goes only where it belongs: buttons on a button front, a zip on a zip, a cord on a hood', () => {
+  const tee = startFrom('tshirt', 'men').parts, shirt = startFrom('shirt', 'men').parts, hoodie = startFrom('hoodie', 'men').parts, jacket = startFrom('jacket', 'men').parts;
+  assert.deepEqual(choices(tee, 'button'), []);
+  assert.ok(choices(shirt, 'button').some(o => o.id === 'pearl'));
+  assert.deepEqual(choices(shirt, 'zipper'), []);
+  assert.ok(choices(jacket, 'zipper').some(o => o.id === 'silver'));
+  assert.ok(choices(hoodie, 'cord').some(o => o.id === 'round'));
+  assert.deepEqual(choices(tee, 'cord'), []);
+  assert.ok(choices(tee, 'stitch').length >= 3);
+  // A finish that no longer has a place goes back to plain, and costs nothing.
+  const pearl = { ...shirt, button: 'pearl' };
+  assert.equal(makingPrice({ parts: pearl, look: { pattern: 'plain' }, layers: [] }) - makingPrice({ parts: shirt, look: { pattern: 'plain' }, layers: [] }), PRICES.button.pearl);
+  assert.equal(fitting({ ...pearl, front: 'closed', cuff: 'plain' }).button, 'matching');
+});
+
+test('an old design without finishing opens with plain finishing', () => {
+  const old = JSON.parse(JSON.stringify(startFrom('shirt', 'men')));
+  for (const k of ['button', 'zipper', 'stitch', 'cord']) delete old.parts[k];
+  const d = reopen(old);
+  assert.deepEqual([d.parts.button, d.parts.zipper, d.parts.stitch, d.parts.cord], ['matching', 'matching', 'tone', 'flat']);
+});
+
+test('the finishing shows in the drawing: button colour, zip colour, no cord', () => {
+  const shirt = startFrom('shirt', 'men');
+  assert.ok(drawGarment({ ...shirt, parts: { ...shirt.parts, button: 'horn' } }).svg.includes(BUTTON_COLOURS.horn));
+  const jacket = startFrom('jacket', 'men');
+  assert.ok(drawGarment({ ...jacket, parts: { ...jacket.parts, zipper: 'brass' } }).svg.includes(ZIP_COLOURS.brass));
+  const hoodie = startFrom('hoodie', 'men');
+  assert.ok(drawGarment({ ...hoodie, parts: fitting({ ...hoodie.parts, cord: 'none' }) }).svg.includes('.co{display:none'));
+});
+
+test('designer picks are whole designs for their cut', () => {
+  assert.ok(PICKS.filter(p => p.cut === 'men').length >= 6);
+  for (const p of PICKS) {
+    const d = fromPick(p.id);
+    assert.equal(d.parts.cut, p.cut, p.id);
+    assert.deepEqual(d.parts, fitting(d.parts), p.id);
+    assert.ok(p.note.length > 20, p.id);
+  }
 });

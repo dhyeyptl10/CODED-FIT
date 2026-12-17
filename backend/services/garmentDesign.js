@@ -4,6 +4,11 @@
  */
 const { AppError, str, num } = require('../utils/http');
 
+// Finishing: buttons, zip, cords and thread.
+const BUTTONS = ['matching', 'matte', 'pearl', 'horn', 'brass', 'wood'];
+const ZIPS = ['matching', 'silver', 'black', 'brass'];
+const CORDS = ['flat', 'round', 'none'];
+const STITCHES = ['tone', 'contrast', 'double'];
 const OPTIONS = {
   top: {
     body: ['fitted', 'straight', 'loose', 'flared'],
@@ -14,7 +19,11 @@ const OPTIONS = {
     cuff: ['plain', 'ribbed', 'button'],
     front: ['closed', 'placket', 'buttons', 'zip'],
     hem: ['straight', 'curved', 'slits', 'ribbed'],
-    pocket: ['none', 'chest', 'sides', 'pouch']
+    pocket: ['none', 'chest', 'sides', 'pouch'],
+    button: BUTTONS,
+    zipper: ZIPS,
+    cord: CORDS,
+    stitch: STITCHES
   },
   dress: {
     body: ['fitted', 'straight', 'loose', 'flared'],
@@ -26,24 +35,35 @@ const OPTIONS = {
     front: ['closed', 'placket', 'buttons'],
     hem: ['straight', 'slits'],
     waist: ['none', 'seam', 'belt'],
-    pocket: ['none', 'sides']
+    pocket: ['none', 'sides'],
+    button: BUTTONS,
+    stitch: STITCHES
   },
   trousers: {
     body: ['slim', 'straight', 'wide', 'flared'],
     length: ['short', 'knee', 'calf', 'ankle'],
     waist: ['band', 'elastic', 'drawstring'],
     hem: ['straight', 'turned', 'ribbed'],
-    pocket: ['none', 'sides', 'cargo']
+    pocket: ['none', 'sides', 'cargo'],
+    button: BUTTONS,
+    zipper: ZIPS,
+    cord: CORDS,
+    stitch: STITCHES
   },
   skirt: {
     body: ['straight', 'flared', 'pleated'],
     length: ['thigh', 'knee', 'calf', 'ankle'],
     waist: ['band', 'elastic', 'drawstring'],
     hem: ['straight', 'slits'],
-    pocket: ['none', 'sides']
+    pocket: ['none', 'sides'],
+    button: BUTTONS,
+    zipper: ZIPS,
+    cord: CORDS,
+    stitch: STITCHES
   }
 };
-const PARTS = ['body', 'length', 'neck', 'sleeve', 'sleeveShape', 'cuff', 'front', 'hem', 'pocket', 'waist'];
+const PARTS = ['body', 'length', 'neck', 'sleeve', 'sleeveShape', 'cuff', 'front', 'hem', 'pocket', 'waist', 'button', 'zipper', 'cord', 'stitch'];
+const PLAIN = { body: 'straight', length: 'hip', neck: 'round', sleeve: 'short', sleeveShape: 'straight', cuff: 'plain', front: 'closed', hem: 'straight', pocket: 'none', waist: 'none', button: 'matching', zipper: 'matching', cord: 'flat', stitch: 'tone' };
 const PATTERNS = ['plain', 'stripes', 'pinstripe', 'checks', 'gingham', 'dots', 'block', 'ombre', 'floral', 'own'];
 
 /** The plain studio garment each kind is priced from, and what the extra work costs, in rupees. Change a price here and in parts.ts. */
@@ -58,6 +78,9 @@ const PRICES = {
   body: { flared: 250, pleated: 350 },
   pocket: { chest: 100, sides: 150, pouch: 200, cargo: 250 },
   pattern: { own: 400 },
+  button: { pearl: 200, horn: 150, brass: 100, wood: 100 },
+  zipper: { silver: 150, black: 150, brass: 150 },
+  stitch: { contrast: 100, double: 150 },
   printedSide: 199
 };
 
@@ -81,7 +104,7 @@ function clean(b) {
   for (const p of PARTS) {
     const list = options[p];
     // A part this garment does not have (cuffs on a skirt) keeps its plain word, so old designs open again as they were.
-    if (!list) parts[p] = { body: 'straight', length: 'hip', neck: 'round', sleeve: 'short', sleeveShape: 'straight', cuff: 'plain', front: 'closed', hem: 'straight', pocket: 'none', waist: 'none' }[p];
+    if (!list) parts[p] = PLAIN[p];
     else parts[p] = list.includes(given[p]) ? given[p] : list[0];
   }
   const l = (b && b.look) || {}, colour = (v, d) => (HEX.test(v) ? v : d), main = colour(l.main, '#f2efe8');
@@ -115,7 +138,7 @@ const printedSides = layers => new Set((layers || []).filter(l => (l.kind === 'i
 /** What the work costs on top of the plain garment and the cloth. */
 function makingPrice({ parts: p, look, layers }) {
   const of = (list, key) => PRICES[list][key] || 0, upper = p.kind === 'top' || p.kind === 'dress';
-  let sum = of('kind', p.kind) + of('body', p.body) + of('pocket', p.pocket) + of('pattern', look.pattern);
+  let sum = of('kind', p.kind) + of('body', p.body) + of('pocket', p.pocket) + of('pattern', look.pattern) + of('button', p.button) + of('zipper', p.zipper) + of('stitch', p.stitch);
   if (upper) sum += of('neck', p.neck) + of('sleeve', p.sleeve) + (p.sleeve === 'none' || p.sleeve === 'cap' ? 0 : of('sleeveShape', p.sleeveShape)) + of('front', p.front) + of('length', p.length);
   return sum + printedSides(layers) * PRICES.printedSide;
 }
