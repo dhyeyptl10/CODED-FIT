@@ -64,6 +64,17 @@ app.use(
   })
 );
 
+// The shop's own pictures (catalog photos, studio blanks) for the mobile app, which has no web server of its own.
+// The website serves the same files from /frontend/public.
+app.use(
+  '/images',
+  express.static(path.join(__dirname, '..', 'frontend', 'public', 'images'), {
+    fallthrough: false,
+    maxAge: '7d',
+    setHeaders: res => res.set('X-Content-Type-Options', 'nosniff')
+  })
+);
+
 // The website is the Next.js app in /frontend; this server only answers the API and media.
 app.use((req, res) => res.status(404).json({ success: false, message: 'Not found.' }));
 
