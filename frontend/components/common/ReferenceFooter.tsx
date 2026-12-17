@@ -7,7 +7,7 @@ import { api, errorMessage } from '@/services/api';
 
 const GROUPS: { title: string; links: [string, string][] }[] = [
   { title: 'Shop', links: [['Men', '/shop?gender=men'], ['Women', '/shop?gender=women'], ['T-shirts', '/shop?category=T-Shirts'], ['Shirts', '/shop?category=Shirts'], ['Trousers', '/shop?category=Bottoms'], ['All pieces', '/shop']] },
-  { title: 'Make it yours', links: [['Design studio', '/studio'], ['Made to measure', '/bespoke?mode=tailoring'], ['Find my size', '/visualizer'], ['Photo try-on', '/try-on']] },
+  { title: 'Make it yours', links: [['Print your own', '/studio'], ['Design from scratch', '/studio?mode=design'], ['Made to measure', '/studio?mode=tailoring'], ['Find my size', '/fit?tab=size'], ['Photo try-on', '/try-on']] },
   { title: 'Help', links: [['Track an order', '/account?tab=orders'], ['Returns', '/account?tab=returns'], ['Addresses', '/account?tab=addresses'], ['My account', '/account']] }
 ];
 

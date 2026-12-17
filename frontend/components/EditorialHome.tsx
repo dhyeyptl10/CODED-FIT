@@ -13,9 +13,9 @@ const FILMS = { left: '/videos/check-suit-rails.mp4', right: '/videos/shirt-mirr
 const LEFT: [string, string][] = [['T-shirts', 't-shirts'], ['Hoodies', 'hoodies'], ['Zip Hoodies', 'zip-hoodies'], ['Sweatshirts', 'sweatshirts'], ['Jackets', 'jackets'], ['Windbreakers', 'windbreakers']];
 const RIGHT: [string, string][] = [['Tank Tops', 'tank-tops'], ['Long Sleeve', 'long-sleeve'], ['Polo Shirts', 'polo-shirts'], ['Cardigans', 'cardigans'], ['Denim Jackets', 'denim-jackets'], ['Puffer Jackets', 'puffer-jackets']];
 const TOOLS: { title: string; body: string; href: string }[] = [
-  { title: 'Made to measure', body: 'Choose fabric, collar, cuffs and a monogram. Cut to your saved fit.', href: '/bespoke?mode=tailoring' },
-  { title: 'Save your fit', body: 'Measure your best-fitting shirt once. Every order after that starts from it.', href: '/fit' },
-  { title: 'Design studio', body: 'Put your own text and artwork on a real garment, front and back, and order it.', href: '/studio' },
+  { title: 'Made to measure', body: 'Choose fabric, collar, cuffs and a monogram. Cut to your saved fit.', href: '/studio?mode=tailoring' },
+  { title: 'See it on you in 3D', body: 'One full photo gives you your own 3D body. Then change clothes on it.', href: '/fit' },
+  { title: 'Print your own', body: 'Put your own text and artwork on a real garment, front and back, and order it.', href: '/studio' },
   { title: 'Photo try-on', body: 'Preview a piece on your own photo before you buy.', href: '/try-on' }
 ];
 // The one journey the whole store is built around.
@@ -119,7 +119,7 @@ export default function EditorialHome() {
         <div className="hero-foot">
           <span>VOL. 01</span>
           <p>Relaxed silhouettes, soft layers and everyday essentials. Streetwear that reads like a statement and wears like a favourite.</p>
-          <Link className="ed-cta magnetic" href="/fit">Make your perfect-fit shirt <b>→</b></Link>
+          <Link className="ed-cta magnetic" href="/fit">See it on you in 3D <b>→</b></Link>
           <span>A/W 2026</span>
         </div>
       </section>

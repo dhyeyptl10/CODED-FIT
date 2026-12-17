@@ -6,12 +6,12 @@ import { api, errorMessage } from '@/services/api';
 
 const GROUPS: { title: string; links: [string, string][] }[] = [
   { title: 'Shop', links: [['T-shirts', '/shop?category=t-shirts'], ['Hoodies', '/shop?category=hoodies'], ['Sweatshirts', '/shop?category=sweatshirts'], ['Jackets', '/shop?category=jackets'], ['Long Sleeve', '/shop?category=long-sleeve'], ['All clothing', '/shop']] },
-  { title: 'Make it yours', links: [['Design studio', '/studio'], ['Made to measure', '/bespoke?mode=tailoring'], ['Find my size', '/visualizer'], ['Photo try-on', '/try-on']] },
+  { title: 'Make it yours', links: [['Print your own', '/studio'], ['Design from scratch', '/studio?mode=design'], ['Made to measure', '/studio?mode=tailoring'], ['Try on in 3D', '/fit'], ['Find my size', '/fit?tab=size'], ['My 3D body', '/visualizer'], ['Photo try-on', '/try-on']] },
   { title: 'Help', links: [['Track an order', '/account?tab=orders'], ['Returns', '/account?tab=returns'], ['Addresses', '/account?tab=addresses'], ['My account', '/account']] }
 ];
 const FAQ: [string, string][] = [
   ['Where can I see all the styles?', 'Browse every style in All clothing, or choose a collection from the menu or beside the two models on the home page.'],
-  ['How do I find my size?', 'Each product has a size guide with chest measurements. For a personal recommendation, build a private body profile in Find my size.'],
+  ['How do I find my size?', 'Each product has a size guide with chest measurements. For a personal recommendation, save your measurements once and open My fit, then Find my size.'],
   ['Do you have a discount code?', 'Use CODED10 at checkout for 10% off your order.'],
   ['How much is delivery?', 'Standard delivery is free on orders over ₹1,999. Below that, a flat delivery fee is shown in your bag before you pay.'],
   ['Can I return something?', 'Ready-made pieces can be returned within 7 days of delivery from your orders page. Custom and made-to-measure pieces are made for you and can’t be returned.']
