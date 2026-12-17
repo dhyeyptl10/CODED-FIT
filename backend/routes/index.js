@@ -1,8 +1,8 @@
 /** All /api routes. */
 const express = require('express');
 const { protect, optionalAuth, adminOnly } = require('../middleware/auth');
-const { authLimiter, resetLimiter, aiLimiter, tryOnLimiter } = require('../middleware/rateLimiter');
-const { mediaUpload, photoUpload, bodyUpload } = require('../middleware/upload');
+const { authLimiter, resetLimiter, aiLimiter, tryOnLimiter, avatarLimiter } = require('../middleware/rateLimiter');
+const { mediaUpload, photoUpload, bodyUpload, avatarUpload } = require('../middleware/upload');
 
 const auth = require('../controllers/authController');
 const catalog = require('../controllers/catalogController');
@@ -12,6 +12,7 @@ const pay = require('../controllers/paymentController');
 const account = require('../controllers/accountController');
 const fit = require('../controllers/fitProfileController');
 const tryOn = require('../controllers/tryOnController');
+const avatar = require('../controllers/avatarController');
 const admin = require('../controllers/adminController');
 const ai = require('../controllers/aiController');
 const customization = require('../controllers/customizationController');
@@ -80,6 +81,15 @@ r.post('/fit-profile/body-scan', protect, tryOnLimiter, bodyUpload, fit.saveBody
 r.delete('/fit-profile/body-scan', protect, fit.deleteBodyScan);
 r.get('/fit-profile/body-scan/:kind', protect, fit.getBodyImage);
 
+// My 3D: the customer's own body and what it wears
+r.get('/avatar', protect, avatar.getAvatar);
+r.post('/avatar', protect, avatarLimiter, avatarUpload.single('photo'), avatar.createAvatar);
+r.patch('/avatar', protect, avatar.updateAvatar);
+r.delete('/avatar', protect, avatar.deleteAvatar);
+r.post('/avatar/pieces', protect, tryOnLimiter, avatarUpload.single('garment'), avatar.addPiece);
+r.delete('/avatar/pieces/:key', protect, avatar.removePiece);
+r.get('/avatar/files/:name', protect, avatar.getFile);
+
 // Try-on and assistant
 r.post('/try-on', tryOnLimiter, optionalAuth, photoUpload.single('image'), tryOn.createTryOn);
 r.get('/try-on/history', protect, tryOn.history);
@@ -115,6 +125,7 @@ a.patch('/orders/:id/status', admin.setOrderStatus);
 a.post('/orders/:id/cancel', admin.cancelOrder);
 a.post('/orders/:id/refund', admin.refundOrder);
 a.post('/orders/:id/refund/complete', admin.completeRefund);
+a.get('/designs/:id', admin.getDesign);
 a.get('/customers', admin.listCustomers);
 a.get('/customers/:id', admin.getCustomer);
 a.patch('/customers/:id', admin.updateCustomer);

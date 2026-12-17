@@ -4,6 +4,7 @@ const config = require('./config/env');
 const razorpay = require('./services/razorpayService');
 const mail = require('./services/mailService');
 const { startExpiryJob } = require('./services/orderService');
+const avatarStore = require('./services/avatarStore');
 
 connectDB().then(() => {
   app.listen(config.port, () => {
@@ -13,6 +14,7 @@ connectDB().then(() => {
     console.log(`  Email (SMTP): ${mail.isConfigured() ? 'configured' : 'not configured'}`);
   });
   startExpiryJob();
+  avatarStore.keepInStep();
 });
 
 process.on('unhandledRejection', err => console.error('[unhandledRejection]', err && err.message));
