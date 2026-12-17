@@ -7,7 +7,9 @@ const Order = require('../models/Order');
 const User = require('../models/User');
 const Address = require('../models/Address');
 const ReturnRequest = require('../models/ReturnRequest');
+const CustomOutfit = require('../models/CustomOutfit');
 const orders = require('../services/orderService');
+const avatarStore = require('../services/avatarStore');
 const { productJSON } = require('../services/serialize');
 const { IMAGE } = require('../middleware/upload');
 const { AppError, ah, escapeRegex, isId, str, num, paging, slugify } = require('../utils/http');
@@ -153,6 +155,7 @@ async function uniqueSlug(name) {
 exports.createProduct = ah(async (req, res) => {
   const data = await productInput(req.body);
   const p = await Product.create({ ...data, slug: await uniqueSlug(data.name) });
+  avatarStore.soon();
   res.status(201).json({ success: true, product: productJSON(p) });
 });
 
@@ -162,6 +165,7 @@ exports.updateProduct = ah(async (req, res) => {
   if (!p) throw new AppError(404, 'Product not found.');
   Object.assign(p, await productInput(req.body, p));
   await p.save();
+  avatarStore.soon();
   res.json({ success: true, product: productJSON(p) });
 });
 
@@ -174,9 +178,11 @@ exports.deleteProduct = ah(async (req, res) => {
     p.status = 'archived';
     p.featured = false;
     await p.save();
+    avatarStore.soon();
     return res.json({ success: true, archived: true, message: 'This product has orders, so it was archived instead of deleted.' });
   }
   await p.deleteOne();
+  avatarStore.soon();
   res.json({ success: true, message: 'Product deleted.' });
 });
 
@@ -333,6 +339,13 @@ async function findOrder(id) {
 }
 
 exports.getOrder = ah(async (req, res) => res.json({ success: true, order: orders.orderJSON(await findOrder(req.params.id)) }));
+
+/** The whole design of an ordered piece, with its pictures, for the workshop. */
+exports.getDesign = ah(async (req, res) => {
+  const outfit = isId(req.params.id) && (await CustomOutfit.findById(req.params.id).lean());
+  if (!outfit) throw new AppError(404, 'That design could not be found.');
+  res.json({ success: true, outfit });
+});
 
 const NEXT = { confirmed: ['processing'], processing: ['shipped'], shipped: ['out_for_delivery', 'delivered'], out_for_delivery: ['delivered'] };
 
