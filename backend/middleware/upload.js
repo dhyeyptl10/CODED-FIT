@@ -60,6 +60,13 @@ const bodyUpload = multer({
   }
 }).fields([{ name: 'photo', maxCount: 1 }, { name: 'cutout', maxCount: 1 }]);
 
-module.exports = { mediaUpload, photoUpload, bodyUpload, bodyDir, IMAGE, VIDEO };
+/** One picture for the 3D studio (the customer, or a piece), only held in memory. */
+const avatarUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 15 * 1024 * 1024, files: 1, fields: 8, fieldSize: 4 * 1024 },
+  fileFilter: (req, file, cb) => (Object.values(IMAGE).includes(file.mimetype) ? cb(null, true) : cb(badUpload('Upload a JPG, PNG or WebP picture.')))
+});
+
+module.exports = { mediaUpload, photoUpload, bodyUpload, avatarUpload, bodyDir, IMAGE, VIDEO };
 // Back-compat for code that did `upload.single(...)`.
 module.exports.single = (...a) => photoUpload.single(...a);
