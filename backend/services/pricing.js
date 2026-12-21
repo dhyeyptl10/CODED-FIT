@@ -59,10 +59,8 @@ async function priceLines(rawLines, userId) {
   const productIds = [...new Set(rawLines.map(l => String(l.product)))];
   const outfitIds = [...new Set(rawLines.map(l => l.custom?.outfitId).filter(Boolean).map(String))];
 
-  const [products, outfits] = await Promise.all([
-    Product.find({ _id: { $in: productIds } }).lean(),
-    outfitIds.length && userId ? CustomOutfit.find({ _id: { $in: outfitIds }, user: userId }).lean() : []
-  ]);
+  const products = await Product.find({ _id: { $in: productIds } }).lean();
+  const outfits = outfitIds.length && userId ? await CustomOutfit.find({ _id: { $in: outfitIds }, user: userId }).lean() : [];
   const fabricIds = [
     ...new Set([...rawLines.map(l => l.custom?.fabricId), ...outfits.map(o => o.fabric)].filter(Boolean).map(String))
   ];

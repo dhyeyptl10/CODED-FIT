@@ -39,7 +39,7 @@ async function load() {
   let order = 0;
   for (const [slug, name] of Object.entries(data.categories)) {
     if (slug === 'all') continue;
-    const c = await Category.findOneAndUpdate({ slug }, { $set: { name, isActive: true, sortOrder: order++ } }, { upsert: true, new: true });
+    const c = await Category.findOneAndUpdate({ slug }, { $set: { name, isActive: true, sortOrder: order++ } }, { upsert: true, returnDocument: 'after' });
     catIds[slug] = c._id;
   }
 
@@ -80,7 +80,7 @@ async function load() {
           variants: SIZES.map(size => ({ sku: `CF-${p.id}-${size}`.toUpperCase(), size, color: colour, stock: stockFor(`${p.id}|${size}`) }))
         }
       },
-      { upsert: true, new: true, runValidators: true }
+      { upsert: true, returnDocument: 'after', runValidators: true }
     );
   }
   console.log(`loaded ${data.products.length} products in ${Object.keys(catIds).length} categories`);

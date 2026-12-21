@@ -57,10 +57,9 @@ const fabricSchema = new mongoose.Schema(
   }
 );
 
-fabricSchema.pre('save', function (next) {
+fabricSchema.pre('save', function () {
   this.availableMeters = Math.max(0, this.stockMeters - this.reservedMeters);
   this.inStock = this.availableMeters > 0;
-  next();
 });
 
 module.exports = mongoose.model('Fabric', fabricSchema);

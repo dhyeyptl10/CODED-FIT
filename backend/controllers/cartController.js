@@ -11,7 +11,7 @@ const MAX_LINES = 30;
 const FITS = ['slim', 'regular', 'relaxed', 'oversized'];
 const MEASURE_KEYS = { heightCm: [120, 230], weightKg: [35, 200], chestIn: [25, 65], waistIn: [20, 60], hipIn: [25, 65], shoulderIn: [12, 26], inseamIn: [22, 40] };
 
-const getCart = userId => Cart.findOneAndUpdate({ user: userId }, { $setOnInsert: { user: userId, items: [] } }, { new: true, upsert: true });
+const getCart = userId => Cart.findOneAndUpdate({ user: userId }, { $setOnInsert: { user: userId, items: [] } }, { returnDocument: 'after', upsert: true });
 
 async function respond(res, cart, userId, status = 200) {
   const { cart: payload } = await buildCart(cart.items, cart.couponCode, userId);

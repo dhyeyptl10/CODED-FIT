@@ -146,7 +146,7 @@ const fitProfileSchema = new mongoose.Schema(
 
 fitProfileSchema.index({ userId: 1 }, { unique: true });
 
-fitProfileSchema.pre('save', function (next) {
+fitProfileSchema.pre('save', function () {
   if (this.heightCm && this.weightKg) {
     const heightM = this.heightCm / 100;
     this.bmi = parseFloat((this.weightKg / (heightM * heightM)).toFixed(1));
@@ -160,7 +160,6 @@ fitProfileSchema.pre('save', function (next) {
     else this.recommendedSize = 'XXL';
   }
   this.lastUpdated = new Date();
-  next();
 });
 
 module.exports = mongoose.model('FitProfile', fitProfileSchema);
