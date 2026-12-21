@@ -50,6 +50,8 @@ const orderSchema = new mongoose.Schema(
       razorpayOrderId: { type: String, index: true },
       razorpayPaymentId: String,
       paidAt: Date,
+      awaitingCapture: Boolean,
+      lastCheckedAt: { type: Date, select: false },
       failureReason: String
     },
     expiresAt: Date,
@@ -63,6 +65,9 @@ const orderSchema = new mongoose.Schema(
       amount: Number,
       reference: String,
       razorpayRefundId: String,
+      requestKey: String,
+      nextCheck: Date,
+      attempts: Number,
       note: String,
       at: Date
     },
@@ -72,6 +77,7 @@ const orderSchema = new mongoose.Schema(
 );
 
 orderSchema.index({ status: 1, expiresAt: 1 });
+orderSchema.index({ 'refund.status': 1, 'refund.nextCheck': 1 });
 
 module.exports = mongoose.model('Order', orderSchema);
 module.exports.STATUSES = STATUSES;

@@ -1,4 +1,5 @@
 const Order = require('../models/Order');
+const atomic = require('../services/atomic');
 const Address = require('../models/Address');
 const ReturnRequest = require('../models/ReturnRequest');
 const config = require('../config/env');
@@ -23,7 +24,7 @@ exports.quote = ah(async (req, res) => {
   });
 });
 
-exports.create = ah(async (req, res) => {
+async function placeOrder(req) {
   const method = req.body.paymentMethod;
   if (!['razorpay', 'cod'].includes(method)) throw new AppError(400, 'Choose how you want to pay.');
   if (method === 'razorpay' && !razorpay.isConfigured()) throw new AppError(503, 'Online payment is not available right now. Choose cash on delivery.');
@@ -91,6 +92,11 @@ exports.create = ah(async (req, res) => {
   cart.items = [];
   cart.couponCode = null;
   await cart.save();
+  return order;
+}
+
+exports.create = ah(async (req, res) => {
+  const order = await atomic(() => placeOrder(req));
   res.status(201).json({ success: true, order: orders.orderJSON(order) });
 });
 
@@ -112,12 +118,11 @@ exports.cancel = ah(async (req, res) => {
   const order = await ownOrder(req);
   const reason = str(req.body.reason, 80);
   if (!reason) throw new AppError(400, 'Tell us why you’re cancelling.');
-  await orders.cancelOrder(order, { by: 'customer', reason, details: str(req.body.details, 500) });
-  await order.populate('returnRequest');
-  res.json({ success: true, order: orders.orderJSON(order) });
+  const cancelled = await orders.cancelOrder(order, { by: 'customer', reason, details: str(req.body.details, 500) });
+  res.json({ success: true, order: orders.orderJSON(cancelled) });
 });
 
-exports.requestReturn = ah(async (req, res) => {
+async function requestReturn(req) {
   const order = await ownOrder(req);
   const json = orders.orderJSON(order);
   if (!json.canReturn) throw new AppError(409, `Returns are open for ${config.store.returnWindowDays} days after delivery, for ready-made pieces.`);
@@ -128,6 +133,7 @@ exports.requestReturn = ah(async (req, res) => {
   for (const w of wanted) {
     const it = order.items.find(i => String(i._id) === String(w?.orderItem));
     if (!it || it.kind !== 'standard') continue;
+    if (items.some(i => i.orderItem.equals(it._id))) throw new AppError(400, 'Choose each item only once.');
     const qty = Math.min(it.qty, Math.max(1, parseInt(w.qty, 10) || it.qty));
     items.push({ orderItem: it._id, qty });
   }
@@ -136,6 +142,10 @@ exports.requestReturn = ah(async (req, res) => {
   order.returnRequest = rr._id;
   orders.addTimeline(order, 'return_requested', reason);
   await order.save();
-  await order.populate('returnRequest');
+  return order.populate('returnRequest');
+}
+
+exports.requestReturn = ah(async (req, res) => {
+  const order = await atomic(() => requestReturn(req));
   res.status(201).json({ success: true, order: orders.orderJSON(order) });
 });

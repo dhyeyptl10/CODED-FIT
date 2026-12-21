@@ -60,14 +60,21 @@ async function fetchOrderPayments(orderId) {
   }
 }
 
-async function refund(paymentId, amountPaise, notes) {
-  try {
-    return await rz().payments.refund(paymentId, { amount: amountPaise, speed: 'normal', notes });
-  } catch (err) {
-    if (err.isOperational) throw err;
-    throw wrap(err);
-  }
+// The installed SDK filters custom headers. Use the provider's HTTPS endpoint
+// directly to carry the same idempotency key on every retry of this refund.
+async function refund(paymentId, amountPaise, notes, requestKey) {
+  if (!isConfigured() || !requestKey) throw new Error('Refund configuration unavailable');
+  const auth = Buffer.from(config.razorpay.keyId + ':' + config.razorpay.keySecret).toString('base64');
+  const response = await fetch('https://api.razorpay.com/v1/payments/' + encodeURIComponent(paymentId) + '/refund', {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(12000),
+    headers: { Authorization: 'Basic ' + auth, 'Content-Type': 'application/json', 'X-Refund-Idempotency': requestKey },
+    body: JSON.stringify({ amount: amountPaise, speed: 'normal', notes })
+  });
+  if (!response.ok) throw new Error('Refund needs reconciliation');
+  return response.json();
 }
+
+const fetchRefund = id => rz().refunds.fetch(id);
 
 function safeEqualHex(a, b) {
   const x = Buffer.from(String(a), 'utf8');
@@ -97,6 +104,7 @@ module.exports = {
   fetchPayment,
   fetchOrderPayments,
   refund,
+  fetchRefund,
   verifyCheckoutSignature,
   verifyWebhookSignature
 };
