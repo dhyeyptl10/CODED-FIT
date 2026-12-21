@@ -96,36 +96,43 @@ CF-CODED FIT/
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Node.js 20+
-- MongoDB (local or Atlas URI)
-- Expo CLI (`npm install -g @expo/cli`)
+- Node.js 24 LTS and npm
+- MongoDB, with a replica set or sharded cluster for production
+- See the [release guide](docs/RELEASE.md) for the production setup and [staff access](docs/STAFF_ACCESS.md) for admin and manager onboarding.
 
 ### 1. Backend
 ```bash
 cp backend/.env.example backend/.env
-# Fill in MONGODB_URI, JWT_SECRET, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET
-npm run backend          # starts nodemon on :5000
-npm run seed             # seeds product catalogue
-npm --prefix backend run seed:studio  # adds 18 studio blank garments
+npm ci --prefix backend
+# Configure MONGODB_URI and a unique JWT_SECRET. Keep test payments separate.
+npm run backend          # Node watch mode on :5000
 ```
+
+Use `npm run seed` only with a disposable development database. It replaces existing data.
 
 ### 2. Frontend (Web)
 ```bash
 cp frontend/.env.example frontend/.env.local
+npm ci --prefix frontend
 npm run frontend         # starts Next.js dev on :3000
 ```
 
 ### 3. Mobile App
 ```bash
 cp mobile-app/.env.example mobile-app/.env
-# Set EXPO_PUBLIC_WEB_URL=http://<YOUR_LAN_IP>:3000
+npm ci --prefix mobile-app
+# Set EXPO_PUBLIC_WEB_BASE=http://<YOUR_LAN_IP>:3000
 npm run mobile           # starts Expo Go
 ```
 
 ### 4. Run All Tests
 ```bash
-npm test                 # 6 backend tests (auth, pricing, signatures)
+npm test
+npm --prefix frontend test
+npm --prefix mobile-app test
+npm --prefix mobile-app run typecheck
 npm run typecheck        # frontend TypeScript check
+python -m pytest -q fit-engine/tests  # with the fit engine environment active
 ```
 
 ---
@@ -134,9 +141,9 @@ npm run typecheck        # frontend TypeScript check
 
 | Check | Result |
 |-------|--------|
-| `npm test` (backend) | **6 / 6 pass** |
+| Automated suites | **143 / 143 pass** |
 | `npm run typecheck` (frontend) | **0 errors** |
-| `next build` (production) | **15 routes built** |
+| `next build` (production) | **18 static pages generated** |
 | `tsc --noEmit` (mobile) | **0 errors** |
 
 ---
