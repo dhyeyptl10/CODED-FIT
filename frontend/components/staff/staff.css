@@ -84,6 +84,7 @@
 .ops-confirm{padding:18px;margin-top:15px;border:1px solid var(--line);background:#fafafc}
 .ops .bg-white.border{border-radius:7px}
 .ops-button,.ops .cf-btn{flex-shrink:0;white-space:nowrap}
+.ops .cf-btn{font-size:13px;line-height:1.2;font-stretch:100%;letter-spacing:0;text-transform:none;border-radius:5px;padding-inline:15px}
 .ops-stock{overflow-wrap:normal}
 .ops-stock th{white-space:nowrap}
 .ops aside{overflow-y:auto}
