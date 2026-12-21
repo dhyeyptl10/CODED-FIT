@@ -10,6 +10,7 @@ const { AppError, ah, escapeRegex, isId, str, num, bool, paging } = require('../
 const SORTS = {
   featured: { featured: -1, createdAt: -1 },
   newest: { createdAt: -1 },
+  name: { name: 1 },
   'price-asc': { price: 1, createdAt: -1 },
   'price-desc': { price: -1, createdAt: -1 },
   rating: { 'ratings.average': -1, 'ratings.count': -1 }
@@ -22,11 +23,16 @@ exports.listProducts = ah(async (req, res) => {
 
   const search = str(q.search, 60);
   if (search) {
-    const re = new RegExp(escapeRegex(search), 'i');
-    filter.$or = [{ name: re }, { tags: re }, { fabric: re }];
+    const categories = await Category.find({ isActive: true }).select('name slug').lean();
+    filter.$and = [...new Set(search.split(/\s+/))].map(word => {
+      const re = new RegExp(escapeRegex(word), 'i');
+      const ids = categories.filter(c => re.test(c.slug) || re.test(c.name)).map(c => c._id);
+      return { $or: [{ name: re }, { tags: re }, { fabric: re }, { description: re }, { 'colors.name': re }, { category: { $in: ids } }] };
+    });
   }
-  if (q.category) {
-    const cat = await Category.findOne({ slug: str(q.category, 80), isActive: true }).lean();
+  if (q.category && q.category !== 'all') {
+    const key = str(q.category, 80);
+    const cat = await Category.findOne({ $or: [{ slug: key }, { name: new RegExp('^' + escapeRegex(key) + '$', 'i') }], isActive: true }).lean();
     if (!cat) return res.json({ items: [], total: 0, page, pages: 0 });
     filter.category = cat._id;
   }
@@ -46,13 +52,13 @@ exports.listProducts = ah(async (req, res) => {
   if (bool(q.featured)) filter.featured = true;
   // Design-studio blanks are bases for custom work, not shop listings: only Customize asks for them.
   if (bool(q.studio)) filter.studioType = { $exists: true };
-  else if (bool(q.customizable)) filter.$and = [TAILORABLE];
+  else if (bool(q.customizable)) filter.$and = [...(filter.$and || []), TAILORABLE];
   else filter.studioType = { $exists: false };
 
-  const sort = SORTS[q.sort] || SORTS.featured;
+  const sort = { ...(Object.hasOwn(SORTS, q.sort) ? SORTS[q.sort] : SORTS.featured), _id: 1 };
   const [items, total] = await Promise.all([
-    Product.find(filter).sort(sort).skip(skip).limit(limit).populate('category', 'name slug').lean(),
-    Product.countDocuments(filter)
+    Product.find(filter).sort(sort).collation({ locale: 'en', strength: 2 }).skip(skip).limit(limit).maxTimeMS(5000).populate('category', 'name slug').lean(),
+    Product.countDocuments(filter).maxTimeMS(5000)
   ]);
   res.json({ items: items.map(productJSON), total, page, pages: Math.ceil(total / limit) });
 });
