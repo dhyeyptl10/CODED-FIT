@@ -9,9 +9,22 @@ from PIL import Image, ImageDraw
 from cfvton import config, lora
 from cfvton.dataset import check, is_eval
 from cfvton.garment import prepare as prepare_garment
-from cfvton.images import fit, unfit
+from cfvton.images import fit, unfit, from_data_url, to_data_url
 from cfvton.protect import face_mask, restore_face
 from cfvton.sizefit import judge, recommend
+
+
+def test_fitting_input_checks_real_format_and_base64():
+    photo = to_data_url(Image.new('RGB', (20, 15)))
+    assert from_data_url(photo).size == (20, 15)
+    for invalid in (photo + '!', photo.replace('jpeg', 'png'), 'data:image/svg+xml;base64,AAAA'):
+        with pytest.raises((ValueError, OSError)):
+            from_data_url(invalid)
+
+
+def test_fitting_input_rejects_excessive_dimensions():
+    with pytest.raises(ValueError, match='resolution'):
+        from_data_url(to_data_url(Image.new('RGB', (12001, 4))))
 
 
 # ---------------------------------------------------------------- size fit

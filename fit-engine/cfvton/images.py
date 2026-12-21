@@ -31,9 +31,18 @@ def load(source: Union[str, Path, bytes, Image.Image]) -> Image.Image:
 
 
 def from_data_url(data_url: str) -> Image.Image:
-    if not isinstance(data_url, str) or not data_url.startswith('data:image/') or ';base64,' not in data_url:
+    if not isinstance(data_url, str):
         raise ValueError('Expected an image data URL.')
-    return load(base64.b64decode(data_url.split(';base64,', 1)[1]))
+    prefix, _, payload = data_url.partition(',')
+    formats = {'data:image/jpeg;base64': 'JPEG', 'data:image/png;base64': 'PNG',
+               'data:image/webp;base64': 'WEBP'}
+    if prefix not in formats or not payload or len(payload) > 4 * ((MAX_BYTES + 2) // 3):
+        raise ValueError('Expected a JPG, PNG or WebP up to 15 MB.')
+    raw = base64.b64decode(payload, validate=True)
+    with Image.open(io.BytesIO(raw), formats=[formats[prefix]]) as image:
+        if max(image.size) > 12000 or image.width * image.height > 50_000_000:
+            raise ValueError('Image exceeds the resolution limit.')
+        return load(image)
 
 
 def to_data_url(img: Image.Image, quality: int = 92) -> str:
