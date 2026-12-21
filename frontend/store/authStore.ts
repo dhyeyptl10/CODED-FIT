@@ -1,18 +1,17 @@
 import { create } from 'zustand';
-import { api, TOKEN_KEY, type ApiUser } from '@/services/api';
+import { api, SESSION_KEY, type ApiUser } from '@/services/api';
 import { useCartStore } from './cartStore';
 
 export type SessionUser = ApiUser & { wishlist: string[] };
 
 interface AuthState {
   user: SessionUser | null;
-  token: string | null;
   isAuthenticated: boolean;
   /** False until the saved session has been checked with the server. */
   ready: boolean;
   isLoginModalOpen: boolean;
   loginMode: 'signin' | 'register' | 'forgot';
-  setAuth: (user: ApiUser, token: string) => void;
+  setAuth: (user: ApiUser, restoring?: boolean) => void;
   setReady: () => void;
   logout: () => Promise<void>;
   clearSession: () => void;
@@ -24,16 +23,15 @@ interface AuthState {
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
-  token: null,
   isAuthenticated: false,
   ready: false,
   isLoginModalOpen: false,
   loginMode: 'signin',
 
-  setAuth: (user, token) => {
-    if (typeof window !== 'undefined') localStorage.setItem(TOKEN_KEY, token);
+  setAuth: (user, restoring = false) => {
+    if (!restoring) localStorage.setItem(SESSION_KEY, String(Date.now()));
     const wishlist = get().user?.id === user.id ? get().user!.wishlist : [];
-    set({ user: { ...user, wishlist }, token, isAuthenticated: true, isLoginModalOpen: false, ready: true });
+    set({ user: { ...user, wishlist }, isAuthenticated: true, isLoginModalOpen: false, ready: true });
     void useCartStore.getState().sync(true);
     void get().loadWishlist();
   },
@@ -41,8 +39,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   setReady: () => set({ ready: true }),
 
   clearSession: () => {
-    if (typeof window !== 'undefined') localStorage.removeItem(TOKEN_KEY);
-    set({ user: null, token: null, isAuthenticated: false, ready: true });
+    if (typeof window !== 'undefined') localStorage.removeItem(SESSION_KEY);
+    set({ user: null, isAuthenticated: false, ready: true });
     void useCartStore.getState().sync(false);
   },
 

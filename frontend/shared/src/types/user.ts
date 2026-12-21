@@ -4,7 +4,7 @@
 
 import { FitProfile } from './fitProfile';
 
-export type UserRole = 'customer' | 'admin' | 'tailor';
+export type UserRole = 'customer' | 'manager' | 'admin' | 'tailor';
 
 export interface UserAddress {
   id: string;

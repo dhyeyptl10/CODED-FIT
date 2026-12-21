@@ -6,7 +6,15 @@ import type { Product } from '@coded-fit/shared';
 import type { GarmentDesign } from '@/lib/designer/parts';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api';
-export const TOKEN_KEY = 'coded_token';
+// Only a non-secret marker is readable by JS. The cookie carries the signed session.
+export const SESSION_KEY = 'coded_web_session';
+const webHeaders = { 'X-Coded-Fit': 'web' };
+function currentSession() {
+  return typeof window === 'undefined' ? null : localStorage.getItem(SESSION_KEY);
+}
+function checkSession(res: Response, marker: string | null) {
+  if (res.status === 401 && marker && marker === currentSession()) window.dispatchEvent(new Event('codedfit:signed-out'));
+}
 
 export class ApiError extends Error {
   status: number;
@@ -19,47 +27,50 @@ export class ApiError extends Error {
 }
 
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const token = typeof window !== 'undefined' ? localStorage.getItem(TOKEN_KEY) : null;
-  const headers: Record<string, string> = { 'Content-Type': 'application/json', ...(options.headers as Record<string, string>) };
-  if (token) headers.Authorization = `Bearer ${token}`;
+  const marker = currentSession();
+  const headers: Record<string, string> = { ...webHeaders, 'Content-Type': 'application/json', ...(options.headers as Record<string, string>) };
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers });
+    // Sign-in responses can establish the first HttpOnly cookie before a session marker exists.
+    const establishesSession = ['/auth/login', '/auth/register', '/auth/staff-verify'].includes(endpoint);
+    const credentials = marker || establishesSession ? 'include' : 'omit';
+    res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers, credentials, cache: 'no-store' });
   } catch {
     throw new ApiError('We couldn’t reach the store. Check your connection and try again.', 0, null);
   }
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401 && token && typeof window !== 'undefined') window.dispatchEvent(new Event('codedfit:signed-out'));
+  checkSession(res, marker);
   if (!res.ok) throw new ApiError(data.message || `Something went wrong (${res.status}).`, res.status, data);
   return data as T;
 }
 
 const get = <T>(url: string) => request<T>(url);
 
-/** Multipart upload with the signed-in token (the browser sets the content type). */
+/** Multipart upload with the session cookie (the browser sets the content type). */
 async function upload<T>(endpoint: string, form: FormData): Promise<T> {
-  const token = typeof window !== 'undefined' ? localStorage.getItem(TOKEN_KEY) : null;
+  const marker = currentSession();
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}${endpoint}`, { method: 'POST', body: form, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    res = await fetch(`${API_BASE}${endpoint}`, { method: 'POST', body: form, headers: webHeaders, credentials: marker ? 'include' : 'omit' });
   } catch {
     throw new ApiError('We couldn’t reach the store. Check your connection and try again.', 0, null);
   }
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401 && token) window.dispatchEvent(new Event('codedfit:signed-out'));
+  checkSession(res, marker);
   if (!res.ok) throw new ApiError(data.message || `Something went wrong (${res.status}).`, res.status, data);
   return data as T;
 }
 
-/** Fetches a private file with the token. */
+/** Fetches a private file with the session cookie. */
 async function privateFile(endpoint: string, what: string): Promise<Response> {
-  const token = localStorage.getItem(TOKEN_KEY);
+  const marker = currentSession();
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}${endpoint}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: 'no-store' });
+    res = await fetch(`${API_BASE}${endpoint}`, { headers: webHeaders, credentials: marker ? 'include' : 'omit', cache: 'no-store' });
   } catch {
     throw new ApiError('We couldn’t reach the store. Check your connection and try again.', 0, null);
   }
+  checkSession(res, marker);
   if (!res.ok) throw new ApiError(`${what} could not be loaded.`, res.status, null);
   return res;
 }
@@ -78,12 +89,16 @@ export type Cut = 'men' | 'women';
 /** Whether a piece of this cut can go on a body that wears `body` clothes. */
 export const suitsCut = (body: Cut | undefined, piece: string | undefined) => !piece || piece === 'unisex' || piece === (body ?? 'men');
 
+export type StaffChallenge = {
+  stage: 'invite' | 'email' | 'setup' | 'verify'; challenge: string; secret?: string; recovery?: string[];
+};
+type LoginResult = { user: ApiUser } | StaffChallenge;
 export interface ApiUser {
   id: string;
   name: string;
   email: string;
   phone?: string;
-  role: 'customer' | 'admin';
+  role: 'customer' | 'manager' | 'admin';
   /** Whose clothes the shop shows first: '' when not said. */
   gender?: '' | 'men' | 'women' | 'other';
   createdAt?: string;
@@ -280,7 +295,7 @@ export interface ApiOrder {
   shippingAddress: Omit<Address, '_id' | 'isDefault' | 'label'>;
   totals: Totals;
   status: OrderStatus;
-  payment: { method: 'razorpay' | 'cod'; status: 'pending' | 'paid' | 'failed' | 'refunded' | 'partially_refunded'; paidAt?: string };
+  payment: { method: 'razorpay' | 'cod'; status: 'pending' | 'paid' | 'failed' | 'refunded' | 'partially_refunded'; awaitingCapture?: boolean; paidAt?: string };
   tracking?: { carrier?: string; number?: string; url?: string };
   timeline: { status: string; note?: string; at: string }[];
   cancellation?: { reason?: string; at?: string; by?: string };
@@ -288,6 +303,8 @@ export interface ApiOrder {
   returnRequest?: { _id?: string; status: string; reason?: string; createdAt?: string } | null;
   expiresAt?: string;
   canCancel?: boolean;
+  /** Administrators only: the store may still cancel this order. */
+  storeCanCancel?: boolean;
   canReturn?: boolean;
   createdAt: string;
 }
@@ -376,19 +393,41 @@ export function sizeStock(p: { variants: Variant[] }, size: string, color?: stri
 
 type GuestLine = { productId: string; variantId: string; qty: number };
 
+export type StaffMetrics = {
+  awaitingFulfilment: number; inTransit: number; lowStockVariants: number; openReturns: number;
+  stages: { status: string; count: number }[];
+  recentOrders: { _id: string; orderNumber: string; status: string; createdAt: string; shippingAddress: { fullName: string }; items: { qty: number }[] }[];
+  bestSellers: { _id: string; name: string; image: string; sold: number; stock: number; low: string[]; daysLeft: number }[];
+  revenue?: number; revenue30d?: number; orders?: number; orders30d?: number;
+  customers?: number; products?: number; pendingRefunds?: number;
+};
+export type StaffAccount = Pick<ApiUser, 'name' | 'email' | 'phone' | 'role'> & {
+  _id: string; isActive: boolean; invited?: boolean; orderCount: number; totalSpent: number;
+};
+export type StaffCoupon = {
+  _id: string; code: string; description: string; type: 'percent' | 'flat'; value: number; maxDiscount?: number;
+  minSubtotal: number; usageLimit?: number; usedCount: number; expiresAt?: string; isActive: boolean;
+};
+export type StaffReturn = {
+  _id: string; order?: Pick<ApiOrder, 'orderNumber' | 'items' | 'refund'>; user?: { name: string }; createdAt: string;
+  reason: string; details: string; status: string; items: { orderItem: string; qty: number }[];
+};
+type Page<T> = { items: T[]; total: number; page: number; pages: number };
+
 export const api = {
   // Account access
-  login: (email: string, password: string) => send<{ token: string; user: ApiUser }>('POST', '/auth/login', { email, password }),
+  login: (identifier: string, password: string) => send<LoginResult>('POST', '/auth/login', { identifier, password }),
+  verifyStaff: (challenge: string, code: string) => send<LoginResult>('POST', '/auth/staff-verify', { challenge, code }),
   register: (body: { name: string; email: string; phone?: string; password: string }) =>
-    send<{ token: string; user: ApiUser }>('POST', '/auth/register', body),
+    send<{ user: ApiUser }>('POST', '/auth/register', body),
   logout: () => send<{ success: boolean }>('POST', '/auth/logout'),
   getMe: () => get<{ user: ApiUser }>('/auth/me'),
   updateMe: (body: { name?: string; phone?: string }) => send<{ user: ApiUser }>('PUT', '/auth/me', body),
   changePassword: (currentPassword: string, newPassword: string) =>
-    send<{ token: string; user: ApiUser }>('POST', '/auth/change-password', { currentPassword, newPassword }),
+    send<{ user: ApiUser }>('POST', '/auth/change-password', { currentPassword, newPassword }),
   forgotPassword: (email: string) => send<{ message: string }>('POST', '/auth/forgot-password', { email }),
   resetPassword: (email: string, code: string, password: string) =>
-    send<{ token: string; user: ApiUser }>('POST', '/auth/reset-password', { email, code, password }),
+    send<{ message: string }>('POST', '/auth/reset-password', { email, code, password }),
 
   // Catalogue
   getProducts: async (params: Record<string, string | number> = {}) => {
@@ -504,23 +543,34 @@ export const api = {
 
   // Store admin
   admin: {
-    metrics: () => get<{ metrics: any }>('/admin/metrics'),
-    orders: (q = '') => get<{ items: ApiOrder[]; total: number }>(`/admin/orders?limit=50${q}`),
+    metrics: () => get<{ metrics: StaffMetrics }>('/admin/metrics'),
+    orders: (q = '') => get<Page<ApiOrder>>(`/admin/orders?limit=20${q}`),
     order: (id: string) => get<{ order: ApiOrder }>(`/admin/orders/${id}`),
     setOrderStatus: (id: string, body: { status: string; note?: string; tracking?: { carrier?: string; number?: string; url?: string } }) =>
       send<{ order: ApiOrder }>('PATCH', `/admin/orders/${id}/status`, body),
     /** One custom design with its artwork in full, for the workshop. */
     design: (id: string) => get<{ outfit: any }>(`/admin/designs/${id}`),
     cancelOrder: (id: string, reason: string) => send<{ order: ApiOrder }>('POST', `/admin/orders/${id}/cancel`, { reason }),
-    products: (q = '') => get<{ items: ApiProduct[]; total: number }>(`/admin/products?limit=200${q}`),
+    completeRefund: (id: string, reference: string) => send<{ order: ApiOrder }>('POST', `/admin/orders/${id}/refund/complete`, { reference }),
+    products: (q = '') => get<Page<ApiProduct>>(`/admin/products?limit=20${q}`),
+    coupons: () => get<{ coupons: StaffCoupon[] }>('/admin/coupons'),
+    createCoupon: (body: Partial<StaffCoupon>) => send('POST', '/admin/coupons', body),
+    updateCoupon: (id: string, body: Partial<StaffCoupon>) => send('PUT', `/admin/coupons/${id}`, body),
+    editListing: (id: string, body: Pick<ApiProduct, 'price' | 'status' | 'featured'>) => send('PATCH', `/admin/products/${id}`, body),
+    categories: () => get<{ categories: { _id: string; name: string; isActive: boolean }[] }>('/admin/categories'),
+    upload: (form: FormData) => upload<{ url: string }>('/admin/uploads', form),
+    createProduct: (body: Record<string, unknown>) => send('POST', '/admin/products', body),
     updateProduct: (id: string, body: Record<string, unknown>) => send<{ product: ApiProduct }>('PUT', `/admin/products/${id}`, body),
-    setStock: (productId: string, variantId: string, stock: number) =>
-      send<{ success: boolean }>('PATCH', `/admin/inventory/${productId}/${variantId}`, { stock }),
-    inventory: (filter: 'low' | 'out' | 'all' = 'low') =>
-      get<{ rows: { productId: string; productName: string; variantId: string; sku: string; size: string; color: string; stock: number; reserved: number }[] }>(`/admin/inventory?filter=${filter}`),
-    returns: (q = '') => get<{ returns: any[] }>(`/admin/returns${q}`),
+    setStock: (productId: string, variantId: string, stock: number, previous: number) =>
+      send<{ success: boolean }>('PATCH', `/admin/inventory/${productId}/${variantId}`, { stock, previous }),
+    inventory: (q: string) =>
+      get<{ pages: number; rows: { productId: string; productName: string; variantId: string; sku: string; size: string; color: string; stock: number; reserved: number }[] }>(`/admin/inventory?limit=30&${q}`),
+    returns: (q = '') => get<{ returns: StaffReturn[]; pages: number }>(`/admin/returns?limit=20${q}`),
     updateReturn: (id: string, body: { status: string; adminNote?: string }) => send<{ return: any }>('PATCH', `/admin/returns/${id}`, body),
-    customers: (q = '') => get<{ items: any[]; total: number }>(`/admin/customers?limit=50${q}`)
+    customers: (q = '') => get<Page<StaffAccount>>(`/admin/customers?limit=20${q}`),
+    changeRole: (id: string, role: 'customer' | 'manager', password: string) => send<{ invited?: boolean }>('PATCH', `/admin/customers/${id}/role`, { role, password }),
+    setActive: (id: string, isActive: boolean) => send('PATCH', `/admin/customers/${id}`, { isActive }),
+    activity: () => get<{ items: { _id: string; actor?: { name: string }; role: string; action: string; target?: string; at: string }[] }>('/admin/activity')
   }
 };
 

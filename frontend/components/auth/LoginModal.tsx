@@ -1,15 +1,20 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { X, ArrowRight, Shield } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
-import { api, errorMessage } from '@/services/api';
+import { api, errorMessage, type StaffChallenge } from '@/services/api';
 import { Logo } from '@/components/common/Logo';
 
 const field = 'cf-input';
 
 export const LoginModal: React.FC = () => {
   const { isLoginModalOpen, loginMode, closeLoginModal, setAuth, openLoginModal } = useAuthStore();
+  const router = useRouter();
+  const path = usePathname();
+  const [challenge, setChallenge] = useState<StaffChallenge | null>(null);
+  const [identifier, setIdentifier] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -19,10 +24,13 @@ export const LoginModal: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [resetDone, setResetDone] = useState('');
 
   useEffect(() => {
     setError('');
     setNotice('');
+    if (loginMode !== 'signin') setResetDone('');
+    if (!isLoginModalOpen) { setChallenge(null); setPassword(''); setCode(''); setCodeSent(false); setResetDone(''); }
   }, [loginMode, isLoginModalOpen]);
 
   useEffect(() => {
@@ -50,8 +58,18 @@ export const LoginModal: React.FC = () => {
   const signIn = (e: React.FormEvent) => {
     e.preventDefault();
     void run(async () => {
-      const res = await api.login(email.trim(), password);
-      setAuth(res.user, res.token);
+      const res = challenge ? await api.verifyStaff(challenge.challenge, code.trim()) : await api.login(identifier.trim(), password);
+      if (!('user' in res)) {
+        setPassword('');
+        setCode('');
+        setChallenge(res);
+        return;
+      }
+      setChallenge(null);
+      setAuth(res.user);
+      if (res.user.role === 'admin') router.replace('/admin');
+      else if (res.user.role === 'manager') router.replace('/manager');
+      else if (path === '/admin' || path === '/manager') router.replace('/account');
       setPassword('');
     });
   };
@@ -60,7 +78,8 @@ export const LoginModal: React.FC = () => {
     e.preventDefault();
     void run(async () => {
       const res = await api.register({ name: name.trim(), email: email.trim(), phone: phone.trim() || undefined, password });
-      setAuth(res.user, res.token);
+      setAuth(res.user);
+      if (path === '/admin' || path === '/manager') router.replace('/account');
       setPassword('');
     });
   };
@@ -75,7 +94,9 @@ export const LoginModal: React.FC = () => {
         return;
       }
       const res = await api.resetPassword(email.trim(), code.trim(), password);
-      setAuth(res.user, res.token);
+      setIdentifier(email.trim());
+      openLoginModal('signin');
+      setResetDone(res.message);
       setCodeSent(false);
       setCode('');
       setPassword('');
@@ -96,7 +117,7 @@ export const LoginModal: React.FC = () => {
           <div className="flex items-center gap-4">
             <Logo tone="light" className="cf-logo-modal" />
             <p id="login-title" className="font-headline text-lg font-bold tracking-wide">
-              {loginMode === 'forgot' ? 'RESET PASSWORD' : loginMode === 'register' ? 'JOIN CODED FIT' : 'WELCOME BACK'}
+              {challenge ? 'STAFF VERIFICATION' : loginMode === 'forgot' ? 'RESET PASSWORD' : loginMode === 'register' ? 'JOIN CODED FIT' : 'WELCOME BACK'}
             </p>
           </div>
           <button onClick={closeLoginModal} aria-label="Close" className="text-neutral-400 hover:text-white p-1 transition-colors">
@@ -104,7 +125,7 @@ export const LoginModal: React.FC = () => {
           </button>
         </div>
 
-        {loginMode !== 'forgot' && (
+        {!challenge && loginMode !== 'forgot' && (
           <div className="flex border-b border-neutral-200" role="tablist">
             {tabs.map(([mode, label]) => (
               <button
@@ -129,23 +150,44 @@ export const LoginModal: React.FC = () => {
               {error}
             </p>
           )}
-          {notice && (
+          {(notice || (resetDone && loginMode === 'signin')) && (
             <p role="status" className="mb-4 p-3 bg-neutral-100 border border-neutral-200 text-neutral-800 text-sm">
-              {notice}
+              {notice || resetDone}
             </p>
           )}
 
-          {loginMode === 'signin' && (
+          {challenge && (
+            <form onSubmit={signIn} className="space-y-4">
+              {challenge.stage === 'setup' ? <>
+                <p>In your authenticator app, add a time-based account for CODED FIT using this setup key.</p>
+                <code className="block break-all p-3 bg-neutral-100 select-all">{challenge.secret}</code>
+                <p>Save these single-use recovery codes in your password manager. They are shown only once.</p>
+                <pre className="p-3 bg-neutral-100 text-sm select-all">{challenge.recovery?.join('\n')}</pre>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" required/> I saved the recovery codes</label>
+              </> : <p>{challenge.stage === 'invite' ? 'Enter the code from your manager invitation. It expires in 15 minutes.'
+                : challenge.stage === 'email' ? 'Enter the setup code sent to your account email. It expires in 5 minutes.'
+                : 'Enter a fresh code from your authenticator app or a saved recovery code.'}</p>}
+              <label className="cf-label">
+                {challenge.stage === 'setup' ? 'Authenticator code' : 'Verification code'}
+                <input className={field} autoComplete="one-time-code" autoCapitalize="none" spellCheck={false}
+                  inputMode={challenge.stage === 'verify' ? 'text' : 'numeric'} required maxLength={challenge.stage === 'verify' ? 16 : 6}
+                  value={code} onChange={e => setCode(e.target.value)} />
+              </label>
+              <button type="submit" disabled={loading} className="cf-btn cf-btn-primary w-full">{loading ? 'Checking…' : 'Verify'}</button>
+              <button type="button" disabled={loading} className="text-sm underline" onClick={() => { setChallenge(null); setCode(''); setError(''); }}>Back to sign in</button>
+            </form>
+          )}
+          {!challenge && loginMode === 'signin' && (
             <form onSubmit={signIn} className="space-y-4">
               <label className="cf-label">
-                Email
-                <input className={field} type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required />
+                Email or mobile number
+                <input className={field} type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={120} value={identifier} onChange={e => setIdentifier(e.target.value)} required />
               </label>
               <label className="cf-label">
                 Password
                 <input className={field} type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required />
               </label>
-              <button type="button" onClick={() => openLoginModal('forgot')} className="text-sm text-neutral-600 underline underline-offset-4 hover:text-black">
+              <button type="button" onClick={() => { setEmail(identifier.includes('@') ? identifier : ''); setPassword(''); openLoginModal('forgot'); }} className="text-sm text-neutral-600 underline underline-offset-4 hover:text-black">
                 Forgot your password?
               </button>
               <button type="submit" disabled={loading} className="cf-btn cf-btn-primary w-full">

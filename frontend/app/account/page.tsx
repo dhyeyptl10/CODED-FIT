@@ -61,7 +61,7 @@ function Account() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {user.role === 'admin' && <Link href="/admin" className="cf-btn cf-btn-secondary !min-h-0 !py-2.5"><LayoutDashboard size={14} /> Store admin</Link>}
+          {user.role !== 'customer' && <Link href={user.role === 'admin' ? '/admin' : '/manager'} className="cf-btn cf-btn-secondary !min-h-0 !py-2.5"><LayoutDashboard size={14} /> {user.role === 'admin' ? 'Store admin' : 'Manager dashboard'}</Link>}
           <button onClick={() => logout().then(() => router.push('/'))} className="cf-btn cf-btn-secondary !min-h-0 !py-2.5"><LogOut size={14} /> Sign out</button>
         </div>
       </div>
@@ -239,7 +239,7 @@ function ProfileTab() {
     setPwMsg(null);
     try {
       const r = await api.changePassword(pw.current, pw.next);
-      setAuth(r.user, r.token);
+      setAuth(r.user);
       setPw({ current: '', next: '' });
       setPwMsg({ text: 'Password changed. Other devices have been signed out.', ok: true });
     } catch (err) {

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect } from 'react';
-import { api, ApiError, TOKEN_KEY } from '@/services/api';
+import { api, ApiError, SESSION_KEY } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { useCartStore } from '@/store/cartStore';
 
@@ -8,20 +8,21 @@ import { useCartStore } from '@/store/cartStore';
 export function SessionRestore() {
   useEffect(() => {
     let active = true;
+    localStorage.removeItem('coded_token'); // Retire browser-readable bearer tokens.
     const restore = () => {
-      const token = localStorage.getItem(TOKEN_KEY);
-      if (!token) {
-        useAuthStore.setState({ user: null, token: null, isAuthenticated: false, ready: true });
+      const marker = localStorage.getItem(SESSION_KEY);
+      if (!marker) {
+        useAuthStore.setState({ user: null, isAuthenticated: false, ready: true });
         void useCartStore.getState().sync(false);
         return;
       }
       api
         .getMe()
         .then(({ user }) => {
-          if (active && localStorage.getItem(TOKEN_KEY) === token) useAuthStore.getState().setAuth(user, token);
+          if (active && localStorage.getItem(SESSION_KEY) === marker) useAuthStore.getState().setAuth(user, true);
         })
         .catch(e => {
-          if (!active) return;
+          if (!active || localStorage.getItem(SESSION_KEY) !== marker) return;
           // Only an expired or revoked session signs you out; a dropped connection does not.
           if (e instanceof ApiError && e.status === 401) useAuthStore.getState().clearSession();
           else useAuthStore.getState().setReady();
@@ -31,7 +32,7 @@ export function SessionRestore() {
       if (useAuthStore.getState().isAuthenticated) useAuthStore.getState().clearSession();
     };
     const storage = (event: StorageEvent) => {
-      if (event.key === TOKEN_KEY) restore();
+      if (event.key === SESSION_KEY) restore();
       else if (event.key === 'coded-fit-guest-bag-v3' && !useAuthStore.getState().isAuthenticated) void useCartStore.getState().sync(false);
     };
     restore();
