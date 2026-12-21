@@ -10,6 +10,7 @@ const REQUIRED = [
 ];
 
 const OPTIONAL = [
+  { key: 'CLAMD_PORT', how: 'Set the local ClamAV daemon port for upload scanning, e.g. 3310.' },
   { key: 'RAZORPAY_KEY_ID', how: 'Get LIVE/TEST key at dashboard.razorpay.com → Settings → API Keys. Never use test keys in production.' },
   { key: 'RAZORPAY_KEY_SECRET', how: 'Same Razorpay API Keys page. Server-side only, never in frontend/APK.' },
   { key: 'RAZORPAY_WEBHOOK_SECRET', how: 'Razorpay dashboard → Webhooks → add https://<your-api>/api/payments/razorpay/webhook (events: payment.captured, payment.failed, refund.processed, refund.failed) and copy its secret.' },
@@ -19,7 +20,14 @@ const OPTIONAL = [
 ];
 
 function check() {
-  require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
+  require('../config/loadEnv');
+  if (process.env.NODE_ENV === 'production' || process.argv.includes('--production')) {
+    const errors = require('./production').problems(process.env);
+    for (const message of errors) console.error('[configuration]', message);
+    if (errors.length) process.exit(1);
+    console.log('Production configuration passed. Check live connections separately.');
+    return;
+  }
   let fatal = 0;
   console.log('— CODED FIT env check —');
   for (const r of REQUIRED) {
@@ -42,7 +50,7 @@ function check() {
   }
   if (!process.env.MONGODB_URI) console.warn('[WARN] No MONGODB_URI — server will fail to connect. Start local mongod or set Atlas URI.');
   if (fatal > 0) {
-    console.error(`\nENV CHECK FAILED (${fatal}). Copy server/.env.example → server/.env and fill real keys.`);
+    console.error(`\nENV CHECK FAILED (${fatal}). Copy backend/.env.example → backend/.env and fill real keys.`);
     process.exit(1);
   }
   console.log('\nENV CHECK PASSED. No secrets printed, none belong in git.');

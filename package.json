@@ -11,7 +11,12 @@
     "web:build": "npm --prefix frontend run build",
     "mobile": "npm --prefix mobile-app start",
     "test": "npm --prefix backend test",
-    "typecheck": "npm --prefix frontend run typecheck"
+    "typecheck": "npm --prefix frontend run typecheck",
+    "check:advisories": "node backend/scripts/check-advisories.js",
+    "production:init": "node backend/scripts/prepare-production.js",
+    "production:check": "npm --prefix backend run check-production",
+    "production:services": "node backend/scripts/check-services.js",
+    "production:build": "npm --prefix frontend run build:release"
   },
   "keywords": [
     "fashion-tech",

@@ -6,8 +6,10 @@ const mail = require('./services/mailService');
 const { startExpiryJob } = require('./services/orderService');
 const avatarStore = require('./services/avatarStore');
 
-connectDB().then(() => {
-  app.listen(config.port, () => {
+async function start() {
+  await connectDB();
+  if (config.isProd) await require('./services/uploadScan').scanUpload(Buffer.from('CODED FIT scanner check'));
+  app.listen(config.port, process.env.BIND_HOST || (config.isProd ? '127.0.0.1' : undefined), () => {
     console.log(`CODED FIT API on http://localhost:${config.port}/api (${config.nodeEnv})`);
     console.log(`  Razorpay: ${razorpay.isConfigured() ? `configured (${razorpay.mode()} mode)` : 'not configured, online payments off'}`);
     console.log(`  Razorpay webhook: ${razorpay.webhookConfigured() ? 'configured' : 'not configured'}`);
@@ -15,6 +17,10 @@ connectDB().then(() => {
   });
   startExpiryJob();
   avatarStore.keepInStep();
+}
+start().catch(err => {
+  console.error('[startup]', err.isOperational || err.message.startsWith('Production configuration') ? err.message : err.name);
+  process.exit(1);
 });
 
-process.on('unhandledRejection', err => console.error('[unhandledRejection]', err && err.message));
+process.on('unhandledRejection', err => console.error('[unhandledRejection]', err?.name));

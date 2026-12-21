@@ -1,0 +1,13 @@
+# Set SHOP_DOMAIN to the public DNS hostname. Only Caddy listens publicly.
+{$SHOP_DOMAIN} {
+    request_body {
+        max_size 65MiB
+    }
+    @backend path /api /api/* /uploads/media/* /uploads/tryon/*
+    handle @backend {
+        reverse_proxy 127.0.0.1:5000
+    }
+    handle {
+        reverse_proxy 127.0.0.1:3000
+    }
+}
