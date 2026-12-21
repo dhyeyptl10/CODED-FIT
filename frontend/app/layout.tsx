@@ -45,6 +45,12 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
+      <head>
+        {/* Archivo, in every width and weight the site uses, and the hand-written accent on the homepage. */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Reenie+Beanie&display=swap" />
+      </head>
       <body className="min-h-screen flex flex-col bg-[#fefefe] text-obsidian antialiased">
         <SessionRestore />
         <StoreLayout>{children}</StoreLayout>

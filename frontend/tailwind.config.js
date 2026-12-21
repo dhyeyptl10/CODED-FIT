@@ -34,7 +34,7 @@ module.exports = {
         }
       },
       fontFamily: {
-        headline: ['Archivo', 'Arial Black', 'Helvetica Neue', 'Arial', 'sans-serif'],
+        headline: ['Archivo', 'Helvetica Neue', 'Arial', 'sans-serif'],
         body: ['Archivo', 'Helvetica Neue', 'Arial', 'sans-serif'],
         display: ['Archivo', 'Helvetica Neue', 'Arial', 'sans-serif'],
         mono: ['Archivo', 'Helvetica Neue', 'Arial', 'sans-serif'],
