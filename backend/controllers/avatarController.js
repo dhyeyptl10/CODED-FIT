@@ -21,7 +21,8 @@ const { AppError, ah, isId, num, str, bool } = require('../utils/http');
 
 const CONSENT_VERSION = 'avatar-v1';
 const KINDS = ['top', 'bottom', 'shoes', 'cap'];
-const PICTURE = { 'image/jpeg': b => b[0] === 0xff && b[1] === 0xd8, 'image/png': b => b.readUInt32BE(0) === 0x89504e47, 'image/webp': b => b.slice(8, 12).toString('latin1') === 'WEBP' };
+const { validateImage } = require('../utils/media');
+const { scanUpload } = require('../services/uploadScan');
 
 function bodyNumbers(body, fallback) {
   const out = {};
@@ -34,8 +35,9 @@ function bodyNumbers(body, fallback) {
   return out;
 }
 
-function picture(file, what) {
-  if (!PICTURE[file.mimetype] || file.buffer.length < 1000 || !PICTURE[file.mimetype](file.buffer)) throw new AppError(400, `The ${what} is not a valid picture. Use a JPG, PNG or WebP.`);
+async function picture(file) {
+  validateImage(file.buffer, file.mimetype);
+  await scanUpload(file.buffer);
   return engine.dataUrl(file.buffer, file.mimetype);
 }
 
@@ -106,7 +108,7 @@ exports.createAvatar = ah(async (req, res) => {
   const numbers = bodyNumbers(req.body, profile);
   if (!numbers.heightCm || !numbers.weightKg) throw new AppError(400, 'Add your height and weight first.');
   let photo;
-  if (req.file) photo = picture(req.file, 'photo');
+  if (req.file) photo = await picture(req.file);
   else {
     const name = profile && profile.photo && profile.photo.file;
     if (!name || !/^[a-f0-9-]+\.(jpg|webp)$/.test(name)) throw new AppError(400, 'Add a full-length photo first.');
@@ -126,7 +128,7 @@ exports.createAvatar = ah(async (req, res) => {
   };
   let avatar;
   try {
-    avatar = await Avatar.findOneAndUpdate({ userId: req.user._id }, { $set: values }, { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true });
+    avatar = await Avatar.findOneAndUpdate({ userId: req.user._id }, { $set: values }, { returnDocument: 'after', upsert: true, runValidators: true, setDefaultsOnInsert: true });
   } catch (e) {
     await engine.remove(status.id).catch(() => {});
     throw e;
@@ -169,7 +171,7 @@ exports.addPiece = ah(async (req, res) => {
     if (!area) throw new AppError(400, 'Say what it is: a top, trousers, shoes or a cap.');
     const cut = str(req.body.cut, 10);
     if (!suits(avatar.cut, cut)) throw notYours(avatar.cut, cut);
-    piece = { key: `own-${crypto.randomBytes(6).toString('hex')}`, garment: picture(req.file, 'picture of the piece'), area, title: str(req.body.title, 80) || 'My own piece' };
+    piece = { key: `own-${crypto.randomBytes(6).toString('hex')}`, garment: await picture(req.file), area, title: str(req.body.title, 80) || 'My own piece' };
   } else {
     if (!isId(req.body.productId)) throw new AppError(400, 'Choose a piece to try on.');
     const product = await Product.findOne({ _id: req.body.productId, status: 'active' }).populate('category', 'slug').lean();

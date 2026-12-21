@@ -15,7 +15,7 @@ async function ask(method, path, body, timeout = 20000) {
   let res;
   try {
     res = await fetch(`${base()}${path}`, {
-      method,
+      method, redirect: 'error',
       headers: body ? { 'Content-Type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(timeout)
@@ -37,7 +37,7 @@ async function file(id, name) {
   if (!FILE.test(name)) return null;
   let res;
   try {
-    res = await fetch(`${base()}/avatars/${id}/files/${name}`, { signal: AbortSignal.timeout(60000) });
+    res = await fetch(`${base()}/avatars/${id}/files/${name}`, { redirect: 'error', signal: AbortSignal.timeout(60000) });
   } catch {
     throw new AppError(503, OFF, { unavailable: true });
   }

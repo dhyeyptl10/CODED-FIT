@@ -80,7 +80,7 @@ class OllamaService {
     const lower = trimmed.toLowerCase();
 
     // 1. Order status: only the signed-in customer's own orders.
-    const orderMatch = trimmed.match(/CF\d{6}[A-F0-9]{6}/i);
+    const orderMatch = trimmed.match(/\bCF\d{6}[A-F0-9]{6}\b/i);
     if (orderMatch || lower.includes('kaha hai') || lower.includes('order status') || lower.includes('track')) {
       if (!userId) {
         return { response: 'Sign in and open My account → Orders to see where your order is. Each order shows its status and tracking number once it ships.', toolsUsed: [] };

@@ -254,6 +254,8 @@ async function fromScratch(b, userId) {
   return doc;
 }
 
+const { checkDataImage } = require('../services/uploadScan');
+
 exports.createOutfit = ah(async (req, res) => {
   const b = req.body || {};
   const count = await CustomOutfit.countDocuments({ user: req.user._id, hidden: { $ne: true } });
@@ -329,6 +331,10 @@ exports.createOutfit = ah(async (req, res) => {
   } else {
     throw new AppError(400, 'Unknown design type.');
   }
+  const layers = doc.garment?.layers || doc.print?.layers || [];
+  for (const layer of layers) if (layer.image) await checkDataImage(layer.image);
+  if (doc.garment?.look.tile) await checkDataImage(doc.garment.look.tile);
+  if (doc.previewImage?.startsWith('data:')) await checkDataImage(doc.previewImage);
   const outfit = await CustomOutfit.create({ ...doc, user: req.user._id });
   await outfit.populate('baseProduct', 'name slug images');
   res.status(201).json({ success: true, outfit: outfitJSON(outfit) });

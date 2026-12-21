@@ -114,7 +114,7 @@ function publicTask(task) {
   return out;
 }
 
-async function createTryOnTask({ modelImage, garmentImage, garmentType = 'top', garmentMeta, bodyParameters, onComplete }) {
+async function createTryOnTask({ owner, modelImage, garmentImage, garmentType = 'top', garmentMeta, bodyParameters, onComplete }) {
   const photo = validateImage(modelImage, 'Photo');
   if (!photo) {
     fail('Please upload a clear, front-facing photo in good lighting.');
@@ -141,6 +141,7 @@ async function createTryOnTask({ modelImage, garmentImage, garmentType = 'top', 
   }
 
   const task = {
+    owner,
     id: crypto.randomBytes(12).toString('hex'),
     status: 'processing',
     createdAt: Date.now(),
@@ -198,16 +199,15 @@ async function createTryOnTask({ modelImage, garmentImage, garmentType = 'top', 
   }
 }
 
-function getTryOnStatus(taskId) {
+function getTryOnStatus(taskId, owner) {
   if (!taskId || typeof taskId !== 'string') return null;
   const task = tasks.get(taskId);
-  return task ? publicTask(task) : null;
+  return task && (!task.owner || task.owner === owner) ? publicTask(task) : null;
 }
 
-function getTryOnResult(taskId) {
-  const task = taskId && tasks.get(taskId);
-  if (!task || task.status !== 'completed') return null;
-  return publicTask(task);
+function getTryOnResult(taskId, owner) {
+  const task = getTryOnStatus(taskId, owner);
+  return task?.status === 'completed' ? task : null;
 }
 
 module.exports = {

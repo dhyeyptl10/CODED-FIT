@@ -31,6 +31,7 @@ class YouCamService {
               'Content-Type': 'application/json',
               Accept: 'application/json'
             },
+            maxRedirects: 0,
             timeout: 10000
           }
         );

@@ -1,8 +1,7 @@
 /**
  * CODED FIT — local GPU try-on provider (VTO_PROVIDER=local).
  *
- * Talks to tryon-service/server.py (CatVTON on this computer's NVIDIA GPU) at
- * LOCAL_TRYON_URL, default http://127.0.0.1:7860. No API key is involved.
+ * Talks to the private cfvton service on this computer's GPU.
  * The person photo is sent in memory only; the finished preview is written to
  * uploads/tryon/<random>.jpg and served at /uploads/tryon/. Previews are
  * deleted after RESULT_TTL_MS.
@@ -11,7 +10,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const BASE = (process.env.LOCAL_TRYON_URL || 'http://127.0.0.1:7860').replace(/\/$/, '');
+const BASE = (process.env.LOCAL_TRYON_URL || 'http://127.0.0.1:7861').replace(/\/$/, '');
 const RESULT_DIR = path.join(__dirname, '..', 'uploads', 'tryon');
 const FRONTEND_PUBLIC = path.join(__dirname, '..', '..', 'frontend', 'public');
 const RESULT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -35,9 +34,14 @@ if (sweeper.unref) sweeper.unref();
 
 async function health() {
   try {
-    const res = await fetch(`${BASE}/health`, { signal: AbortSignal.timeout(2000) });
+    const res = await fetch(`${BASE}/health`, { redirect: 'error', signal: AbortSignal.timeout(3000) });
     if (!res.ok) return { ready: false, error: `HTTP ${res.status}` };
-    return await res.json();
+    const status = await res.json();
+    if (process.env.NODE_ENV === 'production' && status.ready && (status.engine !== 'cfvton' ||
+        status.baseModel !== 'fashn-vton-1.5' || !status.gpu || !status.model || /catvton/i.test(status.model))) {
+      return { ready: false, error: 'Review the configured fit engine.' };
+    }
+    return status;
   } catch (e) {
     return { ready: false, error: 'The local try-on server is not running.' };
   }
@@ -48,12 +52,16 @@ async function garmentDataUrl(garment) {
   if (garment.startsWith('data:')) return garment;
   let pathname = garment;
   try { pathname = new URL(garment).pathname; } catch (e) { /* already a path */ }
-  const local = path.normalize(path.join(FRONTEND_PUBLIC, decodeURIComponent(pathname)));
-  if (local.startsWith(FRONTEND_PUBLIC) && MIME[path.extname(local).toLowerCase()] && fs.existsSync(local)) {
-    return `data:${MIME[path.extname(local).toLowerCase()]};base64,${fs.readFileSync(local).toString('base64')}`;
+  const media = pathname.startsWith('/uploads/media/');
+  const root = media ? path.join(__dirname, '..', 'uploads', 'media') : FRONTEND_PUBLIC;
+  const local = path.join(root, decodeURIComponent(media ? pathname.slice('/uploads/media/'.length) : pathname));
+  if (local.startsWith(root + path.sep) && MIME[path.extname(local).toLowerCase()] && fs.existsSync(local)) {
+    return `data:${MIME[path.extname(local).toLowerCase()]};base64,${(await fs.promises.readFile(local)).toString('base64')}`;
   }
-  if (!/^https?:\/\//i.test(garment)) throw new Error('Garment image not found.');
-  const res = await fetch(garment, { signal: AbortSignal.timeout(15000) });
+  // Missing local files must not turn an inbound Host header into a fetch target.
+  const origins = (process.env.GARMENT_IMAGE_ORIGINS || '').split(',').map(s => s.trim());
+  if (!/^https:\/\//i.test(garment) || !origins.includes(new URL(garment).origin)) throw new Error('Garment image not found.');
+  const res = await fetch(garment, { signal: AbortSignal.timeout(15000), redirect: 'error' });
   const type = res.headers.get('content-type') || '';
   if (!res.ok || !/^image\/(jpeg|png|webp)/.test(type)) throw new Error('Garment image could not be loaded.');
   return `data:${type.split(';')[0]};base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`;
@@ -64,7 +72,7 @@ async function executeTryOn({ modelImageBase64, garmentImageUrl, garmentType }) 
   if (!area) return { success: false, message: 'This kind of piece can’t be previewed on a photo yet.' };
 
   const res = await fetch(`${BASE}/tryon`, {
-    method: 'POST',
+    method: 'POST', redirect: 'error',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ person: modelImageBase64, garment: await garmentDataUrl(garmentImageUrl), area }),
     signal: AbortSignal.timeout(TIMEOUT_MS)

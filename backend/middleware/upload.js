@@ -35,15 +35,15 @@ const named = dir =>
 
 /** Admin product media: images up to 10 MB, videos up to 60 MB. */
 const mediaUpload = multer({
-  storage: named(mediaDir),
-  limits: { fileSize: 60 * 1024 * 1024, files: 1 },
+  storage: named(tmpDir), // Private until validated.
+  limits: { fileSize: 60 * 1024 * 1024, files: 1, fields: 0 },
   fileFilter: filter({ ...IMAGE, ...VIDEO })
 });
 
 /** Try-on photos: images only, kept just long enough to read. */
 const photoUpload = multer({
   storage: named(tmpDir),
-  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+  limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 8, fieldSize: 4096 },
   fileFilter: filter(IMAGE)
 });
 
@@ -67,6 +67,6 @@ const avatarUpload = multer({
   fileFilter: (req, file, cb) => (Object.values(IMAGE).includes(file.mimetype) ? cb(null, true) : cb(badUpload('Upload a JPG, PNG or WebP picture.')))
 });
 
-module.exports = { mediaUpload, photoUpload, bodyUpload, avatarUpload, bodyDir, IMAGE, VIDEO };
+module.exports = { mediaUpload, photoUpload, bodyUpload, avatarUpload, bodyDir, mediaDir, IMAGE, VIDEO };
 // Back-compat for code that did `upload.single(...)`.
 module.exports.single = (...a) => photoUpload.single(...a);
