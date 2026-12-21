@@ -30,7 +30,8 @@ export const RETURN_LABEL: Record<string, string> = {
   approved: 'Return approved',
   rejected: 'Return declined',
   received: 'Return received',
-  refunded: 'Refunded'
+  // This closes the physical return. Only order.refund.status confirms payout.
+  refunded: 'Return closed'
 };
 
 /** The normal path an order takes, in order. */

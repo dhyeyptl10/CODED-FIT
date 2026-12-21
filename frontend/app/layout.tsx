@@ -5,14 +5,11 @@ import './studio.css';
 import './ui.css';
 import './codedfit-theme.css';
 import {SessionRestore} from '@/components/auth/SessionRestore';
-import { Header } from '@/components/common/Header';
-import { Footer } from '@/components/common/Footer';
-import { CartDrawer } from '@/components/ecommerce/CartDrawer';
+import { StoreLayout } from '@/components/StoreLayout';
 import { LoginModal } from '@/components/auth/LoginModal';
-import { AIChat } from '@/components/ai/AIChat';
-import { Motion } from '@/components/Motion';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.SITE_URL || 'http://localhost:3000'),
   title: 'Coded Fit — Streetwear, made yours',
   description: "Discover clothing, personalize your wardrobe, and explore 3D and photo try-on with CODED FIT.",
   icons: {
@@ -50,13 +47,8 @@ export default function RootLayout({
     <html lang="en">
       <body className="min-h-screen flex flex-col bg-[#fefefe] text-obsidian antialiased">
         <SessionRestore />
-        <Header />
-        <main id="main-content" className="flex-1">{children}</main>
-        <Footer />
-        <CartDrawer />
+        <StoreLayout>{children}</StoreLayout>
         <LoginModal />
-        <AIChat />
-        <Motion />
       </body>
     </html>
   );
