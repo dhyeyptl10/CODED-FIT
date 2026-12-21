@@ -10,7 +10,8 @@ const payments = require('./controllers/paymentController');
 
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', 1);
+// Only trust forwarded addresses from the local Next proxy by default.
+app.set('trust proxy', process.env.TRUSTED_PROXIES || 'loopback');
 
 app.use(
   helmet({
@@ -29,7 +30,8 @@ app.use(
       cb(null, false);
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: true,
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Coded-Fit'],
     maxAge: 600
   })
 );
@@ -37,12 +39,35 @@ app.use(
 // Razorpay webhook needs the exact raw bytes for its signature check.
 app.post('/api/payments/razorpay/webhook', express.raw({ type: 'application/json', limit: '1mb' }), payments.webhook);
 
-// 12 MB covers a base64 try-on photo; everything else is far smaller.
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
+
+// Liveness cannot depend on the database-backed limiter. Coalesce concurrent
+// readiness probes so each instance sends at most one scan every two seconds.
+app.get('/api/health', (req, res) => res.json({ status: 'online', time: new Date().toISOString() }));
+let pendingProbe;
+async function ready() {
+  const db = require('mongoose').connection;
+  try {
+    if (db.readyState !== 1) throw new Error();
+    await db.db.command({ ping: 1 }, { timeoutMS: 3000 });
+    if (config.isProd) await require('./services/uploadScan').scanUpload(Buffer.from('CODED FIT scanner check'), 4000);
+    return true;
+  } catch { return false; }
+}
+app.get('/api/ready', async (_req, res) => {
+  pendingProbe ??= ready().finally(() => {
+    setTimeout(() => { pendingProbe = undefined; }, 2000).unref();
+  });
+  const available = await pendingProbe;
+  res.status(available ? 200 : 503).json({ ready: available });
+});
+app.use('/api', apiLimiter);
+app.use('/api/auth', express.json({ limit: '8kb' }), express.urlencoded({ extended: false, limit: '8kb' }));
 app.use(express.json({ limit: '12mb' }));
 app.use(express.urlencoded({ extended: false, limit: '100kb' }));
-
-app.use('/api', apiLimiter);
-app.get('/api/health', (req, res) => res.json({ status: 'online', time: new Date().toISOString() }));
 app.use('/api', routes);
 app.use('/api', (req, res) => res.status(404).json({ success: false, message: 'Not found.' }));
 
@@ -55,14 +80,13 @@ app.use(
   })
 );
 
-// Finished try-on previews: random 32-character names, deleted after 7 days.
-app.use(
-  '/uploads/tryon',
-  express.static(path.join(__dirname, 'uploads/tryon'), {
-    fallthrough: false,
-    setHeaders: res => res.set({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=86400' })
-  })
-);
+// Never mount the entire customer preview directory as public static storage.
+app.get('/uploads/tryon/:name', require('./services/previewLinks').checkPreview, (req, res, next) => {
+  res.sendFile(req.params.name, {
+    root: path.join(__dirname, 'uploads/tryon'), cacheControl: false, lastModified: false,
+    acceptRanges: false, dotfiles: 'deny'
+  }, err => { if (err) next(err); });
+});
 
 // The shop's own pictures (catalog photos, studio blanks) for the mobile app, which has no web server of its own.
 // The website serves the same files from /frontend/public.

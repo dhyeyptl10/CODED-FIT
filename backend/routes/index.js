@@ -1,6 +1,6 @@
 /** All /api routes. */
 const express = require('express');
-const { protect, optionalAuth, adminOnly } = require('../middleware/auth');
+const { protect, optionalAuth, adminOnly, staffOnly } = require('../middleware/auth');
 const { authLimiter, resetLimiter, aiLimiter, tryOnLimiter, avatarLimiter } = require('../middleware/rateLimiter');
 const { mediaUpload, photoUpload, bodyUpload, avatarUpload } = require('../middleware/upload');
 
@@ -22,6 +22,7 @@ const r = express.Router();
 // Auth
 r.post('/auth/register', authLimiter, auth.register);
 r.post('/auth/login', authLimiter, auth.login);
+r.post('/auth/staff-verify', authLimiter, auth.verifyStaff);
 r.post('/auth/logout', protect, auth.logout);
 r.get('/auth/me', protect, auth.me);
 r.put('/auth/me', protect, auth.updateMe);
@@ -93,44 +94,50 @@ r.get('/avatar/files/:name', protect, avatar.getFile);
 // Try-on and assistant
 r.post('/try-on', tryOnLimiter, optionalAuth, photoUpload.single('image'), tryOn.createTryOn);
 r.get('/try-on/history', protect, tryOn.history);
-r.get('/try-on/:taskId', tryOn.getTryOnStatus);
+r.get('/try-on/:taskId', optionalAuth, tryOn.getTryOnStatus);
 r.post('/newsletter', resetLimiter, require('../controllers/newsletterController').subscribe);
 r.post('/ai/chat', aiLimiter, optionalAuth, ai.chat);
 r.post('/ai/vision', aiLimiter, ai.analyzeVision);
 r.get('/customization/options', customization.getCustomizationOptions);
 r.post('/customization/calculate-price', customization.calculatePrice);
 
-// Admin
+// Only these operational endpoints are shared with managers. Keep all other
+// routes below adminOnly so adding a new admin endpoint is safe by default.
 const a = express.Router();
-a.use(protect, adminOnly);
+a.use(protect, staffOnly, admin.recordActivity);
 a.get('/metrics', admin.metrics);
+a.get('/inventory', admin.inventory);
+a.patch('/inventory/:productId/:variantId', admin.setStock);
+a.get('/orders', admin.listOrders);
+a.get('/orders/:id', admin.getOrder);
+a.patch('/orders/:id/status', admin.setOrderStatus);
+a.get('/designs/:id', admin.getDesign);
+a.get('/returns', admin.listReturns);
+a.patch('/returns/:id', admin.updateReturn);
+
+a.use(adminOnly);
+a.get('/activity', admin.activity);
 a.post('/uploads', mediaUpload.single('file'), admin.upload);
 a.get('/products', admin.listProducts);
 a.post('/products', admin.createProduct);
 a.get('/products/:id', admin.getProduct);
 a.put('/products/:id', admin.updateProduct);
+a.patch('/products/:id', admin.editListing);
 a.delete('/products/:id', admin.deleteProduct);
 a.get('/categories', admin.listCategories);
 a.post('/categories', admin.createCategory);
 a.put('/categories/:id', admin.updateCategory);
 a.delete('/categories/:id', admin.deleteCategory);
-a.get('/inventory', admin.inventory);
-a.patch('/inventory/:productId/:variantId', admin.setStock);
 a.get('/coupons', admin.listCoupons);
 a.post('/coupons', admin.createCoupon);
 a.put('/coupons/:id', admin.updateCoupon);
-a.get('/orders', admin.listOrders);
-a.get('/orders/:id', admin.getOrder);
-a.patch('/orders/:id/status', admin.setOrderStatus);
 a.post('/orders/:id/cancel', admin.cancelOrder);
 a.post('/orders/:id/refund', admin.refundOrder);
 a.post('/orders/:id/refund/complete', admin.completeRefund);
-a.get('/designs/:id', admin.getDesign);
 a.get('/customers', admin.listCustomers);
 a.get('/customers/:id', admin.getCustomer);
 a.patch('/customers/:id', admin.updateCustomer);
-a.get('/returns', admin.listReturns);
-a.patch('/returns/:id', admin.updateReturn);
+a.patch('/customers/:id/role', authLimiter, admin.changeRole);
 r.use('/admin', a);
 
 module.exports = r;
