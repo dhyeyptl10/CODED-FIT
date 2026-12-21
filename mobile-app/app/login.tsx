@@ -17,7 +17,7 @@ export default function LoginScreen() {
   const { next } = useLocalSearchParams<{ next?: string }>();
   const { signIn } = useSession();
   const toast = useToast();
-  const pwRef = useRef<TextInput>(null);
+  const pwRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);

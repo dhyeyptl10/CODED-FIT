@@ -52,7 +52,7 @@ export default function ShopScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ category?: string; sort?: string; focus?: string; q?: string }>();
   const { content, cardWidth, columns } = useGrid();
-  const searchRef = useRef<TextInput>(null);
+  const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const [category, setCategory] = useState(params.category ?? '');
   const [query, setQuery] = useState(params.q ?? '');
@@ -220,7 +220,7 @@ export default function ShopScreen() {
                 />
               )
             }
-            ListFooterComponent={moreLoading ? <ActivityIndicator style={{ marginTop: 20 }} color={COLORS.textPrimary} /> : null}
+            ListFooterComponent={moreLoading ? <ActivityIndicator style={{ marginTop: 20 }} color={COLORS.textPrimary} /> : undefined}
           />
         )}
       </View>

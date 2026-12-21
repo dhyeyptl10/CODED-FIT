@@ -12,8 +12,7 @@ function resolveSite(): string {
 }
 
 export const SITE = resolveSite();
-export const SITE_ORIGIN = (SITE.match(/^https?:\/\/[^/]+/) ?? [SITE])[0];
-
-/** Pages that belong in the app: the site itself, and the payment provider's checkout. */
-export const STAYS_IN_APP = (url: string) =>
-  url.startsWith(SITE_ORIGIN) || /^https:\/\/([a-z0-9-]+\.)*razorpay\.com(\/|$)/i.test(url) || url === 'about:blank' || url.startsWith('data:') || url.startsWith('blob:');
+export const SITE_ORIGIN = new URL(SITE).origin;
+if (!__DEV__ && (!SITE.startsWith('https://') || !API_BASE.startsWith('https://'))) {
+  throw new Error('Only HTTPS endpoints can be used in a release build.');
+}

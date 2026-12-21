@@ -1,6 +1,6 @@
 /** Shapes returned by the CODED FIT API (server/). Keep in sync with server models. */
 
-export type Role = 'customer' | 'admin';
+export type Role = 'customer' | 'manager' | 'admin';
 
 export interface User {
   id: string;

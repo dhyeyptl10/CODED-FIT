@@ -8,10 +8,11 @@ import { ActivityIndicator, BackHandler, Image, Linking, Pressable, StyleSheet, 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import WebView from 'react-native-webview';
-import { SITE, STAYS_IN_APP } from '../lib/site';
+import { SITE, SITE_ORIGIN } from '../lib/site';
+import { destination } from '../lib/navigation';
 
 export function SiteShell() {
-  const view = useRef<WebView>(null);
+  const view = useRef<WebView<object>>(null);
   const back = useRef(false);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -30,7 +31,7 @@ export function SiteShell() {
     <SafeAreaView style={s.page} edges={['top', 'bottom']}>
       <StatusBar style="dark" />
       {!failed && (
-        <WebView
+        <WebView<object>
           ref={view}
           source={{ uri: SITE }}
           style={s.page}
@@ -41,14 +42,28 @@ export function SiteShell() {
           allowsInlineMediaPlayback
           mediaPlaybackRequiresUserAction={false}
           allowsBackForwardNavigationGestures
-          setSupportMultipleWindows={false}
+          allowFileAccess={false}
+          allowFileAccessFromFileURLs={false}
+          allowUniversalAccessFromFileURLs={false}
+          mixedContentMode="never"
+          webviewDebuggingEnabled={__DEV__}
+          javaScriptCanOpenWindowsAutomatically={false}
+          setSupportMultipleWindows
+          onOpenWindow={({ nativeEvent: { targetUrl } }) => {
+            const route = destination(targetUrl, SITE_ORIGIN);
+            if (route === 'external') Linking.openURL(targetUrl).catch(() => {});
+            else if (route === 'internal' && /^https?:/.test(targetUrl)) {
+              view.current?.injectJavaScript('window.location.assign(' + JSON.stringify(targetUrl) + '); true;');
+            }
+          }}
           pullToRefreshEnabled
+          // Unmatched whitelist entries are otherwise opened by the OS before our handler runs.
           originWhitelist={['*']}
           onNavigationStateChange={n => { back.current = n.canGoBack; }}
           onShouldStartLoadWithRequest={r => {
-            if (r.isTopFrame === false || STAYS_IN_APP(r.url)) return true;
-            Linking.openURL(r.url).catch(() => {});
-            return false;
+            const route = destination(r.url, SITE_ORIGIN, r.isTopFrame !== false);
+            if (route === 'external') Linking.openURL(r.url).catch(() => {});
+            return route === 'internal';
           }}
           onLoadEnd={() => setLoading(false)}
           onError={() => setFailed(true)}

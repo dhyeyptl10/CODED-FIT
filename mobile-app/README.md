@@ -1,14 +1,26 @@
-# CODED-FIT ✦ React Native & Expo Mobile App
-### Hybrid Custom-Curated Apparel & Generative AI Virtual Try-On Platform
+# CODED FIT mobile
 
-> **CODED-FIT Mobile** is a full-featured React Native / Expo application for Nova Street's fashion startup, integrating **Perfect Corp YouCam Generative AI API** ([https://yce.perfectcorp.com/ai-api](https://yce.perfectcorp.com/ai-api)) and all **Unit 4 Native Mobile Features** (Camera, Location, Notifications, Contacts, Clipboard, Share, Biometric Auth).
+The current Expo 58 release opens the store in the SiteShell WebView. Customers, managers and admins use the same authentication and storefront as the website. The optional native screens remain in the repository behind the SHOW_WEBSITE switch in app/_layout.tsx. They are separate from the active mobile experience.
 
----
+## Development and release
 
-## 📱 Mobile Architecture & Screens
+Run these commands from the repository root with Node 24 LTS.
+
+```sh
+npm ci --prefix mobile-app
+npm run mobile
+npm --prefix mobile-app test
+npm --prefix mobile-app run typecheck
+```
+
+Use the local shop origin in `mobile-app/.env` during development. For a release set `EXPO_PUBLIC_WEB_BASE` to the final HTTPS origin. Omit `EXPO_PUBLIC_API_BASE` to use the same store's /api proxy. If present it must be an HTTPS API URL ending in /api. Remove localhost values copied from the development template. Never put credentials, signing material or provider keys in Expo public variables. The private GPU is reached through the API.
+
+Run `npm --prefix mobile-app run export:release` to validate bundling on both platforms. Configure preview and production environments and signing in the [Expo console](https://expo.dev/). Signed installations require device tests for camera permissions, uploads, WebView navigation, staff MFA, checkout redirects, UPI and logout. See the [release guide](../docs/RELEASE.md).
+
+## Optional native screens and hooks
 
 ```
-nova-street-app/
+mobile-app/
 ├── app/
 │   ├── _layout.tsx               # Root Navigation shell (Dark Luxury Theme)
 │   ├── (tabs)/
@@ -41,7 +53,7 @@ nova-street-app/
 ├── constants/
 │   └── theme.ts                  # Dark Luxury tokens (#0A0A0A & Gold #C9A84C)
 ├── app.json                      # Comprehensive iOS InfoPlist & Android permissions
-└── package.json                  # Expo SDK 52 dependencies
+└── package.json                  # Expo SDK 58 dependencies
 ```
 
 ---
@@ -61,40 +73,3 @@ All features from your reference repository ([`CGxSU_Semester_1/Semester_3/react
 | **7. Authentication** | [`useAuth.ts`](./hooks/useAuth.ts) | Biometric Face ID, Touch ID, and Fingerprint security for 1-touch high-value checkout |
 
 ---
-
-## 🤖 Perfect Corp YouCam AI Integration
-
-The app connects to **[Perfect Corp YouCam Generative AI API](https://yce.perfectcorp.com/ai-api)**:
-- **AI Clothes Virtual Try-On (`POST /ai/vto/clothes`)**: AI neural drape of dresses, tops, outerwear, and pants onto real human models.
-- **AI Body Reshape (`POST /ai/body/reshape`)**: Dynamically scales body dimensions based on BMI, height, and weight.
-- **Before / After Split Comparison Slider**: Real-time slider with interactive handle to compare base model vs dressed output.
-- **Full Fallback / Demo Mode**: The app runs smoothly out-of-the-box with pre-configured high-fashion supermodels even before entering a live API key.
-
----
-
-## ⚡ How to Run the App
-
-1. **Navigate to the app directory**:
-   ```bash
-   cd "c:\Users\DHYEY PATEL\Downloads\nova-street-app"
-   ```
-
-2. **Install dependencies**:
-   ```bash
-   npm install
-   ```
-
-3. **Configure your YouCam API Key** *(Optional)*:
-   Copy `.env.example` to `.env` and insert your API key:
-   ```env
-   EXPO_PUBLIC_YOUCAM_API_KEY=your_api_key_from_perfectcorp
-   ```
-
-4. **Start the Expo Development Server**:
-   ```bash
-   npx expo start
-   ```
-
-5. **Scan QR Code in Expo Go**:
-   - **Android**: Scan the QR code using the **Expo Go** app from Google Play Store.
-   - **iOS**: Scan the QR code using your iPhone Camera to launch Expo Go.

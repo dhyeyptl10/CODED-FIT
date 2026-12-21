@@ -8,6 +8,8 @@ import { getToken } from './storage';
 function resolveBase(): string {
   const env = process.env.EXPO_PUBLIC_API_BASE;
   if (env) return env.replace(/\/$/, '');
+  if (process.env.EXPO_PUBLIC_WEB_BASE) return process.env.EXPO_PUBLIC_WEB_BASE.replace(/\/$/, '') + '/api';
+  if (!__DEV__) throw new Error('A release requires a configured HTTPS store.');
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     return `${window.location.protocol}//${window.location.hostname}:5000/api`;
   }

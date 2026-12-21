@@ -57,7 +57,7 @@ export default function ProductScreen() {
   const [guide, setGuide] = useState(false);
   const [quick, setQuick] = useState<Product | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const prod = useApi(() => api.get<{ product: Product }>(`/products/${id}`, undefined, false), [id]);
   const product = prod.data?.product;

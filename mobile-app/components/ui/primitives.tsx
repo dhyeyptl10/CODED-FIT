@@ -200,7 +200,7 @@ const ib = StyleSheet.create({
 
 /* ── Text field ────────────────────────────────────────── */
 
-export const Field = forwardRef<TextInput, TextInputProps & { label: string; error?: string | null; hint?: string }>(
+export const Field = forwardRef<React.ComponentRef<typeof TextInput>, TextInputProps & { label: string; error?: string | null; hint?: string }>(
   function Field({ label, error, hint, style, ...rest }, ref) {
     return (
       <View style={{ gap: 6 }}>
