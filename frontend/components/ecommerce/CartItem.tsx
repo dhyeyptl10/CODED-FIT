@@ -48,7 +48,7 @@ export const CartItem: React.FC<{ item: BagItem }> = ({ item }) => {
       <Link href={item.slug ? `/product/${item.slug}` : '/shop'} onClick={closeDrawer} className="w-20 h-24 bg-alabaster overflow-hidden shrink-0 relative border border-border-light">
         <img src={item.image || '/images/placeholder.svg'} alt={item.name} className="w-full h-full object-cover" />
         {outfit && (
-          <span className="absolute bottom-0 inset-x-0 bg-obsidian text-white text-[9px] font-semibold uppercase tracking-wide text-center py-0.5">
+          <span className="absolute bottom-0 inset-x-0 bg-obsidian text-white text-[11px] font-semibold leading-tight text-center py-0.5">
             {SOURCE_LABEL[outfit.source] || 'Custom'}
           </span>
         )}

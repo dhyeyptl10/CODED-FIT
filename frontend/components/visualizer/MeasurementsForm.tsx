@@ -63,7 +63,7 @@ export function MeasurementsForm({ value, onChange, estimated, sourceLabel, only
               <span className="cf-label flex items-center justify-between gap-2">
                 <span>{f.label}</span>
                 {est !== undefined && (
-                  <span className={`text-[10px] font-semibold normal-case tracking-normal ${v === est ? 'text-[#e5192b]' : 'text-gray-500'}`}>
+                  <span className={`text-[11px] font-semibold normal-case tracking-normal ${v === est ? 'text-[#e5192b]' : 'text-gray-500'}`}>
                     {v === est ? sourceLabel?.[f.key] ?? 'From photo' : 'Edited'}
                   </span>
                 )}

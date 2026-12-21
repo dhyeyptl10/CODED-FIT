@@ -90,7 +90,7 @@ export const AIChat: React.FC = () => {
               <button
                 key={prompt}
                 onClick={() => handleSend(prompt)}
-                className="px-2.5 py-1 bg-porcelain hover:bg-gold/10 border border-border-light rounded-full text-[10px] font-mono whitespace-nowrap text-gray-700 transition-colors"
+                className="px-2.5 py-1 bg-porcelain hover:bg-gold/10 border border-border-light rounded-full text-xs whitespace-nowrap text-gray-700 transition-colors"
               >
                 {prompt}
               </button>

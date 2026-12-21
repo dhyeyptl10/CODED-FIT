@@ -165,7 +165,7 @@ export const ProductCard: React.FC<{ product: CardProduct }> = ({ product }) => 
               {product.colors.slice(0, 3).map(c => (
                 <span key={c.name} className="w-3 h-3 rounded-full border border-border-light" style={{ backgroundColor: c.hex }} title={c.name} />
               ))}
-              {product.colors.length > 3 && <span className="text-[10px] text-gray-400">+{product.colors.length - 3}</span>}
+              {product.colors.length > 3 && <span className="text-[11px] text-gray-500">+{product.colors.length - 3}</span>}
             </div>
           )}
         </div>

@@ -99,7 +99,7 @@ export const VoiceButton: React.FC<Props> = ({ onFeedback }) => {
       </button>
 
       {isListening && (
-        <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap text-[9px] font-mono font-bold text-vermillion">
+        <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] font-bold text-vermillion">
           LISTENING...
         </span>
       )}

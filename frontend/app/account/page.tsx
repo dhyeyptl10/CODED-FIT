@@ -55,7 +55,7 @@ function Account() {
         <div className="flex items-center gap-4">
           <span className="w-14 h-14 rounded-full bg-obsidian text-white font-headline font-black text-2xl flex items-center justify-center">{user.name.charAt(0).toUpperCase()}</span>
           <div>
-            <p className="cf-kicker">My account</p>
+            <p className="cf-kicker mb-2">My account</p>
             <h1 className="font-headline font-black text-4xl leading-none text-obsidian uppercase">Hi, {user.name.split(' ')[0]}</h1>
             <p className="text-sm text-gray-500 mt-1">{user.email}</p>
           </div>

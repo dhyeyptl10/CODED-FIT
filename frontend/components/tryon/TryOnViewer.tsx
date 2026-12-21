@@ -110,7 +110,7 @@ export const TryOnViewer: React.FC = () => {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 max-w-6xl mx-auto p-4 sm:p-6">
-      <div className="p-4 bg-white rounded-xl space-y-3 lg:col-span-2"><label className="block text-sm">Garment<select className="block border p-2 rounded-lg w-full" value={selectedGarment} onChange={e=>setSelectedGarment(e.target.value)}><option value="">Choose a piece</option>{products.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><label className="flex gap-2 text-xs"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} />I agree to use this photo to make the preview. It’s processed on our own server and isn’t stored; only the finished preview is kept, for up to 7 days. It’s my photo, or I have permission to use it.</label></div>
+      <div className="p-4 bg-white rounded-xl space-y-3 lg:col-span-2"><label className="cf-field"><span className="cf-label">Garment</span><select className="cf-input" value={selectedGarment} onChange={e=>setSelectedGarment(e.target.value)}><option value="">Choose a piece</option>{products.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><label className="flex items-start gap-2 text-[13px] leading-relaxed"><input type="checkbox" className="mt-1" checked={consent} onChange={e=>setConsent(e.target.checked)} />I agree to use this photo to make the preview. It’s processed on our own server and isn’t stored; only the finished preview is kept, for up to 7 days. It’s my photo, or I have permission to use it.</label></div>
       {/* 1. Viewport / Split Screen */}
       <div className="flex-1 bg-porcelain rounded-2xl border border-border-light overflow-hidden shadow-sm flex flex-col items-center justify-center min-h-[520px] relative">
         {cameraActive ? (
@@ -183,15 +183,15 @@ export const TryOnViewer: React.FC = () => {
                 Take a photo with your camera or upload a clear, front-facing photo of your upper body.
               </p>
             </div>
-            <div className="flex gap-3 justify-center">
+            <div className="flex flex-wrap gap-3 justify-center">
               <button
                 onClick={startCamera}
-                className="bg-obsidian hover:bg-gold text-porcelain hover:text-obsidian px-4 py-2.5 rounded-lg text-xs font-mono font-bold tracking-wider transition-colors flex items-center gap-1.5"
+                className="cf-btn cf-btn-primary"
               >
                 <Camera size={14} />
                 <span>Open camera</span>
               </button>
-              <label className="bg-alabaster hover:bg-gray-200 text-obsidian border border-border-light px-4 py-2.5 rounded-lg text-xs font-mono font-bold tracking-wider transition-colors cursor-pointer flex items-center gap-1.5">
+              <label className="cf-btn cf-btn-secondary">
                 <Upload size={14} />
                 <span>Upload photo</span>
                 <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileUpload} className="hidden" />
@@ -204,7 +204,7 @@ export const TryOnViewer: React.FC = () => {
       {/* 2. Controls Panel */}
       <div className="w-full space-y-6">
         <div className="p-6 bg-porcelain rounded-2xl border border-border-light shadow-sm space-y-4">
-          <span className="text-[10px] font-mono font-bold text-gray-500 uppercase tracking-widest block">
+          <span className="cf-kicker block">
             Photo try-on
           </span>
           <h2 className="font-headline font-black text-xl text-obsidian tracking-tight uppercase">
@@ -219,7 +219,7 @@ export const TryOnViewer: React.FC = () => {
               <button
                 onClick={handleGenerateTryOn}
                 disabled={loading}
-                className="w-full bg-vermillion hover:bg-vermillion-glow text-porcelain py-3.5 rounded-xl font-mono font-bold text-xs tracking-wider uppercase transition-all flex items-center justify-center gap-2 shadow-md"
+                className="cf-btn cf-btn-primary w-full"
               >
                 <Sparkles size={16} />
                 <span>{loading ? 'Making your preview…' : 'Make my preview'}</span>
@@ -231,7 +231,7 @@ export const TryOnViewer: React.FC = () => {
                   setResultPhoto(null);
                   stopCamera();
                 }}
-                className="w-full bg-alabaster hover:bg-gray-200 text-obsidian py-2.5 rounded-lg font-mono text-xs font-bold border border-border-light transition-colors"
+                className="cf-btn cf-btn-secondary w-full"
               >
                 Use a different photo
               </button>
