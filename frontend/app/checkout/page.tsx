@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ShieldCheck, Lock, CreditCard, Truck, Banknote, Plus, MapPin } from 'lucide-react';
 import { useCartStore } from '@/store/cartStore';
 import { useAuthStore } from '@/store/authStore';
@@ -14,6 +15,7 @@ type Quote = { totals: Totals; codAvailable: boolean; codLimit: number; onlinePa
 const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 
 export default function CheckoutPage() {
+  const router = useRouter();
   const { items, refresh } = useCartStore();
   const { user, isAuthenticated, ready, openLoginModal } = useAuthStore();
 
@@ -61,6 +63,10 @@ export default function CheckoutPage() {
       contact: session.prefill?.contact || user?.phone
     });
     const verified = await api.verifyPayment({ orderId: order._id, ...result });
+    if (verified.order.status !== 'confirmed') {
+      router.replace('/account/orders/' + order._id);
+      return null;
+    }
     return verified.order;
   };
 

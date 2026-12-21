@@ -7,6 +7,7 @@ export function useCatalog(params: Record<string, string | number> = {}) {
   const key = JSON.stringify(params);
   const [products, setProducts] = useState<StoreProduct[]>([]);
   const [error, setError] = useState('');
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt(n => n + 1), []);
@@ -17,7 +18,7 @@ export function useCatalog(params: Record<string, string | number> = {}) {
     setError('');
     api
       .getProducts(JSON.parse(key))
-      .then(data => active && setProducts(data.products))
+      .then(data => { if (active) { setProducts(data.products); setTotal(data.total); } })
       .catch(e => active && setError(e.message))
       .finally(() => active && setLoading(false));
     return () => {
@@ -25,5 +26,5 @@ export function useCatalog(params: Record<string, string | number> = {}) {
     };
   }, [key, attempt]);
 
-  return { products, error, loading, retry };
+  return { products, total, error, loading, retry };
 }

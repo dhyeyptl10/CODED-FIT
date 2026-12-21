@@ -119,7 +119,10 @@ export default function EditorialHome() {
         <div className="hero-foot">
           <span>VOL. 01</span>
           <p>Relaxed silhouettes, soft layers and everyday essentials. Streetwear that reads like a statement and wears like a favourite.</p>
-          <Link className="ed-cta magnetic" href="/fit">See it on you in 3D <b>→</b></Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link className="ed-cta magnetic" href="/fit">See it on you in 3D <b>→</b></Link>
+            <Link className="ed-cta magnetic" href="/shop">Shop <b>→</b></Link>
+          </div>
           <span>A/W 2026</span>
         </div>
       </section>

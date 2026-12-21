@@ -32,6 +32,12 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
     if (ready && isAuthenticated) load();
   }, [ready, isAuthenticated, load]);
 
+  useEffect(() => {
+    if (!isAuthenticated || !order?.payment.awaitingCapture || order.status !== 'pending_payment') return;
+    const timer = setInterval(() => { if (!document.hidden) load(); }, 10000);
+    return () => clearInterval(timer);
+  }, [isAuthenticated, order?.payment.awaitingCapture, order?.status, load]);
+
   const act = async (fn: () => Promise<{ order: ApiOrder }>, done: string) => {
     setBusy(true);
     setError('');
@@ -58,7 +64,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
       const result = await openCheckout(s, { name: s.prefill?.name || user?.name, email: s.prefill?.email || user?.email, contact: s.prefill?.contact || user?.phone });
       const r = await api.verifyPayment({ orderId: order._id, ...result });
       setOrder(r.order);
-      setNotice('Payment received. Your order is confirmed.');
+      setNotice(r.order.status === 'confirmed' ? 'Payment received. Your order is confirmed.' : '');
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -111,7 +117,10 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
       {notice && <p className="cf-success" role="status">{notice}</p>}
       {error && <p className="cf-error" role="alert">{error}</p>}
 
-      {order.status === 'pending_payment' && (
+      {order.status === 'pending_payment' && order.payment.awaitingCapture && (
+        <p className="cf-note" role="status">Waiting for payment confirmation. This page will update automatically. Please don’t pay again.</p>
+      )}
+      {order.status === 'pending_payment' && !order.payment.awaitingCapture && (
         <div className="cf-note flex flex-wrap items-center justify-between gap-3">
           <span>This order is waiting for payment{order.expiresAt ? ` and will be cancelled if unpaid by ${dateTime(order.expiresAt)}` : ''}.</span>
           <button className="cf-btn cf-btn-primary" disabled={busy} onClick={pay}><CreditCard size={15} /> Pay {inr(order.totals.total)}</button>
