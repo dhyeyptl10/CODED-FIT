@@ -11,6 +11,9 @@ function getTransport() {
       host: config.smtp.host,
       port: config.smtp.port,
       secure: config.smtp.port === 465,
+      requireTLS: config.isProd && config.smtp.port !== 465,
+      disableFileAccess: true, disableUrlAccess: true,
+      connectionTimeout: 10000, socketTimeout: 15000,
       auth: { user: config.smtp.user, pass: config.smtp.pass }
     });
   }
@@ -24,9 +27,14 @@ async function send({ to, subject, text }) {
     await getTransport().sendMail({ from: config.smtp.from, to, subject, text });
     return true;
   } catch (err) {
-    console.error('[mail] send failed:', err.message);
+    console.error('[mail] send failed', err.code || 'SMTP');
     return false;
   }
 }
 
-module.exports = { isConfigured, send };
+async function verify() {
+  if (!isConfigured()) throw new Error('SMTP missing');
+  return getTransport().verify();
+}
+
+module.exports = { isConfigured, send, verify };

@@ -1,4 +1,4 @@
-require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
+require('./loadEnv');
 const crypto = require('crypto');
 
 const nodeEnv = process.env.NODE_ENV || 'development';
@@ -23,6 +23,8 @@ module.exports = {
   port: Number(process.env.PORT) || 5000,
   nodeEnv,
   isProd,
+  staffMfa: isProd || process.env.STAFF_MFA === 'required',
+  mfaKey: process.env.STAFF_MFA_KEY || '',
   mongoUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/coded_fit',
   jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',

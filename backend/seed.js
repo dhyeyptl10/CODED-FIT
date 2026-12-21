@@ -15,6 +15,7 @@ const path = require('path');
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const config = require('./config/env');
+if (config.isProd) throw new Error('The demo seed is disabled in production. Use the first-admin command instead.');
 
 const User = require('./models/User');
 const Category = require('./models/Category');

@@ -26,10 +26,16 @@ const errorHandler = (err, req, res, next) => {
   if (err.status === 404 || err.status === 403 || err.statusCode === 404) {
     return res.status(404).json({ success: false, message: 'Not found.' });
   }
+  if (err.name === 'MulterError') {
+    return res.status(400).json({ success: false, message: 'Invalid file or form fields.' });
+  }
+  if (err.name === 'VersionError' || err.name === 'DocumentNotFoundError') {
+    return res.status(409).json({ success: false, message: 'This record changed. Refresh and try again.' });
+  }
   if (err.code === 'BAD_UPLOAD') {
     return res.status(400).json({ success: false, message: err.message });
   }
-  console.error('[error]', req.method, req.originalUrl, config.isProd ? err.message : err.stack || err);
+  console.error('[error]', req.method, req.path, config.isProd ? err.name : err.stack || err);
   res.status(500).json({ success: false, message: 'Something went wrong on our side. Please try again.' });
 };
 
