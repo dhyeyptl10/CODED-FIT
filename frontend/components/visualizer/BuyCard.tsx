@@ -61,7 +61,7 @@ export function BuyCard({ product, profile, size, onSize, in3d }: Props) {
         {product.sizes.map(s => {
           const none = sizeStock(product, s, colour) <= 0;
           return (
-            <button key={s} type="button" role="radio" aria-checked={size === s} onClick={() => onSize(s)} title={none ? `${s} is sold out` : undefined} className={`min-w-[2.75rem] border px-3 py-2 text-sm font-semibold ${size === s ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 hover:border-gray-900'} ${none ? 'line-through opacity-60' : ''}`}>
+            <button key={s} type="button" role="radio" aria-checked={size === s} onClick={() => onSize(s)} title={none ? `${s} is sold out` : undefined} className={`min-w-[2.75rem] border px-3 py-2 text-sm font-semibold ${size === s ? 'border-gray-900 bg-gray-900 text-surface' : 'border-gray-300 hover:border-gray-900'} ${none ? 'line-through opacity-60' : ''}`}>
               {s}
             </button>
           );

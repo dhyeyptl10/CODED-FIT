@@ -177,7 +177,7 @@ function Choices<T extends string>({ label, value, options, onPick }: { label: s
   return (
     <div role="radiogroup" aria-label={label} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {options.map(o => (
-        <button key={o.id} type="button" role="radio" aria-checked={value === o.id} onClick={() => onPick(o.id)} className={`border px-3 py-3 text-left ${value === o.id ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 hover:border-gray-900'}`}>
+        <button key={o.id} type="button" role="radio" aria-checked={value === o.id} onClick={() => onPick(o.id)} className={`border px-3 py-3 text-left ${value === o.id ? 'border-gray-900 bg-gray-900 text-surface' : 'border-gray-300 hover:border-gray-900'}`}>
           <span className="block text-sm font-semibold">{o.name}</span>
           <span className={`mt-0.5 block text-[12px] ${value === o.id ? 'text-gray-300' : 'text-gray-500'}`}>{o.note}</span>
         </button>

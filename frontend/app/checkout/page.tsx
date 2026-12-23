@@ -174,7 +174,7 @@ export default function CheckoutPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
         <div className="lg:col-span-7 space-y-6">
           {/* 1. Address */}
-          <section className="bg-white p-6 border border-border-light space-y-4" aria-labelledby="ship-h">
+          <section className="bg-surface p-6 border border-border-light space-y-4" aria-labelledby="ship-h">
             <div className="flex items-center justify-between gap-3">
               <h2 id="ship-h" className="font-headline font-bold text-lg text-obsidian uppercase tracking-wide">1. Delivery address</h2>
               {!addingAddress && addresses.length > 0 && !pendingOrder && (
@@ -210,7 +210,7 @@ export default function CheckoutPage() {
           </section>
 
           {/* 2. Payment */}
-          <section className="bg-white p-6 border border-border-light space-y-4" aria-labelledby="pay-h">
+          <section className="bg-surface p-6 border border-border-light space-y-4" aria-labelledby="pay-h">
             <h2 id="pay-h" className="font-headline font-bold text-lg text-obsidian uppercase tracking-wide">2. Payment</h2>
             {pendingOrder ? (
               <p className="text-sm text-gray-700">Order {pendingOrder.orderNumber} is saved and waiting for payment. Pay now, or find it later in your orders.</p>
@@ -239,7 +239,7 @@ export default function CheckoutPage() {
         </div>
 
         {/* Summary */}
-        <aside className="lg:col-span-5 bg-white p-6 border border-border-light space-y-5 lg:sticky lg:top-28" aria-labelledby="sum-h">
+        <aside className="lg:col-span-5 bg-surface p-6 border border-border-light space-y-5 lg:sticky lg:top-28" aria-labelledby="sum-h">
           <h2 id="sum-h" className="font-headline font-bold text-lg text-obsidian uppercase tracking-wide">Order summary <span className="text-gray-400 font-medium">({items.reduce((n, i) => n + i.qty, 0)})</span></h2>
 
           <ul className="divide-y divide-border-light max-h-72 overflow-y-auto pr-1">

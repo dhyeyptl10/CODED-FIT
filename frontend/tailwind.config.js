@@ -1,4 +1,7 @@
 /** @type {import('tailwindcss').Config} */
+// Neutrals read the colour tokens in app/globals.css, so they follow the light or dark theme.
+const v = name => `rgb(var(--${name}) / <alpha-value>)`;
+const gray = { 50: v('c-g50'), 100: v('c-g100'), 200: v('c-g200'), 300: v('c-g300'), 400: v('c-g400'), 500: v('c-g500'), 600: v('c-g600'), 700: v('c-g700'), 800: v('c-g800'), 900: v('c-g900'), 950: v('c-g950') };
 module.exports = {
   content: [
     './app/**/*.{js,ts,jsx,tsx,mdx}',
@@ -10,15 +13,17 @@ module.exports = {
     extend: {
       colors: {
         obsidian: {
-          DEFAULT: '#040415',
+          DEFAULT: v('c-obsidian'),
           light: '#14142a',
           card: '#1f1f33'
         },
         alabaster: {
-          DEFAULT: '#FFFFFF',
-          card: '#F1F1F1'
+          DEFAULT: v('c-alabaster'),
+          card: v('c-alabaster-card')
         },
-        porcelain: '#FFFFFF',
+        porcelain: v('c-porcelain'),
+        surface: v('c-surface'),
+        gray,
         gold: {
           DEFAULT: '#D80027',
           light: '#F14462',
@@ -29,8 +34,8 @@ module.exports = {
           glow: '#FF3355'
         },
         border: {
-          light: '#E2E2E2',
-          dark: '#303030'
+          light: v('c-border-light'),
+          dark: v('c-border-dark')
         }
       },
       fontFamily: {
@@ -44,4 +49,3 @@ module.exports = {
   },
   plugins: []
 };
-

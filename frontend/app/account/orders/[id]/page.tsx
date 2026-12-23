@@ -128,7 +128,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
       )}
 
       {order.status !== 'pending_payment' && order.status !== 'cancelled' && order.status !== 'payment_failed' && (
-        <section className="bg-white border border-border-light p-5 sm:p-6 space-y-4">
+        <section className="bg-surface border border-border-light p-5 sm:p-6 space-y-4">
           <OrderTracker order={order} />
           {order.tracking?.number && (
             <p className="text-sm text-gray-700 flex items-center gap-2 pt-2 border-t border-border-light">
@@ -152,7 +152,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        <section className="lg:col-span-2 bg-white border border-border-light divide-y divide-border-light" aria-label="Items">
+        <section className="lg:col-span-2 bg-surface border border-border-light divide-y divide-border-light" aria-label="Items">
           {order.items.map(i => (
             <div key={i._id} className="p-4 sm:p-5 flex gap-4">
               <img src={i.image || '/images/placeholder.svg'} alt={i.name} className="w-20 h-24 object-cover bg-alabaster-card shrink-0" />
@@ -167,7 +167,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
         </section>
 
         <aside className="space-y-4">
-          <section className="bg-white border border-border-light p-5 space-y-2 text-sm">
+          <section className="bg-surface border border-border-light p-5 space-y-2 text-sm">
             <h2 className="font-headline font-bold text-lg uppercase mb-2">Payment</h2>
             <div className="flex justify-between text-gray-600"><span>Subtotal</span><span>{inr(order.totals.subtotal)}</span></div>
             {order.totals.discount > 0 && <div className="flex justify-between text-emerald-700"><span>Discount</span><span>−{inr(order.totals.discount)}</span></div>}
@@ -180,7 +180,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
             </p>
           </section>
 
-          <section className="bg-white border border-border-light p-5 text-sm">
+          <section className="bg-surface border border-border-light p-5 text-sm">
             <h2 className="font-headline font-bold text-lg uppercase mb-2 flex items-center gap-2"><MapPin size={16} /> Delivery address</h2>
             <p className="text-gray-700 leading-relaxed">
               <strong className="text-obsidian">{a.fullName}</strong><br />
@@ -199,7 +199,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
 
           {panel && (
             <form
-              className="bg-white border border-obsidian p-5 space-y-3 cf-pop"
+              className="bg-surface border border-obsidian p-5 space-y-3 cf-pop"
               onSubmit={e => {
                 e.preventDefault();
                 if (!reason) { setError('Choose a reason.'); return; }
@@ -232,7 +232,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
       </div>
 
       {order.timeline.length > 0 && (
-        <section className="bg-white border border-border-light p-5 sm:p-6" aria-labelledby="hist-h">
+        <section className="bg-surface border border-border-light p-5 sm:p-6" aria-labelledby="hist-h">
           <h2 id="hist-h" className="font-headline font-bold text-lg uppercase mb-3">History</h2>
           <ol className="space-y-2 text-sm">
             {[...order.timeline].reverse().map((t, i) => (

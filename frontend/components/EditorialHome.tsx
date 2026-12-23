@@ -45,11 +45,14 @@ export default function EditorialHome() {
     if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const items = [...el.querySelectorAll<HTMLElement>('[data-speed]')].map(node => ({ node, speed: Number(node.dataset.speed), cur: 0, start: 0 }));
     const banner = el.querySelector<HTMLElement>('.banner');
-    const marquee = el.querySelector<HTMLElement>('.big-marquee');
-    let vh = innerHeight, bp = 0, skew = 0, lastY = scrollY, ticking = false;
-    const bannerTarget = () => { if (!banner) return 0; const r = banner.getBoundingClientRect(); return clamp((vh - r.top) / (vh + r.height), 0, 1); };
+    let vh = innerHeight, bp = 0, ticking = false;
+    // Geometry is read once here (and on resize), never per frame: a layout read inside the scroll loop
+    // forces a layout every frame, which is what made scrolling stutter in WebKit.
+    let bannerTop = 0, bannerH = 0;
+    const bannerTarget = () => (banner ? clamp((vh - (bannerTop - scrollY)) / (vh + bannerH), 0, 1) : 0);
     const measure = () => {
       vh = innerHeight;
+      if (banner) { const r = banner.getBoundingClientRect(); bannerTop = r.top + scrollY; bannerH = r.height; }
       items.forEach(it => { const r = it.node.getBoundingClientRect(); it.start = Math.max(0, r.top + scrollY - it.cur + r.height / 2 - vh / 2); });
     };
     const frame = () => {
@@ -62,10 +65,7 @@ export default function EditorialHome() {
       const bt = bannerTarget();
       bp = lerp(bp, bt, 0.1);
       banner?.style.setProperty('--bp', bp.toFixed(4));
-      const v = y - lastY; lastY = y;
-      skew = lerp(skew, clamp(-v * 0.25, -8, 8), 0.12);
-      marquee?.style.setProperty('--skew', skew.toFixed(2));
-      const settling = Math.abs(skew) > 0.02 || Math.abs(bp - bt) > 0.001 || items.some(it => Math.abs(it.cur - clamp((y - it.start) * it.speed, -120, 120)) > 0.05);
+      const settling = Math.abs(bp - bt) > 0.001 || items.some(it => Math.abs(it.cur - clamp((y - it.start) * it.speed, -120, 120)) > 0.05);
       if (settling) requestAnimationFrame(frame); else ticking = false;
     };
     const kick = () => { if (!ticking) { ticking = true; requestAnimationFrame(frame); } };
@@ -73,6 +73,9 @@ export default function EditorialHome() {
     addEventListener('scroll', kick, { passive: true });
     addEventListener('resize', onResize);
     measure(); kick();
+    // Fonts and images above the banner can move it, so measure again once they have settled.
+    document.fonts?.ready.then(onResize);
+    addEventListener('load', onResize);
 
     // The banner zooms out and its title slides up the first time it comes into view.
     const io = new IntersectionObserver(entries => entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.2 });
@@ -80,7 +83,7 @@ export default function EditorialHome() {
 
     // Hero pieces drift toward the mouse.
     const hero = el.querySelector<HTMLElement>('.hero2');
-    const depth: [HTMLElement, number][] = ([['.hero-chip', 26], ['.script', -18]] as const).map(([s, k]) => [el.querySelector<HTMLElement>(s)!, k] as [HTMLElement, number]).filter(d => d[0]);
+    const depth: [HTMLElement, number][] = ([['.hero-chip', 26]] as const).map(([s, k]) => [el.querySelector<HTMLElement>(s)!, k] as [HTMLElement, number]).filter(d => d[0]);
     let tx = 0, ty = 0, cx = 0, cy = 0, running = false;
     const heroLoop = () => {
       cx = lerp(cx, tx, 0.08); cy = lerp(cy, ty, 0.08);
@@ -96,6 +99,7 @@ export default function EditorialHome() {
     return () => {
       removeEventListener('scroll', kick);
       removeEventListener('resize', onResize);
+      removeEventListener('load', onResize);
       io.disconnect();
       if (hero) { hero.removeEventListener('pointermove', onHeroMove); hero.removeEventListener('pointerleave', onHeroLeave); }
     };
@@ -114,7 +118,7 @@ export default function EditorialHome() {
               <img className="hero-main" src="/images/editorial/knit-look.jpg" alt="Model in a taupe knit with a matching shoulder bag" />
             </div>
           </div>
-          <p className="season" data-speed="-0.04" aria-hidden="true"><span>A/W</span><span>26</span></p>
+          <p className="season" aria-hidden="true"><span>A/W</span><span>26</span></p>
         </div>
         <div className="hero-foot">
           <span>VOL. 01</span>

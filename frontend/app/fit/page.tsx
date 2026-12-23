@@ -148,7 +148,7 @@ function Way() {
   return (
     <ol className="mt-8 grid gap-px border border-gray-200 bg-gray-200 sm:grid-cols-3">
       {WAY.map(([title, text], i) => (
-        <li key={title} className="bg-white p-5">
+        <li key={title} className="bg-surface p-5">
           <span className="font-headline text-2xl font-black text-[#e5192b]">{i + 1}</span>
           <h2 className="mt-2 font-semibold">{title}</h2>
           <p className="mt-1 text-sm leading-relaxed text-gray-600">{text}</p>
@@ -207,7 +207,7 @@ function Summary({ profile, onUpdate }: { profile: BodyProfile; onUpdate: () => 
       </div>
       <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden border border-black/10 bg-black/10 sm:grid-cols-3">
         {rows.map(([k, v]) => (
-          <div key={k} className="bg-white p-4"><dt className="text-xs uppercase tracking-wider text-gray-500">{k}</dt><dd className="mt-1 text-2xl font-black">{v}</dd></div>
+          <div key={k} className="bg-surface p-4"><dt className="text-xs uppercase tracking-wider text-gray-500">{k}</dt><dd className="mt-1 text-2xl font-black">{v}</dd></div>
         ))}
       </dl>
       <div className="mt-6 flex flex-wrap gap-3">

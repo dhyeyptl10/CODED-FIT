@@ -152,7 +152,7 @@ function AddressesTab() {
       <SectionTitle action={!editing && <button className="cf-btn cf-btn-dark !min-h-0 !py-2.5" onClick={() => setEditing('new')}><Plus size={14} /> Add address</button>}>Addresses</SectionTitle>
       {error && <p className="cf-error mb-4">{error}</p>}
       {editing && (
-        <div className="bg-white border border-obsidian p-5 mb-6 cf-pop">
+        <div className="bg-surface border border-obsidian p-5 mb-6 cf-pop">
           <h3 className="font-headline font-bold text-xl uppercase mb-4">{editing === 'new' ? 'New address' : 'Edit address'}</h3>
           <AddressForm
             initial={editing === 'new' ? undefined : editing}
@@ -165,7 +165,7 @@ function AddressesTab() {
       {list && list.length === 0 && !editing && <p className="text-gray-600">You haven’t saved an address yet. Add one now, or at checkout.</p>}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {list?.map(a => (
-          <div key={a._id} className={`bg-white border p-5 text-sm space-y-3 ${a.isDefault ? 'border-obsidian' : 'border-border-light'}`}>
+          <div key={a._id} className={`bg-surface border p-5 text-sm space-y-3 ${a.isDefault ? 'border-obsidian' : 'border-border-light'}`}>
             <div className="flex items-start justify-between gap-2">
               <p className="font-semibold text-obsidian">{a.fullName}{a.label && <span className="ml-2 text-[11px] uppercase tracking-wide text-gray-500 border border-border-light px-1.5 py-0.5">{a.label}</span>}</p>
               {a.isDefault && <span className="cf-status" data-tone="info">Default</span>}
@@ -253,7 +253,7 @@ function ProfileTab() {
     <section className="space-y-8">
       <div>
         <SectionTitle>Profile</SectionTitle>
-        <form onSubmit={saveProfile} className="bg-white border border-border-light p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <form onSubmit={saveProfile} className="bg-surface border border-border-light p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="cf-field"><span className="cf-label">Name</span><input className="cf-input" value={name} onChange={e => setName(e.target.value)} required autoComplete="name" /></label>
           <label className="cf-field"><span className="cf-label">Mobile number</span><input className="cf-input" value={phone} onChange={e => setPhone(e.target.value)} inputMode="numeric" maxLength={10} autoComplete="tel-national" /></label>
           <label className="cf-field sm:col-span-2"><span className="cf-label">Email</span><input className="cf-input bg-alabaster-card" value={user?.email || ''} readOnly /></label>
@@ -263,7 +263,7 @@ function ProfileTab() {
       </div>
       <div>
         <h3 className="font-headline font-bold text-2xl uppercase mb-3">Change password</h3>
-        <form onSubmit={savePassword} className="bg-white border border-border-light p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <form onSubmit={savePassword} className="bg-surface border border-border-light p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="cf-field"><span className="cf-label">Current password</span><input className="cf-input" type="password" autoComplete="current-password" value={pw.current} onChange={e => setPw({ ...pw, current: e.target.value })} required /></label>
           <label className="cf-field"><span className="cf-label">New password (8+ characters)</span><input className="cf-input" type="password" autoComplete="new-password" minLength={8} value={pw.next} onChange={e => setPw({ ...pw, next: e.target.value })} required /></label>
           {pwMsg && <p className={`sm:col-span-2 ${pwMsg.ok ? 'cf-success' : 'cf-error'}`}>{pwMsg.text}</p>}

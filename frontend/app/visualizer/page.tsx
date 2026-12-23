@@ -162,7 +162,7 @@ export default function VisualizerPage() {
         </div>
         <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded border border-gray-200 bg-gray-200 sm:grid-cols-4">
           {FIELDS.map(f => (
-            <div key={f.key} className="bg-white p-3">
+            <div key={f.key} className="bg-surface p-3">
               <dt className="text-[11px] uppercase tracking-wider text-gray-500">{f.label}</dt>
               <dd className="mt-1 font-headline text-2xl font-bold tabular-nums">
                 {profile[f.key]}

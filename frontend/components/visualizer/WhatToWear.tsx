@@ -69,8 +69,8 @@ export function WhatToWear({ avatar, products, loading, error, onRetry, pictures
         <span className={`relative block aspect-[3/4] w-full overflow-hidden border bg-gray-100 ${on ? 'border-gray-900 outline outline-2 outline-[#e5192b]' : 'border-transparent hover:border-gray-500'}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={p.images[0]} alt="" loading="lazy" className="h-full w-full object-cover" />
-          {busy === p.id && <span className="absolute inset-0 grid place-items-center bg-white/60"><Loader2 size={20} className="animate-spin" /></span>}
-          {piece && piece.state !== 'done' && <span className={`absolute inset-x-0 bottom-0 px-1.5 py-1 text-[11px] leading-tight text-white ${piece.state === 'failed' ? 'bg-[#9b0f1c]/90' : 'bg-gray-900/80'}`}>{progress(piece)}</span>}
+          {busy === p.id && <span className="absolute inset-0 grid place-items-center bg-surface/60"><Loader2 size={20} className="animate-spin" /></span>}
+          {piece && piece.state !== 'done' && <span className={`absolute inset-x-0 bottom-0 px-1.5 py-1 text-[11px] leading-tight text-surface ${piece.state === 'failed' ? 'bg-[#9b0f1c]/90' : 'bg-gray-900/80'}`}>{progress(piece)}</span>}
         </span>
         <span className="mt-1.5 line-clamp-2 text-[12px] leading-tight text-gray-800">{p.name}</span>
         <span className="mt-0.5 block text-[12px] text-gray-500">{inr(p.price)}</span>
@@ -94,7 +94,7 @@ export function WhatToWear({ avatar, products, loading, error, onRetry, pictures
             role="tab"
             aria-selected={kind === k.kind}
             onClick={() => { onKind(k.kind); setType(''); }}
-            className={`px-2 py-3 text-sm font-semibold ${kind === k.kind ? 'bg-gray-900 text-white' : 'bg-white text-gray-800 hover:bg-gray-50'}`}
+            className={`px-2 py-3 text-sm font-semibold ${kind === k.kind ? 'bg-gray-900 text-surface' : 'bg-surface text-gray-800 hover:bg-gray-50'}`}
           >
             {k.label}
           </button>
@@ -176,11 +176,11 @@ export function WhatToWear({ avatar, products, loading, error, onRetry, pictures
                   ) : (
                     <span className="grid h-full place-items-center text-gray-400"><Upload size={20} /></span>
                   )}
-                  {p.state !== 'done' && <span className={`absolute inset-x-0 bottom-0 px-1.5 py-1 text-[11px] leading-tight text-white ${p.state === 'failed' ? 'bg-[#9b0f1c]/90' : 'bg-gray-900/85'}`}>{progress(p)}</span>}
+                  {p.state !== 'done' && <span className={`absolute inset-x-0 bottom-0 px-1.5 py-1 text-[11px] leading-tight text-surface ${p.state === 'failed' ? 'bg-[#9b0f1c]/90' : 'bg-gray-900/85'}`}>{progress(p)}</span>}
                 </span>
                 <span className="mt-1.5 line-clamp-2 text-[12px] leading-tight text-gray-800">{p.title}</span>
               </button>
-              <button type="button" onClick={() => onRemove(p.key)} aria-label={`Remove ${p.title}`} className="absolute right-1 top-1 bg-white/90 p-1 text-gray-600 hover:text-[#e5192b]">
+              <button type="button" onClick={() => onRemove(p.key)} aria-label={`Remove ${p.title}`} className="absolute right-1 top-1 bg-surface/90 p-1 text-gray-600 hover:text-[#e5192b]">
                 <Trash2 size={13} />
               </button>
             </div>

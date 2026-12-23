@@ -96,29 +96,29 @@ export function AvatarView({ avatar, outfit, rooms, picture, view, onView, onCha
         )}
 
         {ready && !noGl && (
-          <div className="absolute left-3 top-3 flex border border-gray-300 bg-white text-[13px]" role="radiogroup" aria-label="How to see yourself">
+          <div className="absolute left-3 top-3 flex border border-gray-300 bg-surface text-[13px]" role="radiogroup" aria-label="How to see yourself">
             {(['photo', '3d'] as const).map(v => (
-              <button key={v} type="button" role="radio" aria-checked={view === v} onClick={() => onView(v)} className={`px-3.5 py-2 font-semibold ${view === v ? 'bg-gray-900 text-white' : 'text-gray-700 hover:bg-gray-100'}`}>
+              <button key={v} type="button" role="radio" aria-checked={view === v} onClick={() => onView(v)} className={`px-3.5 py-2 font-semibold ${view === v ? 'bg-gray-900 text-surface' : 'text-gray-700 hover:bg-gray-100'}`}>
                 {v === '3d' ? 'See in 3D' : 'On my photo'}
               </button>
             ))}
           </div>
         )}
         {show3d && loading > 0 && (
-          <p className="absolute right-3 top-3 flex items-center gap-2 bg-white px-3 py-2 text-[13px]"><Loader2 size={14} className="animate-spin" /> Getting dressed…</p>
+          <p className="absolute right-3 top-3 flex items-center gap-2 bg-surface px-3 py-2 text-[13px]"><Loader2 size={14} className="animate-spin" /> Getting dressed…</p>
         )}
-        {show3d && lost && <p role="alert" className="absolute inset-x-3 top-16 bg-white px-3 py-2 text-[13px] text-[#9b0f1c]">{lost}</p>}
+        {show3d && lost && <p role="alert" className="absolute inset-x-3 top-16 bg-surface px-3 py-2 text-[13px] text-[#9b0f1c]">{lost}</p>}
         {show3d && (
           <div className="absolute bottom-3 left-3 flex gap-1.5">
             <StageButton label="Turn left" onClick={() => { stage.current?.turn(-45); setSpinning(false); }}><ChevronLeft size={16} /></StageButton>
             <StageButton label="Turn right" onClick={() => { stage.current?.turn(45); setSpinning(false); }}><ChevronRight size={16} /></StageButton>
             <StageButton label={spinning ? 'Stop turning' : 'Turn slowly'} onClick={() => { stage.current?.spin(!spinning); setSpinning(!spinning); }}>{spinning ? <Pause size={16} /> : <Play size={16} />}</StageButton>
             <StageButton label="From the front" onClick={() => { stage.current?.front(); setSpinning(false); setClose(false); }}><RotateCcw size={16} /></StageButton>
-            <button type="button" onClick={() => { stage.current?.frame(close ? 'body' : 'face'); setClose(!close); }} className="border border-gray-300 bg-white px-3 text-[13px] font-semibold hover:bg-gray-100">{close ? 'Whole body' : 'Closer'}</button>
+            <button type="button" onClick={() => { stage.current?.frame(close ? 'body' : 'face'); setClose(!close); }} className="border border-gray-300 bg-surface px-3 text-[13px] font-semibold hover:bg-gray-100">{close ? 'Whole body' : 'Closer'}</button>
           </div>
         )}
         {!ready && (
-          <div role="status" className="absolute inset-x-3 bottom-3 bg-white p-4">
+          <div role="status" className="absolute inset-x-3 bottom-3 bg-surface p-4">
             <p className="flex items-center gap-2 text-sm font-semibold">
               {avatar.state !== 'offline' && <Loader2 size={15} className="animate-spin" />}
               {avatar.state === 'offline' ? 'The 3D studio is off' : `Your 3D body is being made, ${waitText(avatar.minutes)}`}
@@ -133,7 +133,7 @@ export function AvatarView({ avatar, outfit, rooms, picture, view, onView, onCha
           <p className="text-[13px] font-semibold">Clothes for</p>
           <div className="mt-1.5 flex w-max border border-gray-900" role="group" aria-label="Clothes for">
             {(['men', 'women'] as const).map(c => (
-              <button key={c} type="button" aria-pressed={avatar.cut === c} onClick={() => avatar.cut !== c && onChange({ cut: c })} className={`px-3.5 py-1.5 text-[13px] font-semibold capitalize ${avatar.cut === c ? 'bg-gray-900 text-white' : 'bg-white hover:bg-gray-50'}`}>{c}</button>
+              <button key={c} type="button" aria-pressed={avatar.cut === c} onClick={() => avatar.cut !== c && onChange({ cut: c })} className={`px-3.5 py-1.5 text-[13px] font-semibold capitalize ${avatar.cut === c ? 'bg-gray-900 text-surface' : 'bg-surface hover:bg-gray-50'}`}>{c}</button>
             ))}
           </div>
           <p className="mt-1 text-[12px] text-gray-500">Only pieces for {avatar.cut ?? 'men'}, and unisex pieces, are offered. Changing it takes off what you wear.</p>
@@ -152,7 +152,7 @@ export function AvatarView({ avatar, outfit, rooms, picture, view, onView, onCha
 }
 
 function StageButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
-  return <button type="button" onClick={onClick} aria-label={label} title={label} className="border border-gray-300 bg-white p-2 hover:bg-gray-100">{children}</button>;
+  return <button type="button" onClick={onClick} aria-label={label} title={label} className="border border-gray-300 bg-surface p-2 hover:bg-gray-100">{children}</button>;
 }
 
 function Slider({ label, unit, min, max, value, onChange }: { label: string; unit: string; min: number; max: number; value: number; onChange: (v: number) => void }) {

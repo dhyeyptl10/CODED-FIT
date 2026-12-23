@@ -249,7 +249,7 @@ export function ScanFlow({ initial, hadConsent, onCancel, onSaved }: Props) {
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={preview} alt="The photo you chose" className="h-full w-full object-contain" />
-              <button type="button" onClick={() => { setFile(null); setPreview(''); }} className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-white/90 text-gray-900" aria-label="Remove photo">
+              <button type="button" onClick={() => { setFile(null); setPreview(''); }} className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-surface/90 text-gray-900" aria-label="Remove photo">
                 <X size={16} />
               </button>
             </>

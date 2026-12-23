@@ -40,7 +40,7 @@ export function ReferenceFooter() {
   };
 
   return (
-    <footer className="bg-white border-t border-neutral-200 mt-16">
+    <footer className="bg-surface border-t border-gray-200 mt-16">
       <ul className="grid grid-cols-2 md:grid-cols-4 bg-[#f4f4f4]">
         {PROMISES.map(([Icon, text]) => (
           <li key={text} className="flex items-center gap-3 px-5 sm:px-8 py-5 font-headline font-bold text-[15px] sm:text-base uppercase text-obsidian">
@@ -73,7 +73,7 @@ export function ReferenceFooter() {
         ))}
       </div>
 
-      <div className="max-w-7xl mx-auto px-6 py-6 border-t border-neutral-200 flex flex-wrap justify-between gap-3 text-xs text-gray-500">
+      <div className="max-w-7xl mx-auto px-6 py-6 border-t border-gray-200 flex flex-wrap justify-between gap-3 text-xs text-gray-500">
         <span>© {new Date().getFullYear()} CODED FIT</span>
         <span className="font-mono uppercase tracking-[0.12em]">Your fit. Your rules.</span>
       </div>

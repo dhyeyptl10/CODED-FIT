@@ -275,7 +275,7 @@ export default function BodyTwin3D({ profile, product, size }: { profile: BodyPr
           <div
             key={l.key}
             ref={el => { if (el) labelEls.current.set(l.key, el); else labelEls.current.delete(l.key); }}
-            className="absolute left-0 top-0 whitespace-nowrap rounded-sm bg-white/90 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums shadow-sm transition-opacity"
+            className="absolute left-0 top-0 whitespace-nowrap rounded-sm bg-surface/90 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums shadow-sm transition-opacity"
             style={{ borderLeft: l.color ? `3px solid ${l.color}` : undefined, opacity: 0 }}
           >
             {l.text}
@@ -284,15 +284,15 @@ export default function BodyTwin3D({ profile, product, size }: { profile: BodyPr
       </div>
 
       <div className="absolute left-3 right-3 top-3 flex flex-wrap items-start justify-between gap-2">
-        <div className="flex overflow-hidden rounded border border-gray-300 bg-white/90 text-[12px]" role="radiogroup" aria-label="What the garment shows">
+        <div className="flex overflow-hidden rounded border border-gray-300 bg-surface/90 text-[12px]" role="radiogroup" aria-label="What the garment shows">
           {(['product', 'fit'] as const).map(m => (
-            <button key={m} type="button" role="radio" aria-checked={look === m} onClick={() => setLook(m)} className={`px-3 py-1.5 font-semibold ${look === m ? 'bg-gray-900 text-white' : 'text-gray-700 hover:bg-gray-100'}`}>
+            <button key={m} type="button" role="radio" aria-checked={look === m} onClick={() => setLook(m)} className={`px-3 py-1.5 font-semibold ${look === m ? 'bg-gray-900 text-surface' : 'text-gray-700 hover:bg-gray-100'}`}>
               {m === 'product' ? 'Product look' : 'Fit map'}
             </button>
           ))}
         </div>
         {look === 'fit' && main && (
-          <ul className="flex flex-wrap gap-x-3 gap-y-1 rounded bg-white/90 px-2 py-1 text-[11px]" aria-label="Fit colours">
+          <ul className="flex flex-wrap gap-x-3 gap-y-1 rounded bg-surface/90 px-2 py-1 text-[11px]" aria-label="Fit colours">
             {VERDICTS.map(v => (
               <li key={v} className="flex items-center gap-1">
                 <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: VERDICT_COLOR[v] }} />
@@ -310,10 +310,10 @@ export default function BodyTwin3D({ profile, product, size }: { profile: BodyPr
       </div>
 
       {product && !main && (
-        <p className="absolute left-3 right-3 top-14 rounded bg-white/90 px-3 py-2 text-[13px] text-gray-700">3D fit isn&apos;t available for this piece yet.</p>
+        <p className="absolute left-3 right-3 top-14 rounded bg-surface/90 px-3 py-2 text-[13px] text-gray-700">3D fit isn&apos;t available for this piece yet.</p>
       )}
 
-      <div className="absolute bottom-3 left-3 right-3 rounded bg-white/90 p-2 text-[12px] backdrop-blur">
+      <div className="absolute bottom-3 left-3 right-3 rounded bg-surface/90 p-2 text-[12px] backdrop-blur">
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => turn(-45)} aria-label="Turn left" className="rounded border border-gray-300 p-1.5 hover:bg-gray-100"><ChevronLeft size={14} /></button>
           <button type="button" onClick={() => turn(45)} aria-label="Turn right" className="rounded border border-gray-300 p-1.5 hover:bg-gray-100"><ChevronRight size={14} /></button>
@@ -324,7 +324,7 @@ export default function BodyTwin3D({ profile, product, size }: { profile: BodyPr
           {others.length > 0 && main && (
             <label className="ml-auto flex items-center gap-1.5">
               Compare with
-              <select value={second} onChange={e => setCompare(e.target.value)} className="rounded border border-gray-300 bg-white px-1.5 py-1">
+              <select value={second} onChange={e => setCompare(e.target.value)} className="rounded border border-gray-300 bg-surface px-1.5 py-1">
                 <option value="">None</option>
                 {others.map(s => <option key={s} value={s}>{s}</option>)}
               </select>

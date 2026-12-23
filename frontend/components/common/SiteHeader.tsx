@@ -4,6 +4,7 @@ import { Logo } from './Logo';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Search, X, Heart, User, ShoppingBag, ArrowUpRight, ChevronDown, Package, MapPin, LogOut } from 'lucide-react';
+import { ThemeToggle } from './ThemeToggle';
 import { useCartStore } from '@/store/cartStore';
 import { useAuthStore } from '@/store/authStore';
 import { useCatalog } from '@/lib/useCatalog';
@@ -97,16 +98,20 @@ export function SiteHeader() {
     return () => removeEventListener('keydown', onKey);
   }, []);
   // Hide while scrolling down through content, come back on any scroll up.
+  // One update per frame, not per scroll event, and state is only set when it changes.
   useEffect(() => {
-    let last = scrollY;
-    const onScroll = () => {
+    let last = scrollY, ticking = false;
+    const update = () => {
+      ticking = false;
       const y = scrollY;
-      setScrolled(y > 8);
+      const top = y > 8;
       if (y > last && y > 220) setHidden(true);
       else if (y < last) setHidden(false);
       last = y;
+      setScrolled(prev => (prev === top ? prev : top));
     };
-    onScroll();
+    const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } };
+    update();
     addEventListener('scroll', onScroll, { passive: true });
     return () => removeEventListener('scroll', onScroll);
   }, []);
@@ -142,7 +147,7 @@ export function SiteHeader() {
       </div>
       <header className={`ed-header ${scrolled ? 'is-scrolled' : ''} ${hidden && !busy ? 'is-hidden' : ''}`}>
         <div className="ed-bar">
-          <Link href="/" className="ed-brand" aria-label="Coded Fit home"><Logo /></Link>
+          <Link href="/" className="ed-brand" aria-label="Coded Fit home"><Logo adaptive /></Link>
           <nav
             ref={navRef}
             className={`ed-nav ${shut ? 'is-shut' : ''}`}
@@ -166,6 +171,7 @@ export function SiteHeader() {
             <span ref={indRef} className="nav-ind" aria-hidden="true" />
           </nav>
           <div className="ed-tools">
+            <ThemeToggle />
             <button type="button" className="ed-icon" aria-label={searchOpen ? 'Close search' : 'Browse the product index'} aria-expanded={searchOpen} aria-controls="site-search" onClick={() => { setSearchOpen(!searchOpen); setMenuOpen(false); }}>
               {searchOpen ? <X size={21} strokeWidth={1.6} /> : <Search size={21} strokeWidth={1.6} />}
             </button>

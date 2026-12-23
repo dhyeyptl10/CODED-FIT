@@ -112,7 +112,7 @@ export const LoginModal: React.FC = () => {
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="login-title">
       <div className="absolute inset-0 bg-black/70 cf-fade" onClick={closeLoginModal} />
 
-      <div className="relative w-full max-w-md max-h-[92vh] overflow-y-auto bg-white border border-neutral-200 shadow-2xl cf-pop">
+      <div className="relative w-full max-w-md max-h-[92vh] overflow-y-auto bg-surface border border-gray-200 shadow-2xl cf-pop">
         <div className="bg-[#111] text-white px-6 py-5 flex justify-between items-center">
           <div className="flex items-center gap-4">
             <Logo tone="light" className="cf-logo-modal" />
@@ -120,13 +120,13 @@ export const LoginModal: React.FC = () => {
               {challenge ? 'STAFF VERIFICATION' : loginMode === 'forgot' ? 'RESET PASSWORD' : loginMode === 'register' ? 'JOIN CODED FIT' : 'WELCOME BACK'}
             </p>
           </div>
-          <button onClick={closeLoginModal} aria-label="Close" className="text-neutral-400 hover:text-white p-1 transition-colors">
+          <button onClick={closeLoginModal} aria-label="Close" className="text-gray-400 hover:text-white p-1 transition-colors">
             <X size={20} />
           </button>
         </div>
 
         {!challenge && loginMode !== 'forgot' && (
-          <div className="flex border-b border-neutral-200" role="tablist">
+          <div className="flex border-b border-gray-200" role="tablist">
             {tabs.map(([mode, label]) => (
               <button
                 key={mode}
@@ -135,7 +135,7 @@ export const LoginModal: React.FC = () => {
                 type="button"
                 onClick={() => openLoginModal(mode)}
                 className={`flex-1 py-3 font-headline text-[15px] font-bold tracking-wide transition-colors ${
-                  loginMode === mode ? 'text-black border-b-2 border-vermillion' : 'text-neutral-500 hover:text-black'
+                  loginMode === mode ? 'text-obsidian border-b-2 border-vermillion' : 'text-gray-500 hover:text-obsidian'
                 }`}
               >
                 {label.toUpperCase()}
@@ -151,7 +151,7 @@ export const LoginModal: React.FC = () => {
             </p>
           )}
           {(notice || (resetDone && loginMode === 'signin')) && (
-            <p role="status" className="mb-4 p-3 bg-neutral-100 border border-neutral-200 text-neutral-800 text-sm">
+            <p role="status" className="mb-4 p-3 bg-gray-100 border border-gray-200 text-gray-800 text-sm">
               {notice || resetDone}
             </p>
           )}
@@ -160,9 +160,9 @@ export const LoginModal: React.FC = () => {
             <form onSubmit={signIn} className="space-y-4">
               {challenge.stage === 'setup' ? <>
                 <p>In your authenticator app, add a time-based account for CODED FIT using this setup key.</p>
-                <code className="block break-all p-3 bg-neutral-100 select-all">{challenge.secret}</code>
+                <code className="block break-all p-3 bg-gray-100 select-all">{challenge.secret}</code>
                 <p>Save these single-use recovery codes in your password manager. They are shown only once.</p>
-                <pre className="p-3 bg-neutral-100 text-sm select-all">{challenge.recovery?.join('\n')}</pre>
+                <pre className="p-3 bg-gray-100 text-sm select-all">{challenge.recovery?.join('\n')}</pre>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" required/> I saved the recovery codes</label>
               </> : <p>{challenge.stage === 'invite' ? 'Enter the code from your manager invitation. It expires in 15 minutes.'
                 : challenge.stage === 'email' ? 'Enter the setup code sent to your account email. It expires in 5 minutes.'
@@ -187,7 +187,7 @@ export const LoginModal: React.FC = () => {
                 Password
                 <input className={field} type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required />
               </label>
-              <button type="button" onClick={() => { setEmail(identifier.includes('@') ? identifier : ''); setPassword(''); openLoginModal('forgot'); }} className="text-sm text-neutral-600 underline underline-offset-4 hover:text-black">
+              <button type="button" onClick={() => { setEmail(identifier.includes('@') ? identifier : ''); setPassword(''); openLoginModal('forgot'); }} className="text-sm text-gray-600 underline underline-offset-4 hover:text-obsidian">
                 Forgot your password?
               </button>
               <button type="submit" disabled={loading} className="cf-btn cf-btn-primary w-full">
@@ -207,13 +207,13 @@ export const LoginModal: React.FC = () => {
                 <input className={field} type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required />
               </label>
               <label className="cf-label">
-                Mobile number <span className="text-neutral-400 font-normal">(optional)</span>
+                Mobile number <span className="text-gray-400 font-normal">(optional)</span>
                 <input className={field} type="tel" autoComplete="tel" inputMode="numeric" value={phone} onChange={e => setPhone(e.target.value.replace(/[^0-9+ ]/g, ''))} />
               </label>
               <label className="cf-label">
                 Password
                 <input className={field} type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required minLength={8} />
-                <span className="text-xs text-neutral-500 font-normal">At least 8 characters, with a letter and a number.</span>
+                <span className="text-xs text-gray-500 font-normal">At least 8 characters, with a letter and a number.</span>
               </label>
               <button type="submit" disabled={loading} className="cf-btn cf-btn-primary w-full">
                 {loading ? 'Creating account…' : 'Create account'} <ArrowRight size={16} />
@@ -223,7 +223,7 @@ export const LoginModal: React.FC = () => {
 
           {loginMode === 'forgot' && (
             <form onSubmit={forgot} className="space-y-4">
-              <p className="text-sm text-neutral-600">
+              <p className="text-sm text-gray-600">
                 {codeSent ? 'Enter the 6-digit code from your email and choose a new password.' : 'Enter your account email and we’ll send you a 6-digit code.'}
               </p>
               <label className="cf-label">
@@ -251,14 +251,14 @@ export const LoginModal: React.FC = () => {
                   setCodeSent(false);
                   openLoginModal('signin');
                 }}
-                className="w-full text-sm text-neutral-600 underline underline-offset-4 hover:text-black"
+                className="w-full text-sm text-gray-600 underline underline-offset-4 hover:text-obsidian"
               >
                 Back to sign in
               </button>
             </form>
           )}
 
-          <div className="mt-6 pt-4 border-t border-neutral-200 flex items-center justify-center gap-2 text-xs text-neutral-500">
+          <div className="mt-6 pt-4 border-t border-gray-200 flex items-center justify-center gap-2 text-xs text-gray-500">
             <Shield size={13} />
             <span>Your bag, orders and measurements stay with your account.</span>
           </div>

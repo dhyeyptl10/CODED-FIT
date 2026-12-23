@@ -19,7 +19,7 @@ export const OrderTracker: React.FC<{ order: ApiOrder }> = ({ order }) => {
         return (
           <li key={step} className="flex flex-col items-start gap-2 min-w-0">
             <div className="w-full flex items-center">
-              <span className={`w-6 h-6 rounded-full shrink-0 flex items-center justify-center text-[11px] font-bold ${done ? 'bg-obsidian text-white' : 'bg-white border border-gray-300 text-gray-400'} ${i === current ? 'ring-4 ring-red-100 !bg-vermillion' : ''}`}>
+              <span className={`w-6 h-6 rounded-full shrink-0 flex items-center justify-center text-[11px] font-bold ${done ? 'bg-obsidian text-white' : 'bg-surface border border-gray-300 text-gray-400'} ${i === current ? 'ring-4 ring-red-100 !bg-vermillion' : ''}`}>
                 {done ? <Check size={13} /> : i + 1}
               </span>
               {i < ORDER_STEPS.length - 1 && <span className={`h-0.5 flex-1 ${i < current ? 'bg-obsidian' : 'bg-gray-200'}`} />}
