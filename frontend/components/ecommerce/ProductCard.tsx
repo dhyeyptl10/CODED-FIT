@@ -114,14 +114,14 @@ export const ProductCard: React.FC<{ product: CardProduct }> = ({ product }) => 
               if (product.sizes.length === 1) add(product.sizes[0]);
               else setTrayOpen(true);
             }}
-            className="cf-product-actions absolute bottom-0 left-0 right-0 bg-white/95 hover:bg-obsidian hover:text-white text-obsidian text-[11px] font-semibold uppercase py-3 flex items-center justify-center gap-2 transition-colors"
+            className="cf-product-actions absolute bottom-0 left-0 right-0 bg-surface/95 hover:bg-obsidian hover:text-porcelain text-obsidian text-[11px] font-semibold uppercase py-3 flex items-center justify-center gap-2 transition-[background-color,color] duration-200"
           >
             <ShoppingBag size={13} /> {adding ? 'Adding…' : 'Quick add'}
           </button>
         )}
 
         {trayOpen && (
-          <div className="absolute inset-x-0 bottom-0 bg-white p-3 border-t border-border-light cf-pop" role="group" aria-label="Choose a size">
+          <div className="absolute inset-x-0 bottom-0 bg-surface p-3 border-t border-border-light cf-pop" role="group" aria-label="Choose a size">
             <div className="flex items-center justify-between mb-2">
               <span className="text-[11px] font-semibold text-gray-600">Choose a size</span>
               <button onClick={() => setTrayOpen(false)} aria-label="Close sizes" className="text-gray-500 hover:text-obsidian"><X size={14} /></button>

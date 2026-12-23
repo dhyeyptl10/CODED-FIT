@@ -7,6 +7,7 @@ import './codedfit-theme.css';
 import {SessionRestore} from '@/components/auth/SessionRestore';
 import { StoreLayout } from '@/components/StoreLayout';
 import { LoginModal } from '@/components/auth/LoginModal';
+import { ThemeScript } from '@/components/common/ThemeScript';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL || 'http://localhost:3000'),
@@ -44,14 +45,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <ThemeScript />
         {/* Archivo, in every width and weight the site uses, and the hand-written accent on the homepage. */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Reenie+Beanie&display=swap" />
       </head>
-      <body className="min-h-screen flex flex-col bg-[#fefefe] text-obsidian antialiased">
+      <body className="min-h-screen flex flex-col bg-surface text-obsidian antialiased">
         <SessionRestore />
         <StoreLayout>{children}</StoreLayout>
         <LoginModal />

@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Sparkles, MessageSquare, X, Send, Bot, Check } from 'lucide-react';
 import { api, errorMessage } from '@/services/api';
 import { VoiceButton } from './VoiceButton';
+import { useScrolling } from '@/lib/useScrolling';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -12,6 +13,8 @@ interface Message {
 
 export const AIChat: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
+  // The pill steps aside while the page scrolls and returns once it stops.
+  const scrolling = useScrolling(200);
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
@@ -54,10 +57,12 @@ export const AIChat: React.FC = () => {
       {/* Floating Orb Trigger */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="fixed bottom-6 right-6 z-40 bg-obsidian hover:bg-gold text-porcelain hover:text-obsidian p-3.5 rounded-full shadow-2xl border border-border-dark flex items-center gap-2 font-mono text-xs font-bold transition-all"
+        className={`fixed bottom-6 right-6 z-40 group bg-obsidian hover:bg-gold text-porcelain hover:text-obsidian p-3.5 rounded-full shadow-2xl border border-border-dark flex items-center gap-2 font-mono text-xs font-bold transition-[opacity,transform,visibility,background-color,color] duration-300 ${
+          scrolling ? 'opacity-0 translate-y-3 invisible pointer-events-none' : ''
+        }`}
         title="Open Astra AI Concierge"
       >
-        <Sparkles size={18} className="text-gold" />
+        <Sparkles size={18} className="text-gold group-hover:text-obsidian" />
         <span className="hidden sm:inline">Help</span>
       </button>
 

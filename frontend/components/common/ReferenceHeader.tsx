@@ -104,13 +104,13 @@ export function ReferenceHeader() {
   const iconBtn = 'relative w-10 h-10 flex items-center justify-center text-obsidian hover:text-vermillion transition-colors';
 
   return (
-    <header className="sticky top-0 z-40 bg-white">
+    <header className="sticky top-0 z-40 bg-surface">
       <a href="#main-content" className="cf-skip-link">Skip to content</a>
       <div className="bg-[#111] text-white px-4 py-2 text-center font-mono text-[10px] sm:text-[11px] tracking-[0.14em] uppercase">
         Your fit. Your rules. <span className="mx-2 sm:mx-3 text-vermillion">✳</span> Free delivery over ₹1,999
       </div>
 
-      <div className="border-b border-neutral-200">
+      <div className="border-b border-gray-200">
         <div className="max-w-[1500px] mx-auto px-4 lg:px-10 grid grid-cols-[auto_1fr_auto] items-center gap-4 h-[68px] lg:h-[80px]">
           <div className="flex items-center gap-1">
             <button className={`lg:hidden ${iconBtn} -ml-2`} aria-label="Open menu" aria-expanded={menuOpen} aria-controls="mobile-navigation" onClick={() => { setMenuOpen(true); setSearchOpen(false); }}>
@@ -147,7 +147,7 @@ export function ReferenceHeader() {
       </div>
 
       {searchOpen && (
-        <div className="absolute inset-x-0 top-full bg-white border-b border-neutral-200 shadow-[0_12px_24px_-12px_rgba(0,0,0,.18)] cf-fade">
+        <div className="absolute inset-x-0 top-full bg-surface border-b border-gray-200 shadow-[0_12px_24px_-12px_rgba(0,0,0,.18)] cf-fade">
           <form id="site-search" role="search" className="max-w-3xl mx-auto px-4 py-5 flex gap-3" onSubmit={submitSearch}>
             <div className="relative flex-1">
               <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -167,8 +167,8 @@ export function ReferenceHeader() {
       {menuOpen && (
         <div className="lg:hidden fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-label="Menu">
           <div className="absolute inset-0 bg-black/50 cf-fade" onClick={() => setMenuOpen(false)} />
-          <nav id="mobile-navigation" aria-label="Mobile navigation" className="absolute inset-y-0 left-0 w-[86vw] max-w-sm bg-white flex flex-col cf-slide-in-left">
-            <div className="flex items-center justify-between px-5 h-[68px] border-b border-neutral-200">
+          <nav id="mobile-navigation" aria-label="Mobile navigation" className="absolute inset-y-0 left-0 w-[86vw] max-w-sm bg-surface flex flex-col cf-slide-in-left">
+            <div className="flex items-center justify-between px-5 h-[68px] border-b border-gray-200">
               <BrandLogo />
               <button className={iconBtn} aria-label="Close menu" onClick={() => setMenuOpen(false)}><X size={22} /></button>
             </div>
@@ -179,7 +179,7 @@ export function ReferenceHeader() {
               </div>
             </form>
             <div className="flex-1 overflow-y-auto px-5 py-4">
-              <ul className="border-b border-neutral-200 pb-3">
+              <ul className="border-b border-gray-200 pb-3">
                 {LINKS.map(([label, href]) => (
                   <li key={label}>
                     <Link href={href} onClick={() => setMenuOpen(false)} className={`flex items-center justify-between py-2.5 font-headline font-extrabold text-[26px] uppercase leading-tight ${href === '/studio' ? 'text-vermillion' : 'text-obsidian'}`}>
@@ -200,7 +200,7 @@ export function ReferenceHeader() {
                 <li><Link href="/try-on" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 py-2 text-[15px] text-gray-700"><Camera size={16} /> Photo try-on</Link></li>
               </ul>
             </div>
-            <div className="border-t border-neutral-200 px-5 py-4 space-y-1 bg-alabaster-card">
+            <div className="border-t border-gray-200 px-5 py-4 space-y-1 bg-alabaster-card">
               {user ? (
                 <>
                   <p className="text-sm text-gray-500 pb-1">Signed in as <strong className="text-obsidian">{user.name}</strong></p>

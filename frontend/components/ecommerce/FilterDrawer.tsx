@@ -19,7 +19,7 @@ const FITS = ['all', 'oversized', 'relaxed', 'regular', 'slim'];
 type PanelProps = { filters: FilterState; onChange: (f: FilterState) => void; priceCeiling: number; counts?: Record<string, number> };
 
 const chip = (active: boolean) =>
-  `px-3 py-1.5 text-[13px] border transition-colors ${active ? 'bg-obsidian text-white border-obsidian' : 'bg-white text-obsidian border-border-light hover:border-obsidian'}`;
+  `px-3 py-1.5 text-[13px] border transition-colors ${active ? 'bg-obsidian text-white border-obsidian' : 'bg-surface text-obsidian border-border-light hover:border-obsidian'}`;
 
 /** The filter controls. Used in the desktop sidebar and inside the phone drawer. */
 export function FilterPanel({ filters, onChange, priceCeiling, counts }: PanelProps) {
@@ -107,7 +107,7 @@ export const FilterDrawer: React.FC<DrawerProps> = ({ isOpen, onClose, onReset, 
     <div className="fixed inset-0 z-[60] overflow-hidden" role="dialog" aria-modal="true" aria-label="Filters">
       <div className="absolute inset-0 bg-black/50 cf-fade" onClick={onClose} />
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
-        <div className="w-screen max-w-sm bg-white flex flex-col shadow-2xl cf-slide-in">
+        <div className="w-screen max-w-sm bg-surface flex flex-col shadow-2xl cf-slide-in">
           <div className="px-6 py-4 border-b border-border-light flex justify-between items-center">
             <h3 className="font-headline font-black text-2xl text-obsidian uppercase">Filters</h3>
             <div className="flex items-center gap-4">

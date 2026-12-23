@@ -161,7 +161,7 @@ export default function DesignStudio() {
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex border border-gray-900" role="group" aria-label="Side">
             {(['front', 'back'] as const).map(s => (
-              <button key={s} type="button" aria-pressed={side === s} onClick={() => { setSide(s); setSelected(''); }} className={`px-5 py-2.5 text-sm font-semibold capitalize ${side === s ? 'bg-gray-900 text-white' : 'bg-white hover:bg-gray-50'}`}>{s}</button>
+              <button key={s} type="button" aria-pressed={side === s} onClick={() => { setSide(s); setSelected(''); }} className={`px-5 py-2.5 text-sm font-semibold capitalize ${side === s ? 'bg-gray-900 text-surface' : 'bg-surface hover:bg-gray-50'}`}>{s}</button>
             ))}
           </div>
           <div className="flex items-center gap-5">
@@ -210,7 +210,7 @@ export default function DesignStudio() {
                     {offered(parts, k).map(o => {
                       const dot = k === 'button' ? BUTTON_COLOURS[o.id] ?? look.detail : k === 'zipper' ? ZIP_COLOURS[o.id] ?? look.detail : k === 'cord' && o.id !== 'none' ? look.detail : k === 'stitch' && o.id === 'contrast' ? look.detail : '';
                       return (
-                        <button key={o.id} type="button" role="radio" aria-checked={parts[k] === o.id} onClick={() => setPartTo(k, o.id)} className={`flex items-center gap-2 border px-3.5 py-2 text-sm ${parts[k] === o.id ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 hover:border-gray-900'}`}>
+                        <button key={o.id} type="button" role="radio" aria-checked={parts[k] === o.id} onClick={() => setPartTo(k, o.id)} className={`flex items-center gap-2 border px-3.5 py-2 text-sm ${parts[k] === o.id ? 'border-gray-900 bg-gray-900 text-surface' : 'border-gray-300 hover:border-gray-900'}`}>
                           {dot && <span aria-hidden className="h-4 w-4 rounded-full border border-black/20" style={{ background: dot }} />}
                           {o.name}{priceOf(k, o.id) && <span className={parts[k] === o.id ? 'text-gray-300' : 'text-gray-500'}>{priceOf(k, o.id)}</span>}
                         </button>
@@ -229,7 +229,7 @@ export default function DesignStudio() {
             <div>
               <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Part of the garment">
                 {shapeParts.map(k => (
-                  <button key={k} type="button" role="radio" aria-checked={open === k} onClick={() => setPart(k)} className={`border px-3.5 py-2 text-left text-sm ${open === k ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 hover:border-gray-900'}`}>
+                  <button key={k} type="button" role="radio" aria-checked={open === k} onClick={() => setPart(k)} className={`border px-3.5 py-2 text-left text-sm ${open === k ? 'border-gray-900 bg-gray-900 text-surface' : 'border-gray-300 hover:border-gray-900'}`}>
                     <span className="font-semibold">{PART_NAMES[k]}</span> <span className={open === k ? 'text-gray-300' : 'text-gray-500'}>{offered(parts, k).find(o => o.id === parts[k])?.name.toLowerCase()}</span>
                   </button>
                 ))}
@@ -254,7 +254,7 @@ export default function DesignStudio() {
                     <li key={l.id} className={`flex items-center gap-3 ${l.id === selected ? 'bg-gray-100' : ''}`}>
                       <button type="button" aria-pressed={l.id === selected} onClick={() => { setSelected(l.id); setSide(l.side); }} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {l.kind === 'image' ? <img src={l.image} alt="" className="h-8 w-8 object-contain" /> : <span className="grid h-8 w-8 place-items-center border border-gray-300 bg-white font-bold">T</span>}
+                        {l.kind === 'image' ? <img src={l.image} alt="" className="h-8 w-8 object-contain" /> : <span className="grid h-8 w-8 place-items-center border border-gray-300 bg-surface font-bold">T</span>}
                         <span className="min-w-0 flex-1 truncate text-[15px]">{l.text || 'Picture'}</span>
                         <span className="text-[13px] text-gray-500">{l.side}</span>
                       </button>
@@ -270,7 +270,7 @@ export default function DesignStudio() {
                       <label className="block text-[15px] font-semibold">Words<input value={layer.text} maxLength={40} onChange={e => setLayer({ text: e.target.value })} className="cf-input mt-2 font-normal" /></label>
                       <Row title="Lettering">
                         <div className="flex flex-wrap gap-2">
-                          {FONT_NAMES.map(([id, name]) => <button key={id} type="button" aria-pressed={layer.font === id} onClick={() => setLayer({ font: id })} style={{ fontFamily: id }} className={`border px-4 py-2 text-[15px] ${layer.font === id ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 hover:border-gray-900'}`}>{name}</button>)}
+                          {FONT_NAMES.map(([id, name]) => <button key={id} type="button" aria-pressed={layer.font === id} onClick={() => setLayer({ font: id })} style={{ fontFamily: id }} className={`border px-4 py-2 text-[15px] ${layer.font === id ? 'border-gray-900 bg-gray-900 text-surface' : 'border-gray-300 hover:border-gray-900'}`}>{name}</button>)}
                         </div>
                       </Row>
                       <Swatches title="Colour of the words" value={layer.color} onPick={color => setLayer({ color })} />
@@ -289,7 +289,7 @@ export default function DesignStudio() {
             <>
               <Row title="Size" value={measured ? 'where we start cutting; your measurements do the rest' : undefined}>
                 <div role="radiogroup" aria-label="Size" className="flex flex-wrap gap-2">
-                  {(base?.sizes ?? []).map(s => <button key={s} type="button" role="radio" aria-checked={s === wholeSize} onClick={() => setSize(s)} className={`min-w-12 border px-3 py-2.5 text-sm font-semibold ${s === wholeSize ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 hover:border-gray-900'}`}>{s}</button>)}
+                  {(base?.sizes ?? []).map(s => <button key={s} type="button" role="radio" aria-checked={s === wholeSize} onClick={() => setSize(s)} className={`min-w-12 border px-3 py-2.5 text-sm font-semibold ${s === wholeSize ? 'border-gray-900 bg-gray-900 text-surface' : 'border-gray-300 hover:border-gray-900'}`}>{s}</button>)}
                 </div>
                 <p className="mt-3 flex gap-2 text-[13px] text-gray-600">
                   <Ruler size={16} className="mt-0.5 shrink-0" />
@@ -310,8 +310,8 @@ export default function DesignStudio() {
             <ul className="mt-3 space-y-3">
               {tips.map(t => (
                 <li key={t.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                  <p className="min-w-0 flex-1 text-[14px] leading-snug text-gray-700">{t.body && <span className="mr-1.5 bg-gray-900 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">For you</span>}{t.text}</p>
-                  <button type="button" onClick={() => change(applyTip(design, t))} className="shrink-0 border border-gray-900 bg-white px-3 py-1.5 text-[13px] font-semibold hover:bg-gray-900 hover:text-white">{t.label}</button>
+                  <p className="min-w-0 flex-1 text-[14px] leading-snug text-gray-700">{t.body && <span className="mr-1.5 bg-gray-900 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-surface">For you</span>}{t.text}</p>
+                  <button type="button" onClick={() => change(applyTip(design, t))} className="shrink-0 border border-gray-900 bg-surface px-3 py-1.5 text-[13px] font-semibold hover:bg-gray-900 hover:text-surface">{t.label}</button>
                 </li>
               ))}
             </ul>
@@ -375,7 +375,7 @@ function Garments({ design, onPick, onPickDesign }: { design: GarmentDesign; onP
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[15px] font-semibold">What are we making?</h2>
         <div className="flex border border-gray-900" role="group" aria-label="Cut for">
-          {(['men', 'women'] as const).map(c => <button key={c} type="button" aria-pressed={cut === c} onClick={() => setCut(c)} className={`px-4 py-2 text-sm font-semibold capitalize ${cut === c ? 'bg-gray-900 text-white' : 'bg-white hover:bg-gray-50'}`}>{c}</button>)}
+          {(['men', 'women'] as const).map(c => <button key={c} type="button" aria-pressed={cut === c} onClick={() => setCut(c)} className={`px-4 py-2 text-sm font-semibold capitalize ${cut === c ? 'bg-gray-900 text-surface' : 'bg-surface hover:bg-gray-50'}`}>{c}</button>)}
         </div>
       </div>
       <p className="mt-1 text-[13px] text-gray-600">Pick the one closest to your idea. Every part of it can be changed in the next steps.</p>
@@ -494,7 +494,7 @@ function Saved({ onOpen }: { onOpen: (d: GarmentDesign) => void }) {
                 <img src={o.previewImage || '/images/placeholder.svg'} alt="" className="aspect-[4/5] w-full border border-gray-200 object-cover hover:border-gray-900" />
                 <span className="mt-1 line-clamp-1 block text-[12px]">{o.title}</span>
               </button>
-              <button type="button" onClick={() => remove(o)} aria-label={`Delete ${o.title}`} className="absolute right-1 top-1 bg-white/90 p-1 text-gray-600 hover:text-[#e5192b]"><Trash2 size={13} /></button>
+              <button type="button" onClick={() => remove(o)} aria-label={`Delete ${o.title}`} className="absolute right-1 top-1 bg-surface/90 p-1 text-gray-600 hover:text-[#e5192b]"><Trash2 size={13} /></button>
             </li>
           ))}
         </ul>

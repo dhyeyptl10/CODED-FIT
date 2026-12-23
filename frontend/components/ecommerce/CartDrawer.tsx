@@ -29,7 +29,7 @@ export const CartDrawer: React.FC = () => {
     <div className="fixed inset-0 z-[60] overflow-hidden" role="dialog" aria-modal="true" aria-label="Your bag">
       <div className="absolute inset-0 bg-black/50 cf-fade" onClick={closeDrawer} />
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
-        <div className="w-screen max-w-md bg-white flex flex-col shadow-2xl cf-slide-in">
+        <div className="w-screen max-w-md bg-surface flex flex-col shadow-2xl cf-slide-in">
           <div className="px-6 py-5 border-b border-border-light flex justify-between items-center">
             <h3 className="font-headline font-black text-2xl text-obsidian tracking-tight uppercase flex items-center gap-2">
               <ShoppingBag size={20} /> Your bag <span className="text-gray-400 font-semibold">({count})</span>

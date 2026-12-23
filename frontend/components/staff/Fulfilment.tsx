@@ -78,7 +78,7 @@ function AdminOrderRow({ order, onSaved }: { order: ApiOrder; onSaved: () => voi
   };
 
   return (
-    <div className="bg-white border border-border-light p-4 space-y-3">
+    <div className="bg-surface border border-border-light p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="font-semibold">{order.orderNumber} <span className="text-gray-500 font-normal">· {shortDate(order.createdAt)}</span></p>
@@ -231,7 +231,7 @@ export function ReturnsAdmin({ onChange }: { onChange: () => void }) {
       </select>
       <PanelState data={data} error={loadError} empty={data?.returns.length === 0 ? 'No return requests.' : ''}/>
       {data?.returns.map(r => (
-        <div key={r._id} className="bg-white border border-border-light p-4 flex flex-wrap items-center justify-between gap-3">
+        <div key={r._id} className="bg-surface border border-border-light p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="font-semibold">{r.order?.orderNumber || 'Order'} <span className="font-normal text-gray-500">· {r.user?.name} · {shortDate(r.createdAt)}</span></p>
             <p>{r.items.map(i => {
@@ -300,7 +300,7 @@ export function StockAdmin({ initialFilter, initialSearch, onChange }: { initial
       {notice && <p role="status" className="cf-success">{notice}</p>}
       <PanelState data={data} error={loadError} empty={shown?.length === 0 ? 'No matching variants.' : ''}/>
       {shown && shown.length > 0 && (
-        <div className="overflow-x-auto bg-white border border-border-light">
+        <div className="overflow-x-auto bg-surface border border-border-light">
           <table className="ops-stock w-full text-sm">
             <thead className="bg-alabaster-card text-left">
               <tr><th className="p-3">Product</th><th className="p-3">Size</th><th className="p-3">Colour</th><th className="p-3">In stock</th><th className="p-3">In unpaid orders</th><th className="p-3">Set stock</th></tr>

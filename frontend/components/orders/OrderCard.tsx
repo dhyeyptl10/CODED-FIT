@@ -11,7 +11,7 @@ export const OrderCard: React.FC<{ order: ApiOrder }> = ({ order }) => {
   const count = order.items.reduce((n, i) => n + i.qty, 0);
   const label = order.returnRequest ? RETURN_LABEL[order.returnRequest.status] : STATUS_LABEL[order.status] || order.status;
   return (
-    <Link href={`/account/orders/${order._id}`} className="group block bg-white border border-border-light hover:border-obsidian transition-colors">
+    <Link href={`/account/orders/${order._id}`} className="group block bg-surface border border-border-light hover:border-obsidian transition-colors">
       <div className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 border-b border-border-light">
         <div>
           <p className="font-semibold text-obsidian">Order {order.orderNumber}</p>

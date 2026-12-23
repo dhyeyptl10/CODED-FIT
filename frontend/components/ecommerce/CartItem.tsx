@@ -77,7 +77,7 @@ export const CartItem: React.FC<{ item: BagItem }> = ({ item }) => {
             {details.length > 0 && <p className="capitalize">{details.join(' · ')}</p>}
             {printed.map(l => (
               <p key={l.id} className="flex items-center gap-2 break-all">
-                {l.image && <img src={l.image} alt="Your artwork" className="w-8 h-8 object-contain bg-white border border-border-light" />}
+                {l.image && <img src={l.image} alt="Your artwork" className="w-8 h-8 object-contain bg-surface border border-border-light" />}
                 <span><span className="capitalize">{l.side}</span>: {l.kind === 'image' ? 'your artwork' : `“${l.text}”`}</span>
               </p>
             ))}
@@ -88,7 +88,7 @@ export const CartItem: React.FC<{ item: BagItem }> = ({ item }) => {
         {error && <p role="alert" className="mt-2 text-xs font-medium text-vermillion">{error}</p>}
 
         <div className="flex justify-between items-center mt-3">
-          <div className="flex items-center border border-border-light bg-white" role="group" aria-label="Quantity">
+          <div className="flex items-center border border-border-light bg-surface" role="group" aria-label="Quantity">
             <button onClick={() => run(() => updateQty(item.id, item.qty - 1))} disabled={busy} className="px-2.5 py-1.5 text-gray-500 hover:text-obsidian" aria-label="Decrease quantity">
               <Minus size={12} />
             </button>

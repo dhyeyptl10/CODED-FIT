@@ -47,7 +47,7 @@ export function AvatarStart({ say, replaces, hasPhoto, profile, busy, error, onN
             <legend className="text-sm font-semibold">Your 3D body wears</legend>
             <div className="mt-2 flex w-max border border-gray-900" role="group" aria-label="Your 3D body wears">
               {(['men', 'women'] as const).map(c => (
-                <button key={c} type="button" aria-pressed={cut === c} onClick={() => setCut(c)} className={`px-4 py-2 text-sm font-semibold ${cut === c ? 'bg-gray-900 text-white' : 'bg-white hover:bg-gray-50'}`}>
+                <button key={c} type="button" aria-pressed={cut === c} onClick={() => setCut(c)} className={`px-4 py-2 text-sm font-semibold ${cut === c ? 'bg-gray-900 text-surface' : 'bg-surface hover:bg-gray-50'}`}>
                   {c === 'men' ? 'Men’s clothes' : 'Women’s clothes'}
                 </button>
               ))}

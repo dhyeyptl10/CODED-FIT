@@ -60,7 +60,7 @@ export default function My3D({ profile, hasPhoto, onNewPhoto, children }: Props)
       </div>
       <div className="space-y-10">
         {error && <p role="alert" className="cf-error">{error}</p>}
-        <section aria-labelledby="my3d-next" className="bg-gray-900 p-6 text-white">
+        <section aria-labelledby="my3d-next" className="bg-gray-900 p-6 text-surface">
           <h2 id="my3d-next" className="font-headline text-2xl font-black uppercase leading-none tracking-tight">Dress it in My Fit</h2>
           <p className="mt-2 max-w-md text-[15px] leading-relaxed text-white/80">Every piece of the store, on this body, in your size.</p>
           <Link href="/fit" className="cf-btn cf-btn-primary mt-5">Try on clothes <ArrowRight size={16} /></Link>

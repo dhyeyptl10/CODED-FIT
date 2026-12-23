@@ -222,7 +222,7 @@ export function WardrobeScene() {
     return () => { scene.remove(root); dispose(root); };
   }, [garment.garmentType, garment.colorHex, garment.fit, garment.button, garment.collar, garment.cuff, garment.monogram, body.heightCm, body.chestIn, body.waistIn, body.hipIn]);
 
-  const tool = 'grid h-9 w-9 place-items-center bg-white text-gray-900 hover:bg-gray-100';
+  const tool = 'grid h-9 w-9 place-items-center bg-surface text-gray-900 hover:bg-gray-100';
   return (
     <figure>
       <div className="relative h-[52vh] min-h-[360px] overflow-hidden bg-[#e3e4e8] lg:h-[66vh] lg:max-h-[680px]">

@@ -48,7 +48,7 @@ export const SizeSelector: React.FC<Props> = ({ sizes, selectedSize, onSelect, r
                   ? 'text-gray-300 border-border-light line-through'
                   : isSelected
                   ? 'bg-obsidian text-white border-obsidian'
-                  : 'bg-white text-obsidian border-border-light hover:border-obsidian'
+                  : 'bg-surface text-obsidian border-border-light hover:border-obsidian'
               }`}
             >
               {size}

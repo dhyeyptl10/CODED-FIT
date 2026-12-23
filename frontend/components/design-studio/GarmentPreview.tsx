@@ -123,14 +123,14 @@ export function GarmentPreview({ design, side, captureRef, selectedLayerId, onSe
     return { x: 20 + ((e.clientX - r.left) / r.width) * 60, y: 20 + ((e.clientY - r.top) / r.height) * 60 };
   };
   const hold = (n: number) => Math.round(Math.max(20, Math.min(80, n)));
-  const tool = 'h-9 min-w-9 bg-white px-2 text-sm font-semibold text-gray-900 hover:bg-gray-100';
+  const tool = 'h-9 min-w-9 bg-surface px-2 text-sm font-semibold text-gray-900 hover:bg-gray-100';
 
   return (
     <div className="relative aspect-square select-none overflow-hidden bg-[#e3e4e8]">
       <div className="absolute left-1/2 top-1/2 w-full transition-transform duration-300" style={{ aspectRatio: `${W} / ${H}`, transform: `translate(-50%, -50%) scale(${zoom * ROOM[design.fit]})` }}>
         <canvas ref={canvas} className="h-full w-full" role="img" aria-label={`${design.colorName} ${design.garmentType}, ${side}`} />
         <div ref={zoneRef} className={`absolute border border-dashed ${layers.length ? 'border-black/25' : 'border-black/35'}`} style={{ top: `${area.top}%`, left: `${area.left}%`, width: `${area.width}%`, height: `${area.height}%`, containerType: 'inline-size' }}>
-          {!layers.length && <p className="pointer-events-none grid h-full place-items-center"><span className="bg-white/85 px-2 py-1 text-[12px] text-gray-700">Your design goes here</span></p>}
+          {!layers.length && <p className="pointer-events-none grid h-full place-items-center"><span className="bg-surface/85 px-2 py-1 text-[12px] text-gray-700">Your design goes here</span></p>}
           {layers.map(layer => (
             <div
               key={layer.id}
