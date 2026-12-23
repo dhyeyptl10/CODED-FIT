@@ -56,3 +56,6 @@ frontend/public/mediapipe/
 
 # Browser test logs and screenshots
 .playwright-mcp/
+
+# Python
+__pycache__/

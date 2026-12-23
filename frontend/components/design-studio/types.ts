@@ -8,6 +8,8 @@ export const GARMENTS=[{id:'tshirt',name:'T-shirt',studioType:'tee'},{id:'sweats
 export const COLORS=[['White','#ffffff'],['Black','#171717'],['Signal red','#e5192b'],['Stone','#d6d2ca'],['Slate','#575b60'],['Navy','#17243d'],['Forest','#314a3a'],['Pink','#eac5cb']];
 export const ART=['✳','★','♥','☻','⚡','CF'];
 export const PRINT_PRICE=199;
+/** Ink a new text or symbol starts in: our red, or white where red would not show (black, red and the other deep colours). */
+export function firstInk(hex:string){const n=parseInt(hex.slice(1),16);return (.299*(n>>16)+.587*((n>>8)&255)+.114*(n&255))/255<.45?'#ffffff':'#e5192b';}
 export function printedSides(layers:PrintLayer[]){return new Set(layers.filter(l=>l.kind==='image'?!!l.image:!!l.text.trim()).map(l=>l.side)).size;}
 export function isStudioDesign(value:unknown):value is StudioDesign {
  const d=value as StudioDesign;

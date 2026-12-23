@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import {useRouter,useSearchParams} from 'next/navigation';
 import {ArrowUpRight,RotateCcw,RotateCw,Download,Save,ShoppingBag,Upload,Type,Shapes,Trash2,Copy,Plus,Check,Shirt} from 'lucide-react';
 import {useCatalog} from '@/lib/useCatalog';
@@ -8,14 +9,19 @@ import {useCartStore} from '@/store/cartStore';
 import {useAuthStore} from '@/store/authStore';
 import {api,errorMessage,type Fabric} from '@/services/api';
 import {GarmentPreview,garmentPhoto} from './GarmentPreview';
-import {ART,COLORS,GARMENTS,INITIAL_DESIGN,PRINT_PRICE,isStudioDesign,outfitToDesign,printedSides} from './types';
+import {ART,COLORS,GARMENTS,INITIAL_DESIGN,PRINT_PRICE,firstInk,isStudioDesign,outfitToDesign,printedSides} from './types';
 import type {StudioDesign,PrintLayer,PrintSide} from './types';
+import type {GarmentView} from './Garment3D';
+const Garment3D=dynamic(()=>import('./Garment3D'),{ssr:false,loading:()=><p role="status" className="grid aspect-square place-items-center bg-[#e3e4e8] text-sm text-[#4b5563]">Opening it in 3D…</p>});
 const DRAFT_KEY='coded-fit-print-draft-v1';
 const newId=()=>globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
 export default function PrintStudio(){
  // Studio blanks only: a shop piece is sold as it is, never printed on or recoloured.
  const params=useSearchParams(),router=useRouter(),{products,loading,error,retry}=useCatalog({studio:'true'});
  const [design,setDesign]=useState<StudioDesign>(INITIAL_DESIGN),[side,setSide]=useState<PrintSide>('front'),[tab,setTab]=useState('product');
+ // The photo comes first; 3D opens when asked for.
+ const [view,setView]=useState<'photo'|'3d'>(params.get('view')==='3d'?'3d':'photo'),shown=useRef<GarmentView|null>(null);
+ const in3d=view==='3d';
  const editItem=params.get('editItem');
  const [editingId,setEditingId]=useState<string|null>(null);
  const initializedEdit=useRef<string|null>(null);
@@ -62,7 +68,7 @@ export default function PrintStudio(){
  useEffect(()=>{if(product&&!product.sizes.includes(design.size))setDesign(d=>({...d,size:product.sizes[0]||''}));},[product,design.size]);
  function addLayer(kind:PrintLayer['kind'],text='',image?:string){
   if(design.layers.length>=8){setMessage('Use up to 8 layers across front and back.');return;}
-  const id=newId();patch({layers:[...design.layers,{id,kind,side,text,color:design.colorHex.toLowerCase()==='#171717'?'#ffffff':'#e5192b',font:'sans-serif',x:50,y:45,scale:50,rotation:0,...(image?{image}:{})}]});setSelected(id);setTab('design');
+  const id=newId();patch({layers:[...design.layers,{id,kind,side,text,color:firstInk(design.colorHex),font:'sans-serif',x:50,y:45,scale:kind==='text'?34:50,rotation:0,...(image?{image}:{})}]});setSelected(id);setTab('design');
  }
  async function upload(file?:File){
   if(!file)return;setMessage('');if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>5*1024*1024){setMessage('Choose a PNG, JPG or WebP image under 5 MB.');return;}
@@ -111,7 +117,7 @@ export default function PrintStudio(){
  }
  return <div className="print-studio">
   <div className="studio-workspace">
-   <section className="studio-stage" aria-label="Design preview"><GarmentPreview design={design} side={side} captureRef={capture} selectedLayerId={selected} onSelectLayer={(id)=>{setSelected(id);setTab('design');}} onMoveLayer={(id,x,y)=>{setDesign(d=>({...d,layers:d.layers.map(l=>l.id===id?{...l,x,y}:l)}));}}/><div className="studio-view-controls"><div>{(['front','back'] as const).map(s=><button key={s} aria-pressed={side===s} onClick={()=>{setSide(s);setSelected('');}}>{s==='front'?'Front':'Back'}</button>)}</div><button onClick={()=>{const data=capture.current?.();if(data){const a=document.createElement('a');a.href=data;a.download=`coded-fit-${design.garmentType}-${side}.png`;a.click();}else setMessage('The picture is still loading. Try again in a moment.');}} aria-label="Download design preview"><Download size={17}/></button></div><p className="studio-preview-hint">Drag your text or art to move it on the garment.</p><div className="studio-save-row"><button onClick={saveDraft}><Save size={15}/> Save draft</button><button onClick={restoreDraft}>Load draft</button><button disabled={!history.current.length} onClick={undo} aria-label="Undo design change"><RotateCcw size={16}/></button><button disabled={!future.current.length} onClick={redo} aria-label="Redo design change"><RotateCw size={16}/></button></div></section>
+   <section className="studio-stage" aria-label="Design preview">{in3d&&<Garment3D key={design.garmentType} design={design} side={side} sizes={product?.sizes||[design.size]} viewRef={shown} onSide={setSide} onSize={size=>patch({size})}/>}<div hidden={in3d}><GarmentPreview design={design} side={side} captureRef={capture} selectedLayerId={selected} onSelectLayer={(id)=>{setSelected(id);setTab('design');}} onMoveLayer={(id,x,y)=>{setDesign(d=>({...d,layers:d.layers.map(l=>l.id===id?{...l,x,y}:l)}));}}/></div><div className="studio-view-controls"><div role="group" aria-label="View">{([['photo','Photo'],['3d','3D']] as const).map(([id,label])=><button key={id} aria-pressed={view===id} onClick={()=>setView(id)}>{label}</button>)}</div><div>{(['front','back'] as const).map(s=><button key={s} aria-pressed={side===s} onClick={()=>{setSide(s);setSelected('');shown.current?.turnTo(s);}}>{s==='front'?'Front':'Back'}</button>)}</div><button onClick={()=>{const data=in3d?shown.current?.picture():capture.current?.();if(data){const a=document.createElement('a');a.href=data;a.download=`coded-fit-${design.garmentType}-${side}.png`;a.click();}else setMessage('The picture is still loading. Try again in a moment.');}} aria-label="Download design preview"><Download size={17}/></button></div><p className="studio-preview-hint">{in3d?'Drag sideways to turn it. To move your design, go back to Photo.':'Drag your text or art to move it on the garment.'}</p><div className="studio-save-row"><button onClick={saveDraft}><Save size={15}/> Save draft</button><button onClick={restoreDraft}>Load draft</button><button disabled={!history.current.length} onClick={undo} aria-label="Undo design change"><RotateCcw size={16}/></button><button disabled={!future.current.length} onClick={redo} aria-label="Redo design change"><RotateCw size={16}/></button></div></section>
    <section className="studio-editor" aria-label="Garment customization"><div className="studio-tabs" role="tablist" aria-label="Customization steps">{[['product','01','Garment'],['design','02','Design'],['finish','03','Size & finish']].map(([id,n,label])=><button role="tab" aria-selected={tab===id} key={id} onClick={()=>setTab(id)}><small>{n}</small>{label}</button>)}</div>
     <div className="studio-panel" role="tabpanel" aria-label={tab}>
     {tab==='product'&&<><h2>Choose a garment</h2><p className="studio-muted">You can change it later. Your design stays on it.</p><div className="studio-garments">{offered.map(g=><button key={g.id} aria-pressed={design.garmentType===g.id} onClick={()=>patch({garmentType:g.id,productId:''})}><img src={garmentPhoto(g.id)} alt=""/>{g.name}</button>)}</div>{loading?<p role="status">Loading garments…</p>:error?<p role="alert">The garments couldn’t load. <button onClick={retry}>Retry</button></p>:product?<p className="studio-muted">A plain {GARMENTS.find(g=>g.id===design.garmentType)?.name.toLowerCase()}, made for you in the colour and cloth you choose. ₹{product.price.toLocaleString('en-IN')} before your print.</p>:<p role="status">We have none of these to print on right now. Choose another garment.</p>}<div className="studio-label">Colour <strong>{design.colorName}</strong></div><div className="studio-swatches">{COLORS.map(([name,hex])=><button key={hex} aria-label={name} aria-pressed={design.colorHex===hex} style={{background:hex}} onClick={()=>patch({colorHex:hex,colorName:name})}>{design.colorHex===hex&&<Check size={16} color={['#ffffff','#d6d2ca','#eac5cb'].includes(hex)?'#111':'#fff'}/>}</button>)}<label className="studio-custom-color" title="Custom garment colour"><input type="color" aria-label="Custom garment colour" value={design.colorHex} onChange={e=>patch({colorHex:e.target.value,colorName:'Custom colour'})}/><Plus size={17}/></label></div><button className="studio-next" onClick={()=>setTab('design')}>Add your design <ArrowUpRight size={16}/></button></>}

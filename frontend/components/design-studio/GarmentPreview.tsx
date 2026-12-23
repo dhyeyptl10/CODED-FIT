@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import type { PrintLayer, PrintSide, StudioDesign, StudioGarment } from './types';
+import { drawLayers, sizeOf } from '@/lib/studio3d/garment';
+import type { PrintSide, StudioDesign, StudioGarment } from './types';
 
 /**
  * The garment pictures hold only the light and shade of the cloth (cut from our own product photos),
@@ -53,9 +54,6 @@ function paint(canvas: HTMLCanvasElement, cloth: HTMLImageElement, hex: string) 
   ctx.putImageData(image, 0, 0);
 }
 
-/** Sizes as a share of the print area's width, the same on screen and in the downloaded picture. */
-const sizeOf = (layer: PrintLayer) => (layer.scale / 100) * (layer.kind === 'image' ? 1.1 : layer.kind === 'art' ? 0.99 : 0.46);
-
 interface Props {
   design: StudioDesign;
   side: PrintSide;
@@ -96,23 +94,7 @@ export function GarmentPreview({ design, side, captureRef, selectedLayerId, onSe
       ctx.fillRect(0, 0, W, H);
       ctx.drawImage(canvas.current, 0, 0);
       const box = { x: (area.left / 100) * W, y: (area.top / 100) * H, w: (area.width / 100) * W, h: (area.height / 100) * H };
-      for (const layer of layers) {
-        const size = sizeOf(layer) * box.w;
-        ctx.save();
-        ctx.translate(box.x + ((layer.x - 20) / 60) * box.w, box.y + ((layer.y - 20) / 60) * box.h);
-        ctx.rotate((layer.rotation * Math.PI) / 180);
-        const image = art.current.get(layer.id);
-        if (layer.kind === 'image') {
-          if (image?.naturalWidth) ctx.drawImage(image, -size / 2, (-size * image.naturalHeight) / image.naturalWidth / 2, size, (size * image.naturalHeight) / image.naturalWidth);
-        } else {
-          ctx.fillStyle = layer.color;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.font = `900 ${size}px ${layer.font}`;
-          ctx.fillText(layer.text, 0, 0);
-        }
-        ctx.restore();
-      }
+      drawLayers(ctx, layers, box, layer => art.current.get(layer.id));
       return out.toDataURL('image/png');
     };
     return () => { captureRef.current = null; };
@@ -165,7 +147,7 @@ export function GarmentPreview({ design, side, captureRef, selectedLayerId, onSe
           ))}
         </div>
       </div>
-      {failed && <p role="alert" className="absolute inset-0 grid place-items-center bg-[#e3e4e8] p-8 text-center text-sm">The picture couldn’t load. Reload the page to try again.</p>}
+      {failed && <p role="alert" className="absolute inset-0 grid place-items-center bg-[#e3e4e8] p-8 text-center text-sm text-[#040415]">The picture couldn’t load. Reload the page to try again.</p>}
       <div className="absolute right-4 top-4 flex gap-px bg-gray-200" role="group" aria-label="Zoom">
         <button type="button" className={tool} aria-label="Zoom out" disabled={zoom <= 1} onClick={() => setZoom(z => Math.max(1, +(z - 0.25).toFixed(2)))}>−</button>
         <button type="button" className={tool} aria-label="Zoom in" disabled={zoom >= 2} onClick={() => setZoom(z => Math.min(2, +(z + 0.25).toFixed(2)))}>+</button>
