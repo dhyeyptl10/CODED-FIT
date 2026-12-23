@@ -36,7 +36,7 @@ export default function Dashboard({ role }: { role: StaffRole }) {
   if (!ready || (user && user.role !== 'customer' && user.role !== role)) return <p className="ops-empty" role="status">Checking access…</p>;
   if (!user || user.role === 'customer') return (
     <div className="ops-gate">
-      <Link href="/"><Logo /></Link>
+      <Link href="/"><Logo adaptive /></Link>
       <h1>{role === 'admin' ? 'Admin' : 'Manager'} dashboard</h1>
       <p>{user ? 'This account does not have staff access.' : 'Sign in with your store account to continue.'}</p>
       {user ? <Link className="cf-btn cf-btn-dark" href="/account">My account</Link> :

@@ -112,7 +112,7 @@ export function WhatToWear({ avatar, products, loading, error, onRetry, pictures
       )}
 
       {!loading && picked.length > 0 && !only && (
-        <div className="mt-5 border border-gray-200 bg-[#f7f7f8] p-4">
+        <div className="mt-5 border border-gray-200 bg-gray-50 p-4">
           <h3 className="flex items-center gap-2 text-sm font-semibold"><Sparkles size={15} className="text-[#e5192b]" /> Picked for your body</h3>
           <p className="mt-0.5 text-[12px] text-gray-600">From your {profile!.heightCm} cm and {profile!.weightKg} kg{profile!.recommendedSize ? `, all made in your size ${profile!.recommendedSize}` : ''}.</p>
           <div className="mt-3 grid grid-cols-3 gap-x-3 gap-y-5">{picked.map(({ product, reason }) => card(product, reason))}</div>

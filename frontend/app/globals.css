@@ -4,8 +4,9 @@
 
 /* Colour tokens, as RGB triplets so Tailwind can add opacity (tailwind.config.js reads them).
    Light values are the site's original colours. Dark (data-theme="dark", set before first paint by
-   ThemeScript) inverts the neutrals; brand red, photos and the studio stage stay as they are. */
-:root {
+   ThemeScript) inverts the neutrals; brand red, photos and the studio stage stay as they are.
+   The staff dashboards (.ops) have no theme button and always keep the light values. */
+:root, :where(.ops) {
   color-scheme: light;
   --c-surface: 255 255 255;
   --c-porcelain: 255 255 255;

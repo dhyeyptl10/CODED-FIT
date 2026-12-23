@@ -2,7 +2,7 @@
    Ink #040415, red #d80027, grey #d9d9d9, paper #fefefe, Archivo wide.
    Loaded last: it re-skins every page without changing what the pages do. */
 
-:root{
+:root,:where(.ops){
   --ink:#040415;--red:#d80027;--grey:#d9d9d9;--paper:#fefefe;--soft:#f1f1f1;
   --muted:#666;--ink-2:#333;--on-ink:#fff;--fixed-light:#fff;
   --cf-red:#d80027;--cf-ink:#040415;--cf-paper:#fefefe;--cf-panel:#f1f1f1;
@@ -650,6 +650,8 @@ details[open]::details-content{height:auto}
 }
 [data-theme="dark"] .ed-header::before{background:rgb(12 12 18/90%)}
 [data-theme="dark"] .ed-footer{background:#000}
+/* Panels and hovers with a fixed light background: their text turns light, so they turn dark with it. */
+[data-theme="dark"] :is(.fit-note,.order-meta-box,.skeleton,.ship-bar,.search-hit:hover,.studio-price-lines,.studio-design-actions button:hover,.studio-layers [aria-pressed=true],.studio-purchase>.studio-try:hover){background:var(--soft)}
 /* Header logo: the ink logo in light mode, the white one in dark mode (Logo adaptive). */
 .cf-logo-paper{display:none}
 [data-theme="dark"] .cf-logo-ink{display:none}

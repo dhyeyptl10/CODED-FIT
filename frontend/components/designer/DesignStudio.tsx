@@ -304,7 +304,7 @@ export default function DesignStudio() {
           )}
         </div>
 
-        <section aria-label="Our designer suggests" className="mb-6 border border-gray-200 bg-[#f7f7f8] p-5">
+        <section aria-label="Our designer suggests" className="mb-6 border border-gray-200 bg-gray-50 p-5">
           <h2 className="flex items-center gap-2 text-[15px] font-semibold"><Sparkles size={16} className="text-[#e5192b]" /> Our designer suggests</h2>
           {tips.length ? (
             <ul className="mt-3 space-y-3">
